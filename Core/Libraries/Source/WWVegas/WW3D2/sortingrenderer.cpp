@@ -388,9 +388,9 @@ static bool Same_Render_State(const RenderStateStruct& a, const RenderStateStruc
 
 static void Apply_Render_State(RenderStateStruct& render_state)
 {
-	DX8Wrapper::Set_Shader(render_state.shader);
+	Renderer::Set_Shader(render_state.shader);
 
-	DX8Wrapper::Set_Material(render_state.material);
+	Renderer::Set_Material(render_state.material);
 
 	for (int i=0;i<DX8Wrapper::Get_Current_Caps()->Get_Max_Textures_Per_Pass();++i)
 	{
@@ -565,7 +565,7 @@ void SortingRendererClass::Flush_Sorting_Pool()
 		DX8Wrapper::Set_Index_Buffer(dyn_ib_access,0); // Override with this buffer (do something to prevent need for this!)
 		DX8Wrapper::Set_Vertex_Buffer(dyn_vb_access); // Override with this buffer (do something to prevent need for this!)
 
-		DX8Wrapper::Apply_Render_State_Changes();
+		Renderer::Apply_Render_State_Changes();
 
 		// TheSuperHackers @performance stephanmeesters 21/11/2026 Batch consecutive triangles of different nodes when they share the same render state.
 		unsigned start = chunkOffset;
