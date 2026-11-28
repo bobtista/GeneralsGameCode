@@ -1069,11 +1069,22 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 			{
 				if (ss <= OBJECTSHROUD_CLEAR)
 				{
-					const Bool scheduleClearPass =
+					Bool scheduleClearPass =
 						draw
 						&& draw->isKindOf(KINDOF_STRUCTURE)
 						&& Renderer::Is_Initialized()
 						&& Renderer::Requires_Delayed_Object_Shroud_Pass();
+					// TheSuperHackers @performance bobtista 28/11/2026 Over fully clear shroud the delayed shroud
+					// pass multiplies by one, so skip it and the second render walk it needs.
+					static const Bool s_noClearShroudSkip = GgcFlags::Enabled(GgcFlag_NoClearShroudSkip);
+					W3DShroud *clearShroud = (scheduleClearPass && !s_noClearShroudSkip && TheTerrainRenderObject)
+						? TheTerrainRenderObject->getShroud() : nullptr;
+					if (clearShroud != nullptr
+						&& clearShroud->isAreaFullyClear(sph.Center.X - sph.Radius, sph.Center.Y - sph.Radius,
+							sph.Center.X + sph.Radius, sph.Center.Y + sph.Radius))
+					{
+						scheduleClearPass = FALSE;
+					}
 					if (SceneDiagEnabled())
 					{
 						g_sceneDiag.renderOneClear++;

@@ -283,6 +283,40 @@ W3DShroudLevel W3DShroud::getShroudLevel(Int x, Int y)
 }
 
 //-----------------------------------------------------------------------------
+// TheSuperHackers @performance bobtista 28/11/2026 The cells under the rectangle, plus two cells for
+// bilinear filtering, must all hold the fully clear pixel. A shroud overlay drawn there multiplies by
+// exactly one. Cells outside the map count as not clear.
+Bool W3DShroud::isAreaFullyClear(Real minX, Real minY, Real maxX, Real maxY)
+{
+	if (m_shroudData == nullptr || m_cellWidth <= 0.0f || m_cellHeight <= 0.0f)
+	{
+		return FALSE;
+	}
+	const Int margin = 2;
+	const Int x0 = REAL_TO_INT_FLOOR(minX / m_cellWidth) - margin;
+	const Int y0 = REAL_TO_INT_FLOOR(minY / m_cellHeight) - margin;
+	const Int x1 = REAL_TO_INT_FLOOR(maxX / m_cellWidth) + margin;
+	const Int y1 = REAL_TO_INT_FLOOR(maxY / m_cellHeight) + margin;
+	if (x0 < 0 || y0 < 0 || x1 >= m_numCellsX || y1 >= m_numCellsY)
+	{
+		return FALSE;
+	}
+	const UnsignedShort clearPixel = computeShroudPixel(255);
+	for (Int y = y0; y <= y1; ++y)
+	{
+		const UnsignedShort *row = &m_shroudData[y * m_numCellsX];
+		for (Int x = x0; x <= x1; ++x)
+		{
+			if (row[x] != clearPixel)
+			{
+				return FALSE;
+			}
+		}
+	}
+	return TRUE;
+}
+
+//-----------------------------------------------------------------------------
 void W3DShroud::setShroudLevel(Int x, Int y, W3DShroudLevel level, Bool textureOnly)
 {
 	DEBUG_ASSERTCRASH( m_shroudData != nullptr, ("Writing empty shroud.  Usually means that map failed to load."));

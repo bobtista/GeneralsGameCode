@@ -97,6 +97,7 @@ public:
 	Int	 getTextureWidth()		{return m_dstTextureWidth;}	///<internal use by the shader system.
 	Int	 getTextureHeight()		{return m_dstTextureHeight;}
 	W3DShroudLevel getShroudLevel(Int x, Int y);
+	Bool isAreaFullyClear(Real minX, Real minY, Real maxX, Real maxY);	///<true when every shroud texel that can be sampled over this world rectangle is fully clear
 	void setShroudLevel(Int x, Int y, W3DShroudLevel,Bool textureOnly=FALSE);
 	void setShroudFilter(Bool enable);	///<turns on bilinear filtering of shroud cells.
 	void setBorderShroudLevel(W3DShroudLevel level);	///<color that will appear in unused border terrain.
