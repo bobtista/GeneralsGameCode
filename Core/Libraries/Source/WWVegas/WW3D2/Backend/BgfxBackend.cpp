@@ -2278,6 +2278,14 @@ static bool BgfxProbeFlag(const char *name)
     static const bool s_noTexBind = GgcFlags::Enabled(GgcFlag_ProbeNoTexBind);
     static const bool s_noMaterialUniform = GgcFlags::Enabled(GgcFlag_ProbeNoMatUniform);
     static const bool s_noLightUniform = GgcFlags::Enabled(GgcFlag_ProbeNoLightUniform);
+    // TheSuperHackers @performance bobtista 28/11/2026 This runs several times per draw. Skip the name
+    // compares when no probe is set, which is every normal run.
+    static const bool s_anyProbe = s_nullSubmit || s_freezeState || s_noSorted
+        || s_noTexBind || s_noMaterialUniform || s_noLightUniform;
+    if (!s_anyProbe)
+    {
+        return false;
+    }
 
     if (std::strcmp(name, "GGC_PROBE_NULL_SUBMIT") == 0)
     {
@@ -8781,13 +8789,31 @@ static const SortedTexNameFlags & GetSortedTexNameFlags()
     TextureBaseClass * tex = g_draw.sourceTextures[0];
     if (!s_valid || tex != s_cachedTex)
     {
-        const char * n = TextureDebugName(tex);
-        s_flags.snk01    = ContainsCaseInsensitive(n, "ubsnkatak_01");
-        s_flags.snk0     = ContainsCaseInsensitive(n, "ubsnkatak_0");
-        s_flags.rotor    = IsRotorBlurTextureName(n);
-        s_flags.coplight = ContainsCaseInsensitive(n, "coplight");
-        s_flags.commandCenterEmblem = IsCommandCenterEmblemTextureName(n);
-        s_flags.lightbeam = ContainsCaseInsensitive(n, "lightbeam");
+        // TheSuperHackers @performance bobtista 28/11/2026 The texture changes on most draws, so keep
+        // the name scan result on the texture itself. Bit 31 marks the cached value as computed.
+        enum { kSnk01 = 1, kSnk0 = 2, kRotor = 4, kCoplight = 8, kEmblem = 16, kLightbeam = 32, kComputed = 0x80000000u };
+        unsigned bits = (tex != nullptr) ? tex->Get_Name_Flags() : 0;
+        if ((bits & kComputed) == 0)
+        {
+            const char * n = TextureDebugName(tex);
+            bits = kComputed
+                | (ContainsCaseInsensitive(n, "ubsnkatak_01") ? kSnk01 : 0)
+                | (ContainsCaseInsensitive(n, "ubsnkatak_0") ? kSnk0 : 0)
+                | (IsRotorBlurTextureName(n) ? kRotor : 0)
+                | (ContainsCaseInsensitive(n, "coplight") ? kCoplight : 0)
+                | (IsCommandCenterEmblemTextureName(n) ? kEmblem : 0)
+                | (ContainsCaseInsensitive(n, "lightbeam") ? kLightbeam : 0);
+            if (tex != nullptr)
+            {
+                tex->Set_Name_Flags(bits);
+            }
+        }
+        s_flags.snk01    = (bits & kSnk01) != 0;
+        s_flags.snk0     = (bits & kSnk0) != 0;
+        s_flags.rotor    = (bits & kRotor) != 0;
+        s_flags.coplight = (bits & kCoplight) != 0;
+        s_flags.commandCenterEmblem = (bits & kEmblem) != 0;
+        s_flags.lightbeam = (bits & kLightbeam) != 0;
         s_cachedTex = tex;
         s_valid = true;
     }
@@ -10591,7 +10617,7 @@ void BgfxBackend::Submit_Sorted_Draw(const DynamicVBAccessClass & dyn_vb,
     {
         g_draw.zBias[0] = static_cast<float>(g_draw.zBiasUnits) * kZBiasPerUnit;
         TraceLegacyZBiasTranslation();
-        const bool applySubmittedNormalBias = ShouldApplySubmittedNormalBias(GetEffectiveDrawState());
+        const bool applySubmittedNormalBias = g_draw.activeVertexNormalBias && ShouldApplySubmittedNormalBias(GetEffectiveDrawState());
         const bool normalBiasFromGeometry =
             g_draw.normalBias[0] != 0.0f
             || (g_draw.activeVertexNormalBias && applySubmittedNormalBias)
@@ -13826,7 +13852,7 @@ void SubmitEngineDraw(unsigned short start_index,
     {
         g_draw.zBias[0] = static_cast<float>(g_draw.zBiasUnits) * kZBiasPerUnit;
         TraceLegacyZBiasTranslation();
-        const bool applySubmittedNormalBias = ShouldApplySubmittedNormalBias(routeState);
+        const bool applySubmittedNormalBias = g_draw.activeVertexNormalBias && ShouldApplySubmittedNormalBias(routeState);
         const bool normalBiasFromGeometry =
             !is2D
             && (g_draw.normalBias[0] != 0.0f

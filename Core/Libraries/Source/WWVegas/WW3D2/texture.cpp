@@ -387,6 +387,7 @@ TextureBaseClass::TextureBaseClass
 	Initialized(false),
    Name(""),
 	FullPath(""),
+	NameFlags(0),
 	texture_id(unused_texture_id++),
 	IsLightmap(false),
 	IsRenderTarget(rendertarget),
@@ -799,6 +800,7 @@ bool TextureBaseClass::Is_Missing_Texture()
 void TextureBaseClass::Set_Texture_Name(const char * name)
 {
 	Name=name;
+	NameFlags=0;
 }
 
 

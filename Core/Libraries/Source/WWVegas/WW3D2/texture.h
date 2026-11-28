@@ -101,9 +101,14 @@ public:
 
 	// Names
 	void	Set_Texture_Name(const char * name);
-	void	Set_Full_Path(const char * path)			{ FullPath = path; }
+	void	Set_Full_Path(const char * path)			{ FullPath = path; NameFlags = 0; }
 	const StringClass& Get_Texture_Name() const		{ return Name; }
 	const StringClass& Get_Full_Path() const			{ if (FullPath.Is_Empty ()) return Name; return FullPath; }
+
+	// TheSuperHackers @performance bobtista 28/11/2026 Flags a render backend derives from the texture
+	// name, cached so they are not recomputed on every draw. Zero means not computed yet.
+	unsigned Get_Name_Flags() const					{ return NameFlags; }
+	void	Set_Name_Flags(unsigned flags) const		{ NameFlags = flags; }
 
 	unsigned Get_ID() const { return texture_id; }	// Each textrure has a unique id
 
@@ -267,6 +272,7 @@ private:
 	// Name
 	StringClass Name;
 	StringClass	FullPath;
+	mutable unsigned NameFlags;
 
 	// Unique id
 	unsigned texture_id;
