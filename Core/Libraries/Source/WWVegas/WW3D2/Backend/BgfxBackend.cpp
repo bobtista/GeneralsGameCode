@@ -600,6 +600,9 @@ struct BgfxStatsLogWindow
     uint32_t dynamicVbAllocations;
     uint32_t dynamicIbAllocations;
     uint32_t instancedSavedDrawCalls;
+    uint32_t offcamObjects;
+    uint32_t offcamMeshes;
+    uint32_t sunCasterSubmits;
     uint32_t sortedReplayCalls;
     long long sortedReplayTotalTicks;
     long long sortedReplayShaderTicks;
@@ -784,6 +787,9 @@ static void ResetBgfxStatsLogWindow()
     g_bgfxStatsLog.transientIbDraws = 0;
     g_bgfxStatsLog.dynamicVbAllocations = 0;
     g_bgfxStatsLog.dynamicIbAllocations = 0;
+    g_bgfxStatsLog.offcamObjects = 0;
+    g_bgfxStatsLog.offcamMeshes = 0;
+    g_bgfxStatsLog.sunCasterSubmits = 0;
     g_bgfxStatsLog.sortedReplayCalls = 0;
     g_bgfxStatsLog.sortedReplayTotalTicks = 0;
     g_bgfxStatsLog.sortedReplayShaderTicks = 0;
@@ -830,7 +836,7 @@ static void InitializeBgfxStatsLog()
     FILE * file = fopen(logPath.c_str(), "wt");
     if (file != nullptr)
     {
-        fprintf(file, "elapsed_seconds,window_seconds,window_frames,bgfx_num_draw_avg,bgfx_num_blit_avg,bgfx_cpu_frame_ms_avg,bgfx_gpu_ms_avg,bgfx_wait_render_ms_avg,bgfx_wait_submit_ms_avg,backend_draws_avg,backend_skipped_avg,base_submits_avg,scene_depth_submits_avg,shadow_volume_submits_avg,shadow_apply_submits_avg,smudge_submits_avg,scene_composite_submits_avg,debug_submits_avg,world_draws_avg,ui_draws_avg,water_draws_avg,sorted_draws_avg,effect_draws_avg,rtt_draws_avg,smudge_draws_avg,texture_binds_avg,texture_creates_avg,texture_uploads_avg,texture_copies_avg,material_uniforms_avg,light_uniforms_avg,uniform_cmds_avg,material_uniform_cmds_avg,light_uniform_cmds_avg,shadow_uniform_cmds_avg,pointshadow_uniform_cmds_avg,texture_transform_updates_avg,render_state_copies_avg,transient_vb_alloc_avg,transient_ib_alloc_avg,transient_vb_draw_avg,transient_ib_draw_avg,dynamic_vb_alloc_avg,dynamic_ib_alloc_avg,bgfx_transient_vb_used_avg,bgfx_transient_ib_used_avg,bgfx_texture_memory,bgfx_rt_memory,bgfx_num_textures,bgfx_num_framebuffers,phase_frame_draw_us_avg,phase_draw_views_us_avg,phase_render_total_us_avg,phase_traversal_us_avg,phase_mesh_flush_us_avg,phase_sort_flush_us_avg,phase_particles_us_avg,phase_terrain_us_avg,phase_pointgroup_update_arrays_us_avg,phase_pointgroup_vb_fill_us_avg,phase_sort_pool_build_us_avg,phase_sort_pool_sort_us_avg,phase_sort_pool_draw_us_avg,sorted_replay_calls_avg,sorted_replay_total_us_avg,sorted_replay_shader_us_avg,sorted_replay_material_us_avg,sorted_replay_texture_us_avg,sorted_replay_transform_us_avg,sorted_replay_light_us_avg,phase_sorted_insert_us_avg,phase_sorted_capture_us_avg,phase_pg_compress_us_avg,phase_pg_view_xform_us_avg,phase_pg_ground_fixup_us_avg,phase_particle_tex_fetch_us_avg,gpu_sun_shadow_ms_avg,gpu_point_shadow_ms_avg,gpu_scene_ms_avg,gpu_post_ms_avg,gpu_ui_ms_avg\n");
+        fprintf(file, "elapsed_seconds,window_seconds,window_frames,bgfx_num_draw_avg,bgfx_num_blit_avg,bgfx_cpu_frame_ms_avg,bgfx_gpu_ms_avg,bgfx_wait_render_ms_avg,bgfx_wait_submit_ms_avg,backend_draws_avg,backend_skipped_avg,base_submits_avg,scene_depth_submits_avg,shadow_volume_submits_avg,shadow_apply_submits_avg,smudge_submits_avg,scene_composite_submits_avg,debug_submits_avg,world_draws_avg,ui_draws_avg,water_draws_avg,sorted_draws_avg,effect_draws_avg,rtt_draws_avg,smudge_draws_avg,texture_binds_avg,texture_creates_avg,texture_uploads_avg,texture_copies_avg,material_uniforms_avg,light_uniforms_avg,uniform_cmds_avg,material_uniform_cmds_avg,light_uniform_cmds_avg,shadow_uniform_cmds_avg,pointshadow_uniform_cmds_avg,texture_transform_updates_avg,render_state_copies_avg,transient_vb_alloc_avg,transient_ib_alloc_avg,transient_vb_draw_avg,transient_ib_draw_avg,dynamic_vb_alloc_avg,dynamic_ib_alloc_avg,bgfx_transient_vb_used_avg,bgfx_transient_ib_used_avg,bgfx_texture_memory,bgfx_rt_memory,bgfx_num_textures,bgfx_num_framebuffers,phase_frame_draw_us_avg,phase_draw_views_us_avg,phase_render_total_us_avg,phase_traversal_us_avg,phase_mesh_flush_us_avg,phase_sort_flush_us_avg,phase_particles_us_avg,phase_terrain_us_avg,phase_pointgroup_update_arrays_us_avg,phase_pointgroup_vb_fill_us_avg,phase_sort_pool_build_us_avg,phase_sort_pool_sort_us_avg,phase_sort_pool_draw_us_avg,sorted_replay_calls_avg,sorted_replay_total_us_avg,sorted_replay_shader_us_avg,sorted_replay_material_us_avg,sorted_replay_texture_us_avg,sorted_replay_transform_us_avg,sorted_replay_light_us_avg,phase_sorted_insert_us_avg,phase_sorted_capture_us_avg,phase_pg_compress_us_avg,phase_pg_view_xform_us_avg,phase_pg_ground_fixup_us_avg,phase_particle_tex_fetch_us_avg,gpu_sun_shadow_ms_avg,gpu_point_shadow_ms_avg,gpu_scene_ms_avg,gpu_post_ms_avg,gpu_ui_ms_avg,phase_offcam_casters_us_avg,offcam_objects_avg,offcam_meshes_avg,sun_caster_submits_avg\n");
         fclose(file);
     }
     else
@@ -855,7 +861,7 @@ static void FlushBgfxStatsLogWindow()
         const double phaseUsPerFrame = g_bgfxStatsLog.frequency.QuadPart > 0
             ? 1000000.0 / static_cast<double>(g_bgfxStatsLog.frequency.QuadPart) / frames
             : 0.0;
-        fprintf(file, "%.3f,%.3f,%u,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%lld,%lld,%u,%u,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n",
+        fprintf(file, "%.3f,%.3f,%u,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%lld,%lld,%u,%u,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f,%.3f\n",
             g_bgfxStatsLog.elapsedSeconds,
             g_bgfxStatsLog.windowSeconds,
             g_bgfxStatsLog.frames,
@@ -936,7 +942,11 @@ static void FlushBgfxStatsLogWindow()
             AverageOrMinusOne(g_bgfxStatsLog.gpuViewMs[1], g_bgfxStatsLog.gpuViewFrames),
             AverageOrMinusOne(g_bgfxStatsLog.gpuViewMs[2], g_bgfxStatsLog.gpuViewFrames),
             AverageOrMinusOne(g_bgfxStatsLog.gpuViewMs[3], g_bgfxStatsLog.gpuViewFrames),
-            AverageOrMinusOne(g_bgfxStatsLog.gpuViewMs[4], g_bgfxStatsLog.gpuViewFrames));
+            AverageOrMinusOne(g_bgfxStatsLog.gpuViewMs[4], g_bgfxStatsLog.gpuViewFrames),
+            static_cast<double>(g_bgfxStatsLog.renderPhaseTicks[GGCRenderProfile::OFFCAM_CASTERS]) * phaseUsPerFrame,
+            static_cast<double>(g_bgfxStatsLog.offcamObjects) / frames,
+            static_cast<double>(g_bgfxStatsLog.offcamMeshes) / frames,
+            static_cast<double>(g_bgfxStatsLog.sunCasterSubmits) / frames);
         fclose(file);
     }
 
@@ -1058,6 +1068,9 @@ static void UpdateBgfxStatsLog()
     g_bgfxStatsLog.dynamicVbAllocations += g_stats.dynamicVbAllocations;
     g_bgfxStatsLog.dynamicIbAllocations += g_stats.dynamicIbAllocations;
     g_bgfxStatsLog.instancedSavedDrawCalls += g_stats.instancedSavedDrawCalls;
+    g_bgfxStatsLog.offcamObjects += g_stats.offcamObjects;
+    g_bgfxStatsLog.offcamMeshes += g_stats.offcamMeshes;
+    g_bgfxStatsLog.sunCasterSubmits += g_stats.sunCasterSubmits;
     g_bgfxStatsLog.sortedReplayCalls += g_stats.sortedReplayCalls;
     g_bgfxStatsLog.sortedReplayTotalTicks += g_stats.sortedReplayTotalTicks;
     g_bgfxStatsLog.sortedReplayShaderTicks += g_stats.sortedReplayShaderTicks;
@@ -3457,6 +3470,13 @@ static void SubmitPointShadowViz()
 // when the sun shadow map is armed this frame and fills center3/radius with a world sphere covering
 // the cascade region; 0 otherwise. MeshClass::Render keeps meshes intersecting it even when they
 // fall outside the camera frustum, so off-screen casters still cast into the visible ground.
+// TheSuperHackers @diag bobtista 28/11/2026 Off-camera sun shadow caster counts for the perf log.
+extern "C" void GGC_BgfxCountOffcamCasters(unsigned objects, unsigned meshes)
+{
+    g_stats.offcamObjects += objects;
+    g_stats.offcamMeshes += meshes;
+}
+
 extern "C" int GGC_GetBgfxSunShadowCullBox(float * center3, float * radius)
 {
     if (center3 != nullptr)
@@ -3469,7 +3489,8 @@ extern "C" int GGC_GetBgfxSunShadowCullBox(float * center3, float * radius)
     {
         *radius = s_sunShadowCullRadius;
     }
-    return s_sunShadowCullActive;
+    static const bool s_probeNoOffcamCasters = GgcFlags::Enabled(GgcFlag_ProbeNoOffcamCasters);
+    return s_probeNoOffcamCasters ? 0 : s_sunShadowCullActive;
 }
 
 // TheSuperHackers @feature bobtista 17/06/2026 Clamped toward-sun direction (z > 0) for the frame;
@@ -14467,6 +14488,7 @@ void SubmitEngineDraw(unsigned short start_index,
                 ? g_device.shadowCasterInstancedProgram : g_device.shadowCasterProgram;
             bgfx::submit(kBgfxShadowMapView, sunProg, 0, BGFX_DISCARD_ALL);
             ++s_shadowCasterSubmitCount;
+            ++g_stats.sunCasterSubmits;
             static int s_loggedAlphaCaster = 0;
             if (BgfxDiagVerbose() && isAlphaTested && s_loggedAlphaCaster < 1)
             {

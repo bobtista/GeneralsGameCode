@@ -663,6 +663,9 @@ struct BgfxStats
     uint32_t dynamicVbAllocations = 0;
     uint32_t dynamicIbAllocations = 0;
     uint32_t instancedSavedDrawCalls = 0;
+    uint32_t offcamObjects = 0;
+    uint32_t offcamMeshes = 0;
+    uint32_t sunCasterSubmits = 0;
     uint32_t sortedReplayCalls = 0;
     long long sortedReplayTotalTicks = 0;
     long long sortedReplayShaderTicks = 0;

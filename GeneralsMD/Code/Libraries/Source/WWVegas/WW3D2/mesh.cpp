@@ -663,6 +663,7 @@ int MeshClass::Get_Num_Polys() const
 // shadow cascades. MeshClass::Render keeps meshes intersecting it even when they are outside the
 // camera frustum, so a caster that has scrolled off-screen still casts into the visible ground.
 extern "C" int GGC_GetBgfxSunShadowCullBox(float * center3, float * radius);
+extern "C" void GGC_BgfxCountOffcamCasters(unsigned objects, unsigned meshes);
 #endif
 
 void MeshClass::Render(RenderInfoClass & rinfo)
@@ -722,7 +723,7 @@ void MeshClass::Render(RenderInfoClass & rinfo)
 				if (dx > 0.0f) { distSq += dx * dx; }
 				if (dy > 0.0f) { distSq += dy * dy; }
 				if (dz > 0.0f) { distSq += dz * dz; }
-				if (distSq <= sr * sr) { meshInView = true; }
+				if (distSq <= sr * sr) { meshInView = true; GGC_BgfxCountOffcamCasters(0, 1); }
 			}
 		}
 #endif

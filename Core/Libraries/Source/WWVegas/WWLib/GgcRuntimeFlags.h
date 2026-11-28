@@ -194,6 +194,7 @@ enum GgcFlagType
 	X(GgcFlag_ProbeFreezeState, "GGC_PROBE_FREEZE_STATE", NULL, GgcTier_Probe, GgcFlagType_Presence, 0, 0.0f, "freeze light/texture/material uniform and bind state") \
 	X(GgcFlag_ProbeNoSorted, "GGC_PROBE_NO_SORTED", NULL, GgcTier_Probe, GgcFlagType_Presence, 0, 0.0f, "drop all sorted-view draws") \
 	X(GgcFlag_ProbeNoTexBind, "GGC_PROBE_NO_TEXBIND", NULL, GgcTier_Probe, GgcFlagType_Presence, 0, 0.0f, "skip texture binds") \
+	X(GgcFlag_ProbeNoOffcamCasters, "GGC_PROBE_NO_OFFCAM_CASTERS", NULL, GgcTier_Probe, GgcFlagType_Presence, 0, 0.0f, "do not render off-camera sun shadow casters (off-screen objects lose their shadows)") \
 	X(GgcFlag_ProbeNoMatUniform, "GGC_PROBE_NO_MATUNIFORM", NULL, GgcTier_Probe, GgcFlagType_Presence, 0, 0.0f, "skip material uniform uploads") \
 	X(GgcFlag_ProbeNoLightUniform, "GGC_PROBE_NO_LIGHTUNIFORM", NULL, GgcTier_Probe, GgcFlagType_Presence, 0, 0.0f, "skip light uniform uploads") \
 	X(GgcFlag_ProbeNoSortFlush, "GGC_PROBE_NO_SORT_FLUSH", NULL, GgcTier_Probe, GgcFlagType_Presence, 0, 0.0f, "discard all sorted translucency instead of drawing it") \

@@ -129,6 +129,7 @@ static Bool SceneDiagEnabled()
 // casters whose shadow actually reaches the camera view. (MeshClass::Render uses the companion
 // GGC_GetBgfxSunShadowCullBox so those kept meshes are not re-dropped by the per-mesh cull.)
 extern "C" int GGC_GetBgfxSunShadowCullBox(float * center3, float * radius);
+extern "C" void GGC_BgfxCountOffcamCasters(unsigned objects, unsigned meshes);
 #endif
 
 static FILE *SceneDiagFile()
@@ -1542,10 +1543,12 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 	if (!ShaderClass::Is_Backface_Culling_Inverted() &&
 		Get_Extra_Pass_Polygon_Mode() == EXTRA_PASS_DISABLE)
 	{
+		GGC_RPROFILE(OFFCAM_CASTERS);
 		float shCullC[3] = { 0.0f, 0.0f, 0.0f };
 		float shCullR = 0.0f;
 		if (GGC_GetBgfxSunShadowCullBox(shCullC, &shCullR) != 0 && shCullR > 0.0f)
 		{
+			unsigned offcamObjects = 0;
 			RefRenderObjListIterator castIt(&RenderList);
 			for (castIt.First(); !castIt.Is_Done(); castIt.Next())
 			{
@@ -1576,7 +1579,9 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 					continue;
 				}
 				crobj->Render(rinfo);
+				++offcamObjects;
 			}
+			GGC_BgfxCountOffcamCasters(offcamObjects, 0);
 		}
 	}
 #endif

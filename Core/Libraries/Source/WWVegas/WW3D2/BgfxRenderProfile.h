@@ -59,6 +59,7 @@ namespace GGCRenderProfile
 		SORTED_INSERT,      // SortingRenderer::Insert_Triangles (per-node pool insertion)
 		PARTICLE_TEX_FETCH, // per-system Get_Texture name lookup in doParticles
 		SORTED_CAPTURE,     // Capture_Legacy_Render_State_For_Sorted_Draw (per-node state capture, subset of SORTED_INSERT)
+		OFFCAM_CASTERS,     // off-camera sun shadow caster pass in Customized_Render (subset of TRAVERSAL)
 		PHASE_COUNT
 	};
 
