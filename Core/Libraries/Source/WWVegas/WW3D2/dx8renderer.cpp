@@ -1721,11 +1721,6 @@ void DX8TextureCategoryClass::Render()
 		}
 		if (count >= 2)
 		{
-			std::vector<PolyRenderTaskClass *> tasks;
-			tasks.reserve(count);
-			for (PolyRenderTaskClass * c = render_task_head; c != nullptr; c = c->Get_Next_Visible()) {
-				tasks.push_back(c);
-			}
 			// TheSuperHackers @bugfix bobtista 17/07/2026 Only reorder tasks that are actually
 			// instancing candidates (opaque rigid meshes, whose draw order is depth-tested and
 			// visually irrelevant). Order-sensitive tasks - sorted dispatches, alpha-override
@@ -1744,21 +1739,42 @@ void DX8TextureCategoryClass::Render()
 					&& !m->Peek_Model()->Get_Flag(MeshGeometryClass::COPLANAR_NORMAL_BIAS)
 					&& !((!!m->Peek_Model()->Get_Flag(MeshGeometryClass::SORT)) && WW3D::Is_Sorting_Enabled());
 			};
-			std::stable_sort(tasks.begin(), tasks.end(), [&reorderEligible](PolyRenderTaskClass * a, PolyRenderTaskClass * b) {
-				const bool ea = reorderEligible(a);
-				const bool eb = reorderEligible(b);
-				if (ea != eb) { return ea; } // eligible opaques first, order-sensitive tail keeps relative order
-				if (!ea) { return false; }
-				auto * ra = a->Peek_Polygon_Renderer();
-				auto * rb = b->Peek_Polygon_Renderer();
-				if (ra != rb) { return ra < rb; }
-				return a->Peek_Mesh()->Get_Base_Vertex_Offset() < b->Peek_Mesh()->Get_Base_Vertex_Offset();
-			});
-			render_task_head = tasks[0];
-			for (unsigned i = 0; i + 1 < count; i++) {
-				tasks[i]->Set_Next_Visible(tasks[i + 1]);
+			// TheSuperHackers @performance bobtista 28/11/2026 Work out each task's sort key once and
+			// reuse the key buffer across calls. The original position breaks ties, which gives the
+			// same order the stable sort did.
+			struct TaskSortKey
+			{
+				PolyRenderTaskClass * task;
+				const DX8PolygonRendererClass * renderer;
+				int offset;
+				unsigned index;
+				bool eligible;
+			};
+			static std::vector<TaskSortKey> s_keys;
+			s_keys.clear();
+			unsigned index = 0;
+			for (PolyRenderTaskClass * c = render_task_head; c != nullptr; c = c->Get_Next_Visible()) {
+				TaskSortKey key;
+				key.task = c;
+				key.renderer = c->Peek_Polygon_Renderer();
+				key.offset = c->Peek_Mesh()->Get_Base_Vertex_Offset();
+				key.index = index++;
+				key.eligible = reorderEligible(c);
+				s_keys.push_back(key);
 			}
-			tasks[count - 1]->Set_Next_Visible(nullptr);
+			std::sort(s_keys.begin(), s_keys.end(), [](const TaskSortKey & a, const TaskSortKey & b) {
+				if (a.eligible != b.eligible) { return a.eligible; }
+				if (a.eligible) {
+					if (a.renderer != b.renderer) { return a.renderer < b.renderer; }
+					if (a.offset != b.offset) { return a.offset < b.offset; }
+				}
+				return a.index < b.index;
+			});
+			render_task_head = s_keys[0].task;
+			for (unsigned i = 0; i + 1 < count; i++) {
+				s_keys[i].task->Set_Next_Visible(s_keys[i + 1].task);
+			}
+			s_keys[count - 1].task->Set_Next_Visible(nullptr);
 		}
 	}
 
