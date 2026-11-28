@@ -130,6 +130,7 @@ static Bool SceneDiagEnabled()
 // GGC_GetBgfxSunShadowCullBox so those kept meshes are not re-dropped by the per-mesh cull.)
 extern "C" int GGC_GetBgfxSunShadowCullBox(float * center3, float * radius);
 extern "C" void GGC_BgfxCountOffcamCasters(unsigned objects, unsigned meshes);
+extern "C" int GGC_BgfxShadowCasterOnlyEnabled();
 #endif
 
 static FILE *SceneDiagFile()
@@ -1549,6 +1550,9 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 		if (GGC_GetBgfxSunShadowCullBox(shCullC, &shCullR) != 0 && shCullR > 0.0f)
 		{
 			unsigned offcamObjects = 0;
+			const unsigned casterOnlyFlag = GGC_BgfxShadowCasterOnlyEnabled() != 0
+				? RenderInfoClass::RINFO_OVERRIDE_SUN_SHADOW_CASTER_ONLY : 0;
+			rinfo.Push_Override_Flags((RenderInfoClass::RINFO_OVERRIDE_FLAGS)(rinfo.Current_Override_Flags() | casterOnlyFlag));
 			RefRenderObjListIterator castIt(&RenderList);
 			for (castIt.First(); !castIt.Is_Done(); castIt.Next())
 			{
@@ -1581,6 +1585,7 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 				crobj->Render(rinfo);
 				++offcamObjects;
 			}
+			rinfo.Pop_Override_Flags();
 			GGC_BgfxCountOffcamCasters(offcamObjects, 0);
 		}
 	}

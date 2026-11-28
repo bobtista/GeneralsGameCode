@@ -77,7 +77,8 @@ public:
 		RINFO_OVERRIDE_FORCE_TWO_SIDED			= 0x0001,	// Override mesh settings to force no backface culling
 		RINFO_OVERRIDE_FORCE_SORTING				= 0x0002,	// Override mesh settings to force sorting
 		RINFO_OVERRIDE_ADDITIONAL_PASSES_ONLY	= 0x0004,	// Do not render base passes (only additional passes)
-		RINFO_OVERRIDE_SHADOW_RENDERING			= 0x0008		// Hint: we are rendering a shadow
+		RINFO_OVERRIDE_SHADOW_RENDERING			= 0x0008,	// Hint: we are rendering a shadow
+		RINFO_OVERRIDE_SUN_SHADOW_CASTER_ONLY	= 0x0010		// Object is off-camera and only fills the sun shadow map
 	};
 
 	void								Push_Material_Pass(MaterialPassClass * matpass);

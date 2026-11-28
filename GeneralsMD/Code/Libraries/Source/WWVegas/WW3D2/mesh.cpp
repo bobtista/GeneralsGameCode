@@ -664,6 +664,7 @@ int MeshClass::Get_Num_Polys() const
 // camera frustum, so a caster that has scrolled off-screen still casts into the visible ground.
 extern "C" int GGC_GetBgfxSunShadowCullBox(float * center3, float * radius);
 extern "C" void GGC_BgfxCountOffcamCasters(unsigned objects, unsigned meshes);
+extern "C" int GGC_BgfxShadowCasterOnlyEnabled();
 #endif
 
 void MeshClass::Render(RenderInfoClass & rinfo)
@@ -676,6 +677,11 @@ void MeshClass::Render(RenderInfoClass & rinfo)
 	// If static sort lists are enabled and this mesh has a sort level, put it on the list instead
 	// of rendering it.
 	unsigned int sort_level = (unsigned int)Model->Get_Sort_Level();
+
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	const bool objectShadowCasterOnly =
+		(rinfo.Current_Override_Flags() & RenderInfoClass::RINFO_OVERRIDE_SUN_SHADOW_CASTER_ONLY) != 0;
+#endif
 
 	if (WW3D::Are_Static_Sort_Lists_Enabled() && sort_level != SORT_LEVEL_NONE) {
 
@@ -701,6 +707,10 @@ void MeshClass::Render(RenderInfoClass & rinfo)
 
 		bool meshInView = Model->Get_Flag(MeshGeometryClass::SKIN) ||
 				CollisionMath::Overlap_Test(frustum,Get_Bounding_Box())!=CollisionMath::OUTSIDE;
+		bool shadowCasterOnly = false;
+#if defined(GGC_RENDER_BACKEND_BGFX)
+		shadowCasterOnly = objectShadowCasterOnly;
+#endif
 #if defined(GGC_RENDER_BACKEND_BGFX)
 		// TheSuperHackers @feature bobtista 17/06/2026 Also render a mesh that is outside the camera
 		// frustum but inside the sun-shadow cull sphere, so off-screen casters still cast into the
@@ -723,7 +733,7 @@ void MeshClass::Render(RenderInfoClass & rinfo)
 				if (dx > 0.0f) { distSq += dx * dx; }
 				if (dy > 0.0f) { distSq += dy * dy; }
 				if (dz > 0.0f) { distSq += dz * dz; }
-				if (distSq <= sr * sr) { meshInView = true; GGC_BgfxCountOffcamCasters(0, 1); }
+				if (distSq <= sr * sr) { meshInView = true; shadowCasterOnly = GGC_BgfxShadowCasterOnlyEnabled() != 0; GGC_BgfxCountOffcamCasters(0, 1); }
 			}
 		}
 #endif
@@ -785,7 +795,7 @@ void MeshClass::Render(RenderInfoClass & rinfo)
 				DX8PolygonRendererListIterator it(&(Model->PolygonRendererList));
 				while (!it.Is_Done()) {
 					DX8PolygonRendererClass* polygon_renderer=it.Peek_Obj();
-					polygon_renderer->Get_Texture_Category()->Add_Render_Task(polygon_renderer,this);
+					polygon_renderer->Get_Texture_Category()->Add_Render_Task(polygon_renderer,this,shadowCasterOnly);
 					it.Next();
 				}
 
@@ -797,7 +807,8 @@ void MeshClass::Render(RenderInfoClass & rinfo)
 			** If the rendering context specifies procedural material passes, register them
 			** for rendering
 			*/
-			for (int i=0; i<rinfo.Additional_Pass_Count(); i++) {
+			const int additionalPassCount = shadowCasterOnly ? 0 : rinfo.Additional_Pass_Count();
+			for (int i=0; i<additionalPassCount; i++) {
 
 				MaterialPassClass * matpass = rinfo.Peek_Additional_Pass(i);
 
@@ -828,7 +839,7 @@ void MeshClass::Render(RenderInfoClass & rinfo)
 			/*
 			** If we have a decal mesh, link it into the mesh rendering system
 			*/
-			if (	(DecalMesh != nullptr) &&
+			if (	(DecalMesh != nullptr) && !shadowCasterOnly &&
 					((rinfo.Current_Override_Flags() & RenderInfoClass::RINFO_OVERRIDE_ADDITIONAL_PASSES_ONLY) == 0))
 			{
 				const SphereClass & ws_sphere = Get_Bounding_Sphere();

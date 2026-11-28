@@ -3470,6 +3470,14 @@ static void SubmitPointShadowViz()
 // when the sun shadow map is armed this frame and fills center3/radius with a world sphere covering
 // the cascade region; 0 otherwise. MeshClass::Render keeps meshes intersecting it even when they
 // fall outside the camera frustum, so off-screen casters still cast into the visible ground.
+// TheSuperHackers @performance bobtista 28/11/2026 Nonzero unless GGC_NO_CASTER_ONLY_SUBMIT is set.
+// The engine then draws off-camera sun shadow casters through the lighter shadow-only path.
+extern "C" int GGC_BgfxShadowCasterOnlyEnabled()
+{
+    static const bool s_noCasterOnlySubmit = GgcFlags::Enabled(GgcFlag_NoCasterOnlySubmit);
+    return s_noCasterOnlySubmit ? 0 : 1;
+}
+
 // TheSuperHackers @diag bobtista 28/11/2026 Off-camera sun shadow caster counts for the perf log.
 extern "C" void GGC_BgfxCountOffcamCasters(unsigned objects, unsigned meshes)
 {
@@ -8758,6 +8766,13 @@ static bool IsRotorBlurTextureName(const char *name)
         || ContainsCaseInsensitive(name, "avcomancheag_p");
 }
 
+// TheSuperHackers @performance bobtista 28/11/2026 Nonzero when the texture is the rotor blur disc,
+// the one sorted mesh that casts into the sun shadow map.
+extern "C" int GGC_BgfxIsRotorBlurTexture(TextureBaseClass * texture)
+{
+    return IsRotorBlurTextureName(TextureDebugName(texture)) ? 1 : 0;
+}
+
 static const SortedTexNameFlags & GetSortedTexNameFlags()
 {
     static const TextureBaseClass * s_cachedTex = nullptr;
@@ -9467,6 +9482,10 @@ static bool ShouldUploadFrameConstUniform(FrameConstUniformGuard & guard,
                                           const void * data,
                                           unsigned sizeBytes)
 {
+    if (g_draw.shadowCasterOnly && view == kBgfxEngineView)
+    {
+        return false;
+    }
     if (UniformFrequencySplitDisabled() || sizeBytes > sizeof(guard.value))
     {
         return true;
@@ -12876,6 +12895,12 @@ void BgfxBackend::Set_Normal_Bias(float bias)
     g_draw.normalBias[0] = bias;
 }
 
+void BgfxBackend::Set_Shadow_Caster_Only(bool enable)
+{
+    static const bool s_noCasterOnlySubmit = GgcFlags::Enabled(GgcFlag_NoCasterOnlySubmit);
+    g_draw.shadowCasterOnly = enable && !s_noCasterOnlySubmit;
+}
+
 void BgfxBackend::Set_Fill_Mode(FillMode mode)
 {
     FixedFunctionState::Set_Fill_Mode(static_cast<unsigned>(mode));
@@ -13695,7 +13720,14 @@ void SubmitEngineDraw(unsigned short start_index,
     // stage-1 multiply). Sampler flags 0 = the sampler's creation-time defaults, i.e. trilinear
     // when the texture has mips.
 
-    BindTextureStages();
+    // TheSuperHackers @performance bobtista 28/11/2026 An off-camera mesh drawn only to fill the
+    // sun shadow map never reaches the color view, so skip its color textures and uniforms. The
+    // caster submit below binds its own base texture and alpha test.
+    const bool shadowOnlyDraw = g_draw.shadowCasterOnly && submitView == kBgfxEngineView;
+    if (!shadowOnlyDraw)
+    {
+        BindTextureStages();
+    }
     UpdateTextureTransforms();
 
     // TheSuperHackers @bugfix bobtista 12/06/2026 The 2D override below overwrites persistent g_draw
@@ -13910,7 +13942,10 @@ void SubmitEngineDraw(unsigned short start_index,
             : 0.0f;
         UpdateAlphaMaskAndSortedModes(blendState);
     }
-    UploadMaterialUniforms(submitView);
+    if (!shadowOnlyDraw)
+    {
+        UploadMaterialUniforms(submitView);
+    }
     // TheSuperHackers @bugfix bobtista 17/07/2026 Skip the fixed-function light fallback
     // during the sorted flush: the replay has authoritatively restored the captured light
     // state, and a node captured under a zero-light environment must stay unlit instead of
@@ -13947,7 +13982,10 @@ void SubmitEngineDraw(unsigned short start_index,
     const bool fixedFunctionLightInputsNeeded =
         g_draw.lightingEnabled[0] > 0.5f
         && !forceUnlitLighting;
-    UploadLightUniforms(fixedFunctionLightInputsNeeded, submitView);
+    if (!shadowOnlyDraw)
+    {
+        UploadLightUniforms(fixedFunctionLightInputsNeeded, submitView);
+    }
     if (bgfx::isValid(g_uniforms.uSceneAmbient))
     {
         static FrameConstUniformGuard s_sceneAmbientGuard;
@@ -14237,17 +14275,30 @@ void SubmitEngineDraw(unsigned short start_index,
             program = g_device.uberFrameConstProgram;
         }
     }
-    bgfx::submit(submitView, program);
-    LogBgfxEffectSubmit("submit-engine", submitView,
-                        polygon_count, vertex_count, state, "submit");
-    LogBgfxRevealDraw("submit-engine", submitView,
-                      polygon_count, vertex_count, state, "submit");
-    g_stats.baseSubmits++;
+    // TheSuperHackers @performance bobtista 31/10/2026 A mesh kept only because it casts into the
+    // sun shadow map lies outside the camera frustum, so its color draw produces no pixels. Skip
+    // that submit. Discarding leaves the caster submits below the same clean state the color
+    // submit used to leave them, and ShouldUploadFrameConstUniform keeps its engine-view record
+    // untouched for this draw.
+    if (shadowOnlyDraw)
+    {
+        bgfx::discard(BGFX_DISCARD_ALL);
+    }
+    else
+    {
+        bgfx::submit(submitView, program);
+        LogBgfxEffectSubmit("submit-engine", submitView,
+                            polygon_count, vertex_count, state, "submit");
+        LogBgfxRevealDraw("submit-engine", submitView,
+                          polygon_count, vertex_count, state, "submit");
+        g_stats.baseSubmits++;
+    }
 
     const bool hasVB = g_draw.useTransientVB
         || (g_draw.useStaticVB && bgfx::isValid(g_draw.staticVB))
         || bgfx::isValid(g_draw.vb);
     const bool casterToDepth = isSceneDepthCaster
+        && !shadowOnlyDraw
         && bgfx::isValid(g_draw.drawIsInstanced ? g_device.sceneDepthInstancedProgram : g_device.sceneDepthProgram)
         && bgfx::isValid(g_device.sceneReadableDepthFB);
     bool casterToShadow = isShadowCaster
@@ -14295,6 +14346,10 @@ void SubmitEngineDraw(unsigned short start_index,
     // per-texel self-shadowing speckles canopies); terrain never casts (grazing-angle acne).
     const bool casterToPointShadow2 = pointShadow2Armed && !drawIsTerrain && !isAlphaTested
         && (isSceneDepthCaster || isShadowCaster || rotorShadowCaster);
+    if (shadowOnlyDraw && !casterToShadow && !casterToPointShadow && !casterToPointShadow2)
+    {
+        return;
+    }
     // Diagnostic: GGC_LOG_SHADOW_CASTER_AUDIT=1 dumps each world draw that could feed the
     // sun shadow map, including excluded candidates. Use GGC_LOG_SHADOW_CASTER_START/END
     // to bracket the particle-cannon firing window without filling stderr for the whole run.
