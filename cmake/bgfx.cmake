@@ -41,7 +41,9 @@ FetchContent_Declare(
     # Idempotent so reconfigure on an already-patched tree is a no-op.
     # TheSuperHackers @build bobtista 13/07/2026 --ignore-whitespace so the patch applies
     # when core.autocrlf gives the patch file CRLF endings on Windows checkouts.
-    PATCH_COMMAND sh -c "git -C bgfx apply --reverse --check --ignore-whitespace '${CMAKE_CURRENT_LIST_DIR}/patches/bgfx-metal-uniform-buffer.patch' 2>/dev/null || git -C bgfx apply --ignore-whitespace '${CMAKE_CURRENT_LIST_DIR}/patches/bgfx-metal-uniform-buffer.patch'"
+    # TheSuperHackers @feature bobtista 28/11/2026 Per view GPU timing on Metal. bgfx only timed the
+    # whole Metal command buffer and returned stale frame times for the first views and zero for the rest.
+    PATCH_COMMAND sh -c "(git -C bgfx apply --reverse --check --ignore-whitespace '${CMAKE_CURRENT_LIST_DIR}/patches/bgfx-metal-uniform-buffer.patch' 2>/dev/null || git -C bgfx apply --ignore-whitespace '${CMAKE_CURRENT_LIST_DIR}/patches/bgfx-metal-uniform-buffer.patch') && (git -C bgfx apply --reverse --check --ignore-whitespace '${CMAKE_CURRENT_LIST_DIR}/patches/bgfx-metal-pass-timing.patch' 2>/dev/null || git -C bgfx apply --ignore-whitespace '${CMAKE_CURRENT_LIST_DIR}/patches/bgfx-metal-pass-timing.patch')"
 )
 
 FetchContent_MakeAvailable(bgfx_cmake)

@@ -1,0 +1,388 @@
+diff --git a/src/renderer_mtl.cpp b/src/renderer_mtl.cpp
+index 285c8471f..a9cc1aa72 100644
+--- a/src/renderer_mtl.cpp
++++ b/src/renderer_mtl.cpp
+@@ -1141,7 +1141,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
+ 			m_screenshotBlitRenderPipelineState = newRenderPipelineStateWithDescriptor(m_device, m_renderPipelineDescriptor);
+ 
+ 			m_occlusionQuery.preReset();
+-			m_gpuTimer.init();
++			m_gpuTimer.init(m_device);
+ 
+ 			g_internalData.context = m_device;
+ 
+@@ -1727,6 +1727,7 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
+ 				}
+ 			}
+ 
++			m_gpuTimer.addFrameEndHandler(m_commandBuffer);
+ 			m_cmd.kick(true, false);
+ 			m_commandBuffer = 0;
+ 		}
+@@ -4284,13 +4285,94 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
+ 		ra.clear();
+ 	}
+ 
+-	void TimerQueryMtl::init()
++	void TimerQueryMtl::init(MTL::Device* _device)
+ 	{
+ 		m_frequency = bx::getHPFrequency();
++		m_device = _device;
++		m_currentFrame = 0;
++		m_passSampling = false;
++		m_gpuTickToCpu = double(m_frequency) / 1000000000.0;
++		m_calibCpu = 0;
++		m_calibGpu = 0;
++
++		for (uint32_t ii = 0; ii < kMaxFrames; ++ii)
++		{
++			m_frame[ii].reset();
++			m_pass[ii].m_sampleBuffer = NULL;
++			m_pass[ii].m_numPasses = 0;
++			m_pass[ii].m_resolvedPasses = 0;
++			m_pass[ii].m_done = 0;
++		}
++
++		for (uint32_t ii = 0; ii < BX_COUNTOF(m_result); ++ii)
++		{
++			m_result[ii].reset();
++		}
++
++		if (NULL == m_device
++		||  !m_device->supportsCounterSampling(MTL::CounterSamplingPointAtStageBoundary) )
++		{
++			return;
++		}
++
++		MTL::CounterSet* timestampSet = NULL;
++		NS::Array* counterSets = m_device->counterSets();
++		for (NS::UInteger ii = 0, num = NULL != counterSets ? counterSets->count() : 0; ii < num; ++ii)
++		{
++			MTL::CounterSet* counterSet = counterSets->object<MTL::CounterSet>(ii);
++			if (counterSet->name()->isEqualToString(MTL::CommonCounterSetTimestamp) )
++			{
++				timestampSet = counterSet;
++				break;
++			}
++		}
++
++		if (NULL == timestampSet)
++		{
++			return;
++		}
++
++		MTL::CounterSampleBufferDescriptor* desc = MTL::CounterSampleBufferDescriptor::alloc()->init();
++		desc->setCounterSet(timestampSet);
++		desc->setSampleCount(kMaxPasses*2);
++		desc->setStorageMode(MTL::StorageModeShared);
++
++		bool created = true;
++		for (uint32_t ii = 0; ii < kMaxFrames && created; ++ii)
++		{
++			NS::Error* error = NULL;
++			m_pass[ii].m_sampleBuffer = m_device->newCounterSampleBuffer(desc, &error);
++			created = NULL != m_pass[ii].m_sampleBuffer;
++		}
++
++		desc->release();
++
++		if (!created)
++		{
++			shutdown();
++			return;
++		}
++
++		MTL::Timestamp cpu = 0;
++		MTL::Timestamp gpu = 0;
++		m_device->sampleTimestamps(&cpu, &gpu);
++		m_calibCpu = uint64_t(bx::getHPCounter() );
++		m_calibGpu = gpu;
++		m_passSampling = true;
+ 	}
+ 
+ 	void TimerQueryMtl::shutdown()
+ 	{
++		for (uint32_t ii = 0; ii < kMaxFrames; ++ii)
++		{
++			if (NULL != m_pass[ii].m_sampleBuffer)
++			{
++				m_pass[ii].m_sampleBuffer->release();
++				m_pass[ii].m_sampleBuffer = NULL;
++			}
++		}
++
++		m_passSampling = false;
+ 	}
+ 
+ 	uint32_t TimerQueryMtl::begin(uint32_t _resultIdx, uint32_t _frameNum)
+@@ -4319,30 +4401,198 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
+ 
+ 		uint32_t offset = m_control.m_current;
+ 
++		m_frame[offset].m_pending = 1;
++		m_currentFrame = offset;
++		m_pass[offset].m_numPasses = 0;
++		m_pass[offset].m_resolvedPasses = 0;
++		m_pass[offset].m_done = 0;
++		m_pass[offset].m_gpuStart = 0;
++
++		if (m_passSampling)
++		{
++			MTL::Timestamp cpu = 0;
++			MTL::Timestamp gpu = 0;
++			m_device->sampleTimestamps(&cpu, &gpu);
++			m_pass[offset].m_gpuStart = gpu;
++		}
++
+ 		_commandBuffer->addScheduledHandler(
+-			MTL::HandlerFunction([pBegin = &m_result[offset].m_begin](MTL::CommandBuffer*) { setTimestamp(pBegin); })
++			MTL::HandlerFunction([pBegin = &m_frame[offset].m_begin](MTL::CommandBuffer*) { setTimestamp(pBegin); })
+ 			);
+ 		_commandBuffer->addCompletedHandler(
+-			MTL::HandlerFunction([pEnd = &m_result[offset].m_end](MTL::CommandBuffer*) { setTimestamp(pEnd); })
++			MTL::HandlerFunction([pResult = &m_frame[offset] ](MTL::CommandBuffer*)
++			{
++				setTimestamp(&pResult->m_end);
++				bx::atomicCompareAndSwap<uint32_t>(&pResult->m_pending, 1, 0);
++			})
+ 			);
+ 		m_control.commit(1);
+ 	}
+ 
++	void TimerQueryMtl::attachPass(MTL::RenderPassDescriptor* _desc, uint16_t _view)
++	{
++		PassFrame& frame = m_pass[m_currentFrame];
++
++		if (!m_passSampling
++		||  NULL == frame.m_sampleBuffer
++		||  frame.m_numPasses >= kMaxPasses)
++		{
++			return;
++		}
++
++		const uint32_t idx = frame.m_numPasses;
++		MTL::RenderPassSampleBufferAttachmentDescriptor* attachment = _desc->sampleBufferAttachments()->object(0);
++		attachment->setSampleBuffer(frame.m_sampleBuffer);
++		attachment->setStartOfVertexSampleIndex(idx*2);
++		attachment->setEndOfVertexSampleIndex(MTL::CounterDontSample);
++		attachment->setStartOfFragmentSampleIndex(MTL::CounterDontSample);
++		attachment->setEndOfFragmentSampleIndex(idx*2 + 1);
++		frame.m_view[idx] = _view;
++		frame.m_numPasses = idx + 1;
++	}
++
++	void TimerQueryMtl::addFrameEndHandler(MTL::CommandBuffer* _commandBuffer)
++	{
++		PassFrame* frame = &m_pass[m_currentFrame];
++
++		if (!m_passSampling
++		||  NULL == frame->m_sampleBuffer)
++		{
++			return;
++		}
++
++		const uint32_t numPasses = frame->m_numPasses;
++
++		_commandBuffer->addCompletedHandler(
++			MTL::HandlerFunction([frame, numPasses](MTL::CommandBuffer*)
++			{
++				uint32_t resolved = 0;
++
++				if (0 < numPasses)
++				{
++					NS::AutoreleasePool* pool = NS::AutoreleasePool::alloc()->init();
++					NS::Data* data = frame->m_sampleBuffer->resolveCounterRange(NS::Range::Make(0, numPasses*2) );
++
++					if (NULL != data
++					&&  data->length() >= numPasses*2*sizeof(MTL::CounterResultTimestamp) )
++					{
++						const MTL::CounterResultTimestamp* samples = (const MTL::CounterResultTimestamp*)data->mutableBytes();
++						for (uint32_t ii = 0; ii < numPasses*2; ++ii)
++						{
++							frame->m_ticks[ii] = samples[ii].timestamp;
++						}
++
++						resolved = numPasses;
++					}
++
++					pool->release();
++				}
++
++				frame->m_resolvedPasses = resolved;
++				bx::atomicCompareAndSwap<uint32_t>(&frame->m_done, 0, 1);
++			})
++			);
++	}
++
+ 	bool TimerQueryMtl::get()
+ 	{
+-		if (0 != m_control.getNumUsed() )
++		if (0 == m_control.getNumUsed() )
+ 		{
+-			uint32_t offset = m_control.m_read;
+-			m_begin = m_result[offset].m_begin;
+-			m_end   = m_result[offset].m_end;
+-			m_elapsed = m_end - m_begin;
++			return false;
++		}
+ 
+-			m_control.consume(1);
++		uint32_t offset = m_control.m_read;
+ 
+-			return true;
++		if (0 != bx::atomicFetchAndAdd<uint32_t>(&m_frame[offset].m_pending, 0) )
++		{
++			return false;
++		}
++
++		m_begin = m_frame[offset].m_begin;
++		m_end   = m_frame[offset].m_end;
++		m_elapsed = m_end - m_begin;
++
++		PassFrame& frame = m_pass[offset];
++
++		if (m_passSampling
++		&&  0 != bx::atomicFetchAndAdd<uint32_t>(&frame.m_done, 0) )
++		{
++			MTL::Timestamp cpu = 0;
++			MTL::Timestamp gpu = 0;
++			m_device->sampleTimestamps(&cpu, &gpu);
++			const uint64_t nowCpu = uint64_t(bx::getHPCounter() );
++
++			if (nowCpu - m_calibCpu > m_frequency/2
++			&&  gpu > m_calibGpu)
++			{
++				m_gpuTickToCpu = double(nowCpu - m_calibCpu) / double(gpu - m_calibGpu);
++				m_calibCpu = nowCpu;
++				m_calibGpu = gpu;
++			}
++
++			for (uint32_t ii = 0; ii < BX_COUNTOF(m_result); ++ii)
++			{
++				m_result[ii].reset();
++			}
++
++			uint32_t order[kMaxPasses];
++			uint32_t numValid = 0;
++
++			for (uint32_t ii = 0; ii < frame.m_resolvedPasses; ++ii)
++			{
++				const uint64_t begin = frame.m_ticks[ii*2];
++				const uint64_t end   = frame.m_ticks[ii*2 + 1];
++
++				if (0 == begin
++				||  begin < frame.m_gpuStart
++				||  end < frame.m_gpuStart
++				||  MTL::CounterErrorValue == begin
++				||  MTL::CounterErrorValue == end
++				||  end < begin)
++				{
++					continue;
++				}
++
++				uint32_t jj = numValid++;
++				while (0 < jj
++				&&     frame.m_ticks[order[jj-1]*2] > begin)
++				{
++					order[jj] = order[jj-1];
++					--jj;
++				}
++				order[jj] = ii;
++			}
++
++			// Apple GPUs overlap consecutive render passes, so each pass is credited only with
++			// the time not already covered by an earlier starting pass. The per view times then
++			// add up to the GPU busy time of the frame instead of counting overlap twice.
++			uint64_t coveredEnd = 0;
++
++			for (uint32_t ii = 0; ii < numValid; ++ii)
++			{
++				const uint32_t pass = order[ii];
++				const uint64_t begin = bx::max(frame.m_ticks[pass*2], coveredEnd);
++				const uint64_t end   = frame.m_ticks[pass*2 + 1];
++
++				if (end <= begin)
++				{
++					continue;
++				}
++
++				coveredEnd = end;
++
++				const int64_t beginCpu = int64_t(m_calibCpu) + int64_t( (double(begin) - double(m_calibGpu) ) * m_gpuTickToCpu);
++				Result& result = m_result[frame.m_view[pass] ];
++				result.m_begin = uint64_t(beginCpu);
++				result.m_end   = uint64_t(beginCpu + int64_t(double(end - begin) * m_gpuTickToCpu) );
++			}
++
++			frame.m_done = 0;
+ 		}
+ 
+-		return false;
++		m_control.consume(1);
++
++		return true;
+ 	}
+ 
+ 	void OcclusionQueryMTL::postReset()
+@@ -4852,6 +5102,11 @@ static_assert(BX_COUNTOF(s_accessNames) == Access::Count, "Invalid s_accessNames
+ 								renderPassDescriptor->setRasterizationRateMap(m_device->newRasterizationRateMap(rrmd) );
+ 							}
+ 
++							if (0 != (_render->m_debug & BGFX_DEBUG_PROFILER) )
++							{
++								m_gpuTimer.attachPass(renderPassDescriptor, view);
++							}
++
+ 							rce = m_commandBuffer->renderCommandEncoder(renderPassDescriptor);
+ 							m_renderCommandEncoder = rce;
+ 							m_renderCommandEncoderFrameBufferHandle = fbh;
+diff --git a/src/renderer_mtl.h b/src/renderer_mtl.h
+index 0465e06ae..92eba0eff 100644
+--- a/src/renderer_mtl.h
++++ b/src/renderer_mtl.h
+@@ -643,13 +643,29 @@ namespace bgfx { namespace mtl
+ 		{
+ 		}
+ 
+-		void init();
++		void init(MTL::Device* _device);
+ 		void shutdown();
+ 		uint32_t begin(uint32_t _resultIdx, uint32_t _frameNum);
+ 		void end(uint32_t _idx);
+ 		void addHandlers(MTL::CommandBuffer*& _commandBuffer);
++		void attachPass(MTL::RenderPassDescriptor* _desc, uint16_t _view);
++		void addFrameEndHandler(MTL::CommandBuffer* _commandBuffer);
+ 		bool get();
+ 
++		static const uint32_t kMaxFrames = 4;
++		static const uint32_t kMaxPasses = 128;
++
++		struct PassFrame
++		{
++			MTL::CounterSampleBuffer* m_sampleBuffer;
++			uint64_t m_ticks[kMaxPasses*2];
++			uint16_t m_view[kMaxPasses];
++			uint64_t m_gpuStart;
++			uint32_t m_numPasses;
++			uint32_t m_resolvedPasses;
++			uint32_t m_done;
++		};
++
+ 		struct Result
+ 		{
+ 			void reset()
+@@ -672,6 +688,14 @@ namespace bgfx { namespace mtl
+ 		uint64_t m_frequency;
+ 
+ 		Result m_result[BGFX_CONFIG_MAX_VIEWS+1];
++		Result m_frame[kMaxFrames];
++		PassFrame m_pass[kMaxFrames];
++		uint32_t m_currentFrame;
++		bool m_passSampling;
++		double m_gpuTickToCpu;
++		uint64_t m_calibCpu;
++		uint64_t m_calibGpu;
++		MTL::Device* m_device;
+ 		bx::RingBufferControl m_control;
+ 	};
+ 
