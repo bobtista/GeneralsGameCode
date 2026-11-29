@@ -565,8 +565,30 @@ Int HeightMapRenderObjClass::updateVBForLight(RenderVertexBufferClass	*pVB, VERT
 		assert(x0 >= originX && y0 >= originY && x1>x0 && y1>y0 && x1<=originX+VERTEX_BUFFER_TILE_LENGTH && y1<=originY+VERTEX_BUFFER_TILE_LENGTH);
 #endif
 
-		RenderVertexBufferClass::WriteLockClass lockVtxBuffer(pVB);
-		VERTEX_FORMAT *vBase = (VERTEX_FORMAT*)lockVtxBuffer.Get_Vertex_Array();
+		// TheSuperHackers @performance bobtista 28/11/2026 Lock and upload only the rows a light reaches.
+		// Locking the whole tile re-uploaded all of its vertices every frame a light touched it.
+		Int firstRow = -1;
+		Int lastRow = -1;
+		for (j=y0; j<y1; j++)
+		{
+			const Int yCoord = getYWithOrigin(j)+m_map->getDrawOrgY()-m_map->getBorderSizeInline();
+			for (k=0; k<numLights; k++) {
+				if ((pLights[k]->m_minY <= yCoord+1 && pLights[k]->m_maxY >= yCoord) ||
+					(pLights[k]->m_prevMinY <= yCoord+1 && pLights[k]->m_prevMaxY >= yCoord)) {
+					if (firstRow < 0) {
+						firstRow = j;
+					}
+					lastRow = j;
+					break;
+				}
+			}
+		}
+		if (firstRow < 0) {
+			return 0;
+		}
+		const Int firstVertex = (firstRow-originY)*vertsPerRow;
+		VertexBufferClass::AppendLockClass lockVtxBuffer(pVB, firstVertex, (lastRow-firstRow+1)*vertsPerRow);
+		VERTEX_FORMAT *vBase = (VERTEX_FORMAT*)lockVtxBuffer.Get_Vertex_Array() - firstVertex;
 		VERTEX_FORMAT *vb;
 
 		for (j=y0; j<y1; j++)
