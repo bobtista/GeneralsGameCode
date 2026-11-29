@@ -48,6 +48,7 @@ static void drawFramerateBar();
 #include "Common/FramePacer.h"
 #include "Common/ThingFactory.h"
 #include "Common/GlobalData.h"
+#include "Common/OptionPreferences.h"
 #include "Common/PerfTimer.h"
 #include "Common/FileSystem.h"
 #include "Common/LocalFileSystem.h"
@@ -1153,6 +1154,29 @@ void W3DDisplay::init()
 				}
 				else
 				{
+					// TheSuperHackers @bugfix bobtista 29/11/2026 Fullscreen started at the desktop size every launch,
+					// so a resolution saved from the options menu only lasted for that session. Switch to the closest
+					// real fullscreen mode for the saved resolution before adopting the window size.
+#if !defined(__APPLE__)
+					if (attempt == 0)
+					{
+						OptionPreferences optionPref;
+						if (optionPref.find("Resolution") != optionPref.end())
+						{
+							const SDL_DisplayID display = SDL_GetDisplayForWindow(TheSDL3Window);
+							const SDL_DisplayMode *desktop = SDL_GetDesktopDisplayMode(display);
+							SDL_DisplayMode mode;
+							if (desktop != nullptr
+								&& (desktop->w != (int)getWidth() || desktop->h != (int)getHeight())
+								&& SDL_GetClosestFullscreenDisplayMode(display, (int)getWidth(), (int)getHeight(), 0.0f, false, &mode))
+							{
+								SDL_SetWindowFullscreenMode(TheSDL3Window, &mode);
+								SDL_SetWindowFullscreen(TheSDL3Window, true);
+								SDL_SyncWindow(TheSDL3Window);
+							}
+						}
+					}
+#endif
 					int wPts = 0, hPts = 0;
 					SDL_GetWindowSize(TheSDL3Window, &wPts, &hPts);
 					if (wPts > 0 && hPts > 0)
