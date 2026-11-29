@@ -1708,10 +1708,12 @@ void SortingRendererClass::Flush_Sorting_Pool()
 					// unbaked vertices through the array program (or double-transform baked
 					// ones), so also split when the per-node page differs.
 					const int next_node_page = sorted_array_merge ? s_sortedNodeArrayPage[tis[i].idx] : -1;
-					const bool plain_merge_ok =
-						Render_State_Matches(state->sorting_state,next_state->sorting_state)
+					// TheSuperHackers @performance bobtista 28/11/2026 Consecutive triangles of one node always
+					// match, so skip the full state compare for them.
+					const bool plain_merge_ok = (next_state == state && next_node_page == run_array_page) ||
+						(Render_State_Matches(state->sorting_state,next_state->sorting_state)
 						&& next_node_page == run_array_page
-						&& Sorted_Material_Snapshots_Match(state->render_backend_state.material_snapshot, next_state->render_backend_state.material_snapshot);
+						&& Sorted_Material_Snapshots_Match(state->render_backend_state.material_snapshot, next_state->render_backend_state.material_snapshot));
 					if (!plain_merge_ok)
 					{
 						// Baked runs (page >= 0) accumulate across boundaries that
