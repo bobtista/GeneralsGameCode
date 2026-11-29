@@ -76,8 +76,20 @@ try {
 	if ($latest -eq $installed -and (Test-Path (Join-Path $installDir 'GeneralsOnlineZH.exe'))) {
 		Write-Host 'Already up to date.'
 	} else {
-		$running = Get-Process GeneralsOnlineZH -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($installDir, [StringComparison]::OrdinalIgnoreCase) }
-		if ($running) { throw 'The game is running from this folder. Close it and run this again.' }
+		$installedExe = Join-Path $installDir 'GeneralsOnlineZH.exe'
+		$running = @(Get-Process GeneralsOnlineZH -ErrorAction SilentlyContinue | Where-Object { $_.Path -and [string]::Equals($_.Path, $installedExe, [StringComparison]::OrdinalIgnoreCase) })
+		if ($running.Count -gt 0) {
+			Write-Host 'Waiting for the game from this folder to exit...'
+			$running | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue
+			$running = @($running | Where-Object { -not $_.HasExited })
+		}
+		if ($running.Count -gt 0) {
+			foreach ($p in $running) { Write-Host "The game is still running from this folder (process $($p.Id), started $($p.StartTime)). It may have no window." }
+			$answer = Read-Host 'Type Y and press Enter to end it and update, or just press Enter to skip the update'
+			if ($answer -notmatch '^\s*[yY]') { throw 'The game is running from this folder.' }
+			$running | Stop-Process -Force
+			$running | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue
+		}
 
 		$tmp = Join-Path $env:TEMP "go-bgfx-update-$PID"
 		New-Item -ItemType Directory -Force -Path $tmp | Out-Null
