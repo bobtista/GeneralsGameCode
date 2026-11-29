@@ -219,7 +219,11 @@ void IndexBufferClass::Update_CPU_Buffer_Data(unsigned byte_offset, const void *
 		CPUBufferSize = total_size;
 	}
 
-	std::memcpy(CPUBufferData + byte_offset, data, size);
+	// TheSuperHackers @performance bobtista 28/11/2026 A write lock hands out the CPU copy itself, so the
+	// unlock passes that same memory back here. Skip copying the buffer onto itself.
+	if (CPUBufferData + byte_offset != data) {
+		std::memcpy(CPUBufferData + byte_offset, data, size);
+	}
 	CPUBufferValid = true;
 }
 
