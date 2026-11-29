@@ -8085,20 +8085,20 @@ static bool SortedMeshRoutingDisabled()
 }
 
 static const char * TextureDebugName(TextureBaseClass * texture);
-static bool IsCommandCenterEmblemTextureName(const char *name);
-static bool IsRotorBlurTextureName(const char *name);
+static bool IsNamedLocalModelSortedTexture(TextureBaseClass * texture);
 
 // Logs (once per texture, under GGC_TRACE) mesh-origin sorted draws that no
 // texture-name predicate covers - the cases the name-keyed routing used to
 // silently misplace, and the first place to look when a model-space sorted
 // effect misbehaves on a new faction variant.
-static void LogSortedMeshDrawWithoutNamePredicate(TextureBaseClass * texture, const char * texName)
+static void LogSortedMeshDrawWithoutNamePredicate(TextureBaseClass * texture)
 {
     static const bool s_trace = (GgcFlags::Enabled(GgcFlag_Trace));
     if (!s_trace)
     {
         return;
     }
+    const char * texName = TextureDebugName(texture);
     static TextureBaseClass * s_seen[16];
     static int s_seenCount = 0;
     for (int i = 0; i < s_seenCount; ++i)
@@ -8153,15 +8153,10 @@ void BgfxBackend::Capture_Legacy_Render_State_For_Sorted_Draw(RenderStateStruct 
     // their world via the RB_SORTED_DRAW_MESH flag; the texture-name list remains for
     // non-mesh special cases and as the name-only fallback behind
     // GGC_BGFX_DISABLE_SORTED_MESH_ROUTING.
-    const char *texName = TextureDebugName(g_draw.sourceTextures[0]);
-    const bool namedLocalModelDraw = texName != nullptr
-        && (IsCommandCenterEmblemTextureName(texName)
-            || IsRotorBlurTextureName(texName)
-            || ContainsCaseInsensitive(texName, "ubsnkatak_01")
-            || ContainsCaseInsensitive(texName, "coplight"));
+    const bool namedLocalModelDraw = IsNamedLocalModelSortedTexture(g_draw.sourceTextures[0]);
     if (meshLocalModelDraw && !namedLocalModelDraw)
     {
-        LogSortedMeshDrawWithoutNamePredicate(g_draw.sourceTextures[0], texName);
+        LogSortedMeshDrawWithoutNamePredicate(g_draw.sourceTextures[0]);
     }
     if (namedLocalModelDraw || meshLocalModelDraw)
     {
@@ -8818,8 +8813,11 @@ enum
     kTexNameEmblem = 16,
     kTexNameLightbeam = 32,
     kTexNameStratSlab = 64,
+    kTexNameBlobShadow = 128,
     kTexNameComputed = 0x80000000u
 };
+
+static bool IsDefaultInfantryBlobShadowTextureName(const char * name);
 
 static unsigned GetTextureNameBits(TextureBaseClass * tex)
 {
@@ -8839,7 +8837,8 @@ static unsigned GetTextureNameBits(TextureBaseClass * tex)
             | (ContainsCaseInsensitive(n, "coplight") ? kTexNameCoplight : 0)
             | (IsCommandCenterEmblemTextureName(n) ? kTexNameEmblem : 0)
             | (ContainsCaseInsensitive(n, "lightbeam") ? kTexNameLightbeam : 0)
-            | (ContainsCaseInsensitive(n, "atstratslab") ? kTexNameStratSlab : 0);
+            | (ContainsCaseInsensitive(n, "atstratslab") ? kTexNameStratSlab : 0)
+            | (IsDefaultInfantryBlobShadowTextureName(n) ? kTexNameBlobShadow : 0);
         if (tex != nullptr)
         {
             tex->Set_Name_Flags(bits);
@@ -8850,6 +8849,11 @@ static unsigned GetTextureNameBits(TextureBaseClass * tex)
         }
     }
     return bits;
+}
+
+static bool IsNamedLocalModelSortedTexture(TextureBaseClass * texture)
+{
+    return (GetTextureNameBits(texture) & (kTexNameEmblem | kTexNameRotor | kTexNameSnk01 | kTexNameCoplight)) != 0;
 }
 
 static const SortedTexNameFlags & GetSortedTexNameFlags()
@@ -9083,13 +9087,11 @@ static void LogBgfxSortedMaterialDecal(const char *event,
 
 static bool IsDefaultInfantryBlobShadowTexture(TextureBaseClass * texture)
 {
-    TextureClass * tex2d = texture ? texture->As_TextureClass() : nullptr;
-    if (tex2d == nullptr)
-    {
-        return false;
-    }
+    return texture != nullptr && (GetTextureNameBits(texture) & kTexNameBlobShadow) != 0;
+}
 
-    const char *name = tex2d->Get_Full_Path().str();
+static bool IsDefaultInfantryBlobShadowTextureName(const char * name)
+{
     const char *base = name;
     for (const char *p = name; *p != '\0'; ++p)
     {
@@ -9452,7 +9454,7 @@ static bool ShouldBindSortedParticleBaseMip(unsigned stage)
     // compatibility texture collapses them back to a dull level-0 hotspot, so
     // exclude them from this remap and let them sample the full mip chain.
     if (stage == 0
-        && ContainsCaseInsensitive(TextureDebugName(g_draw.sourceTextures[0]), "coplight"))
+        && (GetTextureNameBits(g_draw.sourceTextures[0]) & kTexNameCoplight) != 0)
     {
         return false;
     }
