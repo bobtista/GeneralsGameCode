@@ -221,6 +221,9 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 		const Coord3D *pos;
 		const RGBColor *color;
 		Real psize;
+		// TheSuperHackers @performance bobtista 28/11/2026 Resolve the per-system checks once, not per particle.
+		const Bool waterWakeCompensation = useShaderPipeline && needsBgfxWaterWakeCompensation(sys);
+		const Bool additiveOpaqueAlpha = useShaderPipeline && sys->getShaderType() == ParticleSystemInfo::ADDITIVE;
 
 
 
@@ -256,7 +259,7 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 			RGBAArray[count].Y = color->green;
 			RGBAArray[count].Z = color->blue;
 
-			if (useShaderPipeline && needsBgfxWaterWakeCompensation(sys))
+			if (waterWakeCompensation)
 			{
 				sizeArray[count] *= BGFX_WATER_WAKE_SIZE_BOOST;
 				RGBAArray[count].X = MIN(1.0f, color->red * BGFX_WATER_WAKE_COLOR_BOOST);
@@ -266,7 +269,7 @@ void W3DParticleSystemManager::doParticles(RenderInfoClass &rinfo)
 
 			// ADDITIVE particles keep m_alpha at the initial keyframe (often 0) and fs_uber's alpha-aware
 			// paths would discard them; force vertex alpha to 1.0 on the shader pipeline backend.
-			if (useShaderPipeline && sys->getShaderType() == ParticleSystemInfo::ADDITIVE)
+			if (additiveOpaqueAlpha)
 			{
 				RGBAArray[count].W = 1.0f;
 			}
