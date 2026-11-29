@@ -79,6 +79,13 @@ jobs:
           "VCPKG_BINARY_SOURCES=clear;files,$cacheDir,readwrite" >> $env:GITHUB_ENV
           "VCPKG_OVERLAY_TRIPLETS=${{ github.workspace }}\triplets" >> $env:GITHUB_ENV
 
+      - name: Set Up sccache
+        uses: hendrikmuhs/ccache-action@d62db5f07c26379fc4b4e0916f098a92573c3b03 # v1.2.23
+        with:
+          variant: sccache
+          key: go-bgfx-win32
+          max-size: 2G
+
       - name: Cache CMake Dependencies
         uses: actions/cache@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
@@ -94,6 +101,7 @@ jobs:
           cmake --preset win32-vcpkg -B ${{ env.BUILD_DIR }} `
             -DVCPKG_TARGET_TRIPLET=${{ env.TRIPLET }} `
             -DGGC_RENDER_BACKEND=bgfx -DSAGE_USE_SDL3=ON -DSAGE_USE_OPENAL=ON `
+            -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache `
             -DRTS_BUILD_GENERALS=OFF -DRTS_BUILD_GENERALS_TOOLS=OFF -DRTS_BUILD_ZEROHOUR_TOOLS=OFF -DRTS_BUILD_CORE_TOOLS=OFF `
             "-DFFMPEG_AVCODEC_LIBRARY=$lib/avcodec.lib" `
             "-DFFMPEG_AVFORMAT_LIBRARY=$lib/avformat.lib" `
@@ -105,7 +113,9 @@ jobs:
         shell: pwsh
         run: |
           cmake --build ${{ env.BUILD_DIR }} --config Release --target z_generals
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $buildExit = $LASTEXITCODE
+          sccache --show-stats
+          if ($buildExit -ne 0) { exit $buildExit }
 
       - name: Stage and Zip
         shell: pwsh
