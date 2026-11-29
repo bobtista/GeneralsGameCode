@@ -7901,14 +7901,16 @@ static void ApplyMaterialMappersForBgfx(BgfxBackend * backend, const VertexMater
 
 void BgfxBackend::Apply_Sorted_Batch_State(const RenderBackendSortedBatchState & state)
 {
-    static const bool s_trackSortedReplayPhases = IsBgfxStatsLoggingEnabled();
+    // TheSuperHackers @performance bobtista 28/11/2026 Opt in, these timers cost more than the work they time.
+    static const bool s_trackSortedReplayPhases =
+        IsBgfxStatsLoggingEnabled() && GgcFlags::Enabled(GgcFlag_BgfxSortedReplayTiming);
     LARGE_INTEGER replayStart;
     LARGE_INTEGER segmentStart;
     LARGE_INTEGER segmentEnd;
+    g_stats.sortedReplayCalls++;
     if (s_trackSortedReplayPhases)
     {
         QueryPerformanceCounter(&replayStart);
-        g_stats.sortedReplayCalls++;
     }
 
     g_views.sortedBatchDrawFlags = state.draw_flags;

@@ -147,6 +147,7 @@ enum GgcFlagType
 	X(GgcFlag_Trace, "GGC_TRACE", NULL, GgcTier_Diagnostic, GgcFlagType_Presence, 0, 0.0f, "verbose [ggc] trace: init breadcrumbs, bgfx info lines, routing logs") \
 	X(GgcFlag_BgfxDebug, "GGC_BGFX_DEBUG", NULL, GgcTier_Diagnostic, GgcFlagType_Presence, 0, 0.0f, "enable bgfx debug/verbose init diagnostics") \
 	X(GgcFlag_BgfxPerfLog, "GGC_BGFX_PERF_LOG", NULL, GgcTier_Diagnostic, GgcFlagType_Presence, 0, 0.0f, "periodic perf-stats logging; numeric value overrides the emit interval") \
+	X(GgcFlag_BgfxSortedReplayTiming, "GGC_BGFX_SORTED_REPLAY_TIMING", NULL, GgcTier_Diagnostic, GgcFlagType_Presence, 0, 0.0f, "time each sorted replay segment in the perf log (adds timer calls to every sorted draw)") \
 	X(GgcFlag_BgfxPerfDir, "GGC_BGFX_PERF_DIR", NULL, GgcTier_Diagnostic, GgcFlagType_String, 0, 0.0f, "directory for the perf-stats CSV log") \
 	X(GgcFlag_BgfxTextureLeakDiag, "GGC_BGFX_TEXTURE_LEAK_DIAG", NULL, GgcTier_Diagnostic, GgcFlagType_Int, 30, 0.0f, "periodically rank immutable texture staging allocations by cumulative bytes; value is interval seconds") \
 	X(GgcFlag_DrawLogAfter, "GGC_DRAWLOG_AFTER", NULL, GgcTier_Diagnostic, GgcFlagType_Int, -1, 0.0f, "frame number at which to dump a per-draw-call log") \
