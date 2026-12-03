@@ -297,6 +297,20 @@ Bool BIGFileSystem::loadArchiveFilesFromDirectory(AsciiString dir, AsciiString f
 #else
 		const Bool zeroHour = FALSE;
 #endif
+		// GenOnline @bugfix bobtista 03/12/2026 Only the top level and ZH_Generals hold game folder archives, so a BIG in any other subfolder is not mounted.
+		if (!overwrite) {
+			const char* relativePath = it->startsWithNoCase(dir.str()) ? it->str() + dir.getLength() : it->str();
+			while (*relativePath == '\\' || *relativePath == '/') {
+				++relativePath;
+			}
+			const Bool inSubfolder = strpbrk(relativePath, "\\/") != nullptr;
+			if (inSubfolder && !isGeneralsArchivePath(*it, FALSE) && !isRetailArchive(*it, dir.isNotEmpty(), zeroHour)) {
+				NetworkLog(ELogVerbosity::LOG_RELEASE, "Archive %s is in a subfolder of the game folder and is not mounted", it->str());
+				it++;
+				continue;
+			}
+		}
+
 		// The first scan is the game folder, the second one the Generals install: the retail archives are the bottom of the lookup
 		const Int priority = overwrite ? getNextModPriority() : getGameFolderArchivePriority((*it), dir.isNotEmpty(), zeroHour);
 		if (priority == ARCHIVE_PRIORITY_EXCLUDED) {
