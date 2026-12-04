@@ -160,7 +160,7 @@ void MatrixMapperClass::Apply(int uv_array_index)
 		m[2]=ViewToPixel[3];
 		Renderer::Set_Texture_Transform(Stage,m);
 		Renderer::Set_Texture_Coord_Source(Stage, RenderTexcoordSource_CameraSpacePosition);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(Stage,D3DTSS_TEXTURETRANSFORMFLAGS,D3DTTFF_PROJECTED|D3DTTFF_COUNT3);
+		Renderer::Set_Projected_Texture_Transform_Count(Stage, 3);
 		break;
 	case DEPTH_GRADIENT:
 		/*
