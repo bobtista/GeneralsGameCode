@@ -222,7 +222,7 @@ void WaterRenderObjClass::setupJbaWaterShader()
 
 
 	Renderer::Apply_Render_State_Changes();	//force update of view and projection matrices
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ALPHAOP,   D3DTOP_ADD );
+	Renderer::Set_Texture_Alpha_Operation(0, RenderTextureOp_Add);
 	if (!m_riverAlphaEdge->Is_Initialized())
 		m_riverAlphaEdge->Init();
 	Renderer::Bind_Texture_Raw(3, m_riverAlphaEdge);
@@ -2406,10 +2406,10 @@ void WaterRenderObjClass::renderWaterMesh()
 		W3DShaderManager::setShader(W3DShaderManager::ST_SHROUD_TEXTURE, 1);
 
 		//modulate with shroud texture
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLORARG1, D3DTA_TEXTURE );	//stage 1 texture
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLORARG2, D3DTA_CURRENT );	//previous stage texture
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLOROP,   D3DTOP_MODULATE );
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ALPHAOP,   D3DTOP_MODULATE );
+		Renderer::Set_Texture_Color_Argument(1, 1, RenderTextureArg_Texture);	//stage 1 texture
+		Renderer::Set_Texture_Color_Argument(1, 2, RenderTextureArg_Current);	//previous stage texture
+		Renderer::Set_Texture_Color_Operation(1, RenderTextureOp_Modulate);
+		Renderer::Set_Texture_Alpha_Operation(1, RenderTextureOp_Modulate);
 
 		//Shroud shader uses z-compare of EQUAL which wouldn't work on water because it doesn't
 		//write to the zbuffer.  Change to LESSEQUAL.
@@ -2975,7 +2975,7 @@ void WaterRenderObjClass::setupFlatWaterShader()
 		}
 	}
 
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ALPHAOP,   D3DTOP_ADD );
+	Renderer::Set_Texture_Alpha_Operation(0, RenderTextureOp_Add);
 	Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV, 0);
 	Renderer::Set_Texture_Coord_Source(1, RenderTexcoordSource_MeshUV, 0);
 
