@@ -234,6 +234,17 @@ static D3DTEXTUREFILTERTYPE To_D3D_Texture_Filter(RenderTextureFilter filter)
     return D3DTEXF_LINEAR;
 }
 
+namespace
+{
+
+static DWORD FloatAsDword(float value)
+{
+    DWORD bits = 0;
+    memcpy(&bits, &value, sizeof(bits));
+    return bits;
+}
+}
+
 static bool Initialized = false;
 static bool Lite = false;
 
@@ -721,6 +732,38 @@ void Renderer::Bind_Texture_Raw(unsigned int stage, TextureBaseClass * texture)
     DX8Wrapper::_Get_D3D_Device8()->SetTexture(stage, raw);
 }
 
+void Renderer::Set_Normalize_Normals(bool enable)
+{
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_NORMALIZENORMALS, enable ? TRUE : FALSE);
+}
+
+void Renderer::Set_Z_Bias(int bias)
+{
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_ZBIAS, static_cast<unsigned>(bias));
+}
+
+RenderColorWriteMask Renderer::Get_Color_Write_Mask()
+{
+    IDirect3DDevice8 * device = DX8Wrapper::_Get_D3D_Device8();
+    if (device != nullptr)
+    {
+        DWORD value = 0;
+        if (SUCCEEDED(device->GetRenderState(D3DRS_COLORWRITEENABLE, &value)))
+        {
+            return value;
+        }
+    }
+    return DX8Wrapper::Get_DX8_Render_State(D3DRS_COLORWRITEENABLE);
+}
+
+bool Renderer::Supports_Color_Write_Mask()
+{
+    if (!DX8Wrapper::Get_Current_Caps()) {
+        return false;
+    }
+    return (DX8Wrapper::Get_Current_Caps()->Get_DX8_Caps().PrimitiveMiscCaps & D3DPMISCCAPS_COLORWRITEENABLE) != 0;
+}
+
 void Renderer::Set_Lighting_Enable(bool enable)
 {
     DX8Wrapper::Set_DX8_Render_State(D3DRS_LIGHTING, enable ? TRUE : FALSE);
@@ -754,6 +797,11 @@ void Renderer::Set_Texture_Max_Anisotropy(unsigned stage, unsigned max_anisotrop
     DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAXANISOTROPY, max_anisotropy);
 }
 
+void Renderer::Set_Cull_Mode(RenderCull mode)
+{
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, static_cast<unsigned>(mode));
+}
+
 void Renderer::Set_Fog_Enable(bool enable)
 {
     DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, enable ? TRUE : FALSE);
@@ -767,4 +815,19 @@ void Renderer::Set_Fog_Color(unsigned argb)
 void Renderer::Set_Specular_Enable(bool enable)
 {
     DX8Wrapper::Set_DX8_Render_State(D3DRS_SPECULARENABLE, enable ? TRUE : FALSE);
+}
+
+void Renderer::Set_Patch_Segments(float level)
+{
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_PATCHSEGMENTS, FloatAsDword(level));
+}
+
+bool Renderer::Is_Triangle_Draw_Enabled()
+{
+    return DX8Wrapper::_Is_Triangle_Draw_Enabled();
+}
+
+void Renderer::Set_Triangle_Draw_Enabled(bool enable)
+{
+    DX8Wrapper::_Enable_Triangle_Draw(enable);
 }

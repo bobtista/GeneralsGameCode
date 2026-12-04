@@ -640,10 +640,10 @@ void SortingRendererClass::Flush()
 		}
 	}
 
-	bool old_enable=DX8Wrapper::_Is_Triangle_Draw_Enabled();
-	DX8Wrapper::_Enable_Triangle_Draw(_EnableTriangleDraw);
+	bool old_enable=Renderer::Is_Triangle_Draw_Enabled();
+	Renderer::Set_Triangle_Draw_Enabled(_EnableTriangleDraw);
 	Flush_Sorting_Pool();
-	DX8Wrapper::_Enable_Triangle_Draw(old_enable);
+	Renderer::Set_Triangle_Draw_Enabled(old_enable);
 
 	Renderer::Set_Index_Buffer(nullptr,0);
 	Renderer::Set_Vertex_Buffer(nullptr);

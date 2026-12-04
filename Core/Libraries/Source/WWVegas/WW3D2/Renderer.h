@@ -168,6 +168,7 @@ public:
     static bool Supports_ZBias();
     static int Get_Max_Textures_Per_Pass();
     static bool Supports_Texture_Filter(RenderTextureFilterCapability capability);
+    static bool Supports_Color_Write_Mask();
 
     static void Set_Gamma(float gamma, float bright, float contrast, bool calibrate = true, bool uselimit = true);
 
@@ -197,6 +198,7 @@ public:
     static void Set_Depth_Test_Enable(bool enable);
     static void Set_Depth_Write_Enable(bool enable);
     static void Set_Depth_Compare(RenderCompare compare);
+    static void Set_Z_Bias(int bias);
 
     static void Set_Stencil_Enable(bool enable);
     static void Set_Stencil_Compare(RenderCompare compare);
@@ -212,12 +214,16 @@ public:
     static void Set_Alpha_Test_Reference(unsigned ref);
 
     static void Set_Fill_Mode(RenderFillMode mode);
+    static void Set_Cull_Mode(RenderCull mode);
     static void Set_Color_Write_Mask(RenderColorWriteMask mask);
+    static RenderColorWriteMask Get_Color_Write_Mask();
     static void Set_Alpha_Blend_Enable(bool enable);
     static void Set_Blend_Factors(RenderBlend src, RenderBlend dest);
     static void Set_Blend_Op(RenderBlendOp op);
+    static void Set_Normalize_Normals(bool enable);
     static void Set_Lighting_Enable(bool enable);
     static void Set_Specular_Enable(bool enable);
+    static void Set_Patch_Segments(float level);
 
     static void Set_Vertex_Buffer(const VertexBufferClass * vb, unsigned stream = 0);
     static void Set_Vertex_Buffer(const DynamicVBAccessClass & vba);
@@ -231,6 +237,8 @@ public:
                                unsigned int min_vertex_index, unsigned int vertex_count);
     static void Draw_Strip(unsigned int start_index, unsigned int polygon_count,
                            unsigned int min_vertex_index, unsigned int vertex_count);
+    static bool Is_Triangle_Draw_Enabled();
+    static void Set_Triangle_Draw_Enabled(bool enable);
 
     static void Set_Transform(RenderTransform transform, const Matrix4x4 & m);
     static void Set_Transform(RenderTransform transform, const Matrix3D & m);
