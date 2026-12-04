@@ -46,6 +46,20 @@ class DX8_CleanupHook;
 class RenderDeviceDescClass;
 struct RenderStateStruct;
 
+struct RenderImage
+{
+    unsigned Width = 0;
+    unsigned Height = 0;
+    WW3DFormat Format = WW3D_FORMAT_UNKNOWN;
+    unsigned Pitch = 0;
+    std::vector<std::uint8_t> Bytes;
+
+    bool Is_Valid() const
+    {
+        return Width != 0 && Height != 0 && Pitch != 0 && !Bytes.empty();
+    }
+};
+
 static const unsigned MAX_TEXTURE_STAGES = 8;
 
 enum RenderTextureFilterCapability

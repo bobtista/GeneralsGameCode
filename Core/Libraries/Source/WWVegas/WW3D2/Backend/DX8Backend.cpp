@@ -29,6 +29,7 @@
 #include "WWDebug/wwdebug.h"
 #include "Lib/BaseType.h"
 #include "texture.h"
+#include "surfaceclass.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -906,6 +907,51 @@ bool Renderer::Get_Device_Identity(RenderDeviceIdentity & identity)
     return true;
 }
 
+bool Renderer::Capture_Back_Buffer_Image(unsigned int num, RenderImage & image)
+{
+    image = RenderImage();
+
+    SurfaceClass * back_buffer = DX8Wrapper::_Get_DX8_Back_Buffer(num);
+    if (back_buffer == nullptr)
+    {
+        return false;
+    }
+
+    SurfaceClass::SurfaceDescription desc;
+    back_buffer->Get_Description(desc);
+
+    SurfaceClass * copy = NEW_REF(SurfaceClass, (desc.Width, desc.Height, desc.Format));
+    DX8Wrapper::_Copy_DX8_Rects(back_buffer->Peek_D3D_Surface(), nullptr, 0, copy->Peek_D3D_Surface(), nullptr);
+
+    back_buffer->Release_Ref();
+
+    int source_pitch = 0;
+    unsigned char *source_bits = static_cast<unsigned char *>(copy->Lock(&source_pitch));
+    if (source_bits == nullptr)
+    {
+        copy->Release_Ref();
+        return false;
+    }
+
+    const unsigned row_bytes = desc.Width * 4;
+    image.Width = desc.Width;
+    image.Height = desc.Height;
+    image.Format = desc.Format;
+    image.Pitch = row_bytes;
+    image.Bytes.resize(static_cast<size_t>(image.Pitch) * image.Height);
+
+    for (unsigned row = 0; row < image.Height; ++row)
+    {
+        memcpy(image.Bytes.data() + static_cast<size_t>(row) * image.Pitch,
+               source_bits + static_cast<size_t>(row) * source_pitch,
+               row_bytes);
+    }
+
+    copy->Unlock();
+    copy->Release_Ref();
+    return true;
+}
+
 void Renderer::Set_Texture_Bitdepth(int bitdepth)
 {
     DX8Wrapper::Set_Texture_Bitdepth(bitdepth);
@@ -988,6 +1034,33 @@ void Renderer::Bind_Texture_Raw(unsigned int stage, TextureBaseClass * texture)
 void Renderer::Set_Normalize_Normals(bool enable)
 {
     DX8Wrapper::Set_DX8_Render_State(D3DRS_NORMALIZENORMALS, enable ? TRUE : FALSE);
+}
+
+void Renderer::Show_Hardware_Cursor(bool show)
+{
+    IDirect3DDevice8 * pDev = DX8Wrapper::_Get_D3D_Device8();
+    if (pDev != nullptr)
+    {
+        pDev->ShowCursor(show ? TRUE : FALSE);
+    }
+}
+
+void Renderer::Set_Hardware_Cursor_Image(int hotspot_x, int hotspot_y, SurfaceClass * surface)
+{
+    IDirect3DDevice8 * pDev = DX8Wrapper::_Get_D3D_Device8();
+    if (pDev != nullptr)
+    {
+        pDev->SetCursorProperties(hotspot_x, hotspot_y, surface->Peek_D3D_Surface());
+    }
+}
+
+void Renderer::Set_Hardware_Cursor_Position(int x, int y)
+{
+    IDirect3DDevice8 * pDev = DX8Wrapper::_Get_D3D_Device8();
+    if (pDev != nullptr)
+    {
+        pDev->SetCursorPosition(x, y, D3DCURSOR_IMMEDIATE_UPDATE);
+    }
 }
 
 void Renderer::Set_Z_Bias(int bias)
