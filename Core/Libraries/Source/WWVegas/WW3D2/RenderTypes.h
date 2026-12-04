@@ -80,3 +80,11 @@ enum RenderMaterialColorSource
     RenderMaterialColorSource_Color1,
     RenderMaterialColorSource_Color2
 };
+
+// Values match legacy cull ordinals so DX8Backend can cast directly.
+enum RenderCull
+{
+    RenderCull_None = 1,
+    RenderCull_CW = 2,
+    RenderCull_CCW = 3
+};

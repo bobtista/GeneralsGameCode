@@ -43,7 +43,7 @@
 
 bool ShaderClass::ShaderDirty=true;
 unsigned long ShaderClass::CurrentShader=0;
-unsigned long _PolygonCullMode = D3DCULL_CW;
+RenderCull _PolygonCullMode = RenderCull_CW;
 
 
 /*
@@ -969,13 +969,13 @@ void ShaderClass::Apply()
 //	DX8Wrapper::Set_DX8_Render_State(D3DRS_DITHERENABLE,BOOL(Get_Dither_Mask()));
 
 	// CULLMODE
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE,Get_Cull_Mode() ? _PolygonCullMode : D3DCULL_NONE);
+	Renderer::Set_Cull_Mode(Get_Cull_Mode() ? _PolygonCullMode : RenderCull_None);
 
 	// NPATCHES
 	if (diff&ShaderClass::MASK_NPATCHENABLE) {
 		float level=1.0f;
 		if (Get_NPatch_Enable()) level=float(WW3D::Get_NPatches_Level());
-		DX8Wrapper::Set_DX8_Render_State(D3DRS_PATCHSEGMENTS,std::bit_cast<DWORD>(level));
+		Renderer::Set_Patch_Segments(level);
 	}
 
 	// Enable/disable alpha test
@@ -990,9 +990,9 @@ void ShaderClass::Apply()
 void ShaderClass::Invert_Backface_Culling(bool onoff)
 {
 	if (onoff == true) {
-		_PolygonCullMode = D3DCULL_CCW;
+		_PolygonCullMode = RenderCull_CCW;
 	} else {
-		_PolygonCullMode = D3DCULL_CW;
+		_PolygonCullMode = RenderCull_CW;
 	}
 	Invalidate();
 }
@@ -1048,7 +1048,7 @@ int ShaderClass::Guess_Sort_Level() const
 
 bool ShaderClass::Is_Backface_Culling_Inverted()
 {
-	return (_PolygonCullMode == D3DCULL_CCW);
+	return (_PolygonCullMode == RenderCull_CCW);
 }
 
 StringClass ShaderClass::Get_Description() const

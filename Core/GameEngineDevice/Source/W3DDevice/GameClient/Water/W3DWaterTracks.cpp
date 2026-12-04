@@ -908,7 +908,7 @@ Try improving the fit to vertical surfaces like cliffs.
 	Renderer::Set_Shader(m_shaderClass);
 
 	Renderer::Set_Vertex_Buffer(m_vertexBuffer);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZBIAS,8);
+	Renderer::Set_Z_Bias(8);
 	//Force apply of render states so we can override them.
 	Renderer::Apply_Render_State_Changes();
 
@@ -944,7 +944,7 @@ Try improving the fit to vertical surfaces like cliffs.
 		mod = mod->m_nextSystem;
 	}
 
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_ZBIAS,0);
+	Renderer::Set_Z_Bias(0);
 
 	if (TheTerrainRenderObject->getShroud())
 	{
