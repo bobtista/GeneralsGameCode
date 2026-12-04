@@ -1,0 +1,66 @@
+/*
+**	Command & Conquer Generals Zero Hour(tm)
+**	Copyright 2026 TheSuperHackers
+**
+**	This program is free software: you can redistribute it and/or modify
+**	it under the terms of the GNU General Public License as published by
+**	the Free Software Foundation, either version 3 of the License, or
+**	(at your option) any later version.
+**
+**	This program is distributed in the hope that it will be useful,
+**	but WITHOUT ANY WARRANTY; without even the implied warranty of
+**	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+**	GNU General Public License for more details.
+**
+**	You should have received a copy of the GNU General Public License
+**	along with this program.  If not, see <http://www.gnu.org/licenses/>.
+*/
+
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+#include "ww3dformat.h"
+
+// -----------------------------------------------------------------------------
+// Forward declarations
+// -----------------------------------------------------------------------------
+
+class ShaderClass;
+class VertexMaterialClass;
+class TextureBaseClass;
+class TextureClass;
+class ZTextureClass;
+class SurfaceClass;
+class VertexBufferClass;
+class IndexBufferClass;
+class DynamicVBAccessClass;
+class DynamicIBAccessClass;
+class LightClass;
+class LightEnvironmentClass;
+class Matrix4x4;
+class Matrix3D;
+class Vector3;
+class DX8_CleanupHook;
+class RenderDeviceDescClass;
+struct RenderStateStruct;
+
+static const unsigned MAX_TEXTURE_STAGES = 8;
+
+enum RenderTextureFilterCapability
+{
+    RenderTextureFilterCapability_MinLinear,
+    RenderTextureFilterCapability_MagLinear,
+    RenderTextureFilterCapability_MipLinear,
+    RenderTextureFilterCapability_MinAnisotropic,
+    RenderTextureFilterCapability_MagAnisotropic
+};
+
+enum RenderTextureFilter
+{
+    RenderTextureFilter_None,
+    RenderTextureFilter_Point,
+    RenderTextureFilter_Linear,
+    RenderTextureFilter_Anisotropic
+};
