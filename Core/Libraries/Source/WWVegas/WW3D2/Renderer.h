@@ -145,18 +145,35 @@ public:
     static bool Init(void * window, bool lite);
     static void Shutdown();
 
+    static bool Set_Render_Device(const char * dev_name, int width, int height, int bits, int windowed, bool resize_window);
+    static bool Set_Render_Device(int dev, int width, int height, int bits, int windowed, bool resize_window, bool reset_device, bool restore_assets);
+    static bool Set_Any_Render_Device();
+    static bool Set_Next_Render_Device();
+    static bool Toggle_Windowed();
+
     static int Get_Render_Device_Count();
     static int Get_Render_Device();
+    static const RenderDeviceDescClass & Get_Render_Device_Desc(int deviceidx);
     static const char * Get_Render_Device_Name(int device_index);
+    static bool Set_Device_Resolution(int width, int height, int bits, int windowed, bool resize_window);
     static void Get_Device_Resolution(int & width, int & height, int & bits, bool & windowed);
     static void Get_Render_Target_Resolution(int & width, int & height, int & bits, bool & windowed);
     static int Get_Device_Resolution_Width();
     static int Get_Device_Resolution_Height();
+    static bool Registry_Save_Render_Device(const char * sub_key);
+    static bool Registry_Save_Render_Device(const char * sub_key, int device, int width, int height, int depth, bool windowed, int texture_depth);
+    static bool Registry_Load_Render_Device(const char * sub_key, bool resize_window);
+    static bool Registry_Load_Render_Device(const char * sub_key, char * device, int device_len, int & width, int & height, int & depth, int & windowed, int & texture_depth);
     static bool Is_Windowed();
+    static void Set_Texture_Bitdepth(int bitdepth);
     static int Get_Texture_Bitdepth();
+    static void Set_Swap_Interval(int swap);
     static int Get_Swap_Interval();
+    static RenderDeviceStatus Get_Device_Status();
+    static void Reset_Device();
     static bool Has_Stencil();
     static WW3DFormat Get_Back_Buffer_Format();
+    static bool Get_Device_Identity(RenderDeviceIdentity & identity);
 
     static bool Supports_Texture_Format(WW3DFormat format);
     static bool Supports_DXTC();
@@ -169,12 +186,17 @@ public:
     static int Get_Max_Textures_Per_Pass();
     static bool Supports_Texture_Filter(RenderTextureFilterCapability capability);
     static bool Supports_Color_Write_Mask();
+    static int Get_Max_Texture_Size();
+    static void Set_MSAA_Mode(RenderMSAAMode mode);
+    static RenderMSAAMode Get_MSAA_Mode();
 
     static void Set_Gamma(float gamma, float bright, float contrast, bool calibrate = true, bool uselimit = true);
 
     static void Begin_Scene();
     static void End_Scene(bool flip_frame = true);
     static void Flip_To_Primary();
+    static void Begin_Device_Statistics();
+    static void End_Device_Statistics();
     static void Clear(bool clear_color, bool clear_z_stencil,
                       const Vector3 & color,
                       float dest_alpha = 0.0f, float z = 1.0f, unsigned int stencil = 0);

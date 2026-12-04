@@ -110,6 +110,16 @@ struct RenderMaterialState
     float power;
 };
 
+struct RenderDeviceIdentity
+{
+    unsigned int vendor_id;
+    unsigned int device_id;
+    std::uint64_t driver_version;
+    int max_simultaneous_textures;
+    int pixel_shader_major;
+    int pixel_shader_minor;
+};
+
 enum RenderMaterialColorSource
 {
     RenderMaterialColorSource_Material,
@@ -123,4 +133,19 @@ enum RenderCull
     RenderCull_None = 1,
     RenderCull_CW = 2,
     RenderCull_CCW = 3
+};
+
+enum RenderDeviceStatus
+{
+    RenderDeviceStatus_Ok,
+    RenderDeviceStatus_Lost,
+    RenderDeviceStatus_NotReset
+};
+
+enum RenderMSAAMode
+{
+    RenderMSAAMode_None,
+    RenderMSAAMode_2X,
+    RenderMSAAMode_4X,
+    RenderMSAAMode_8X
 };
