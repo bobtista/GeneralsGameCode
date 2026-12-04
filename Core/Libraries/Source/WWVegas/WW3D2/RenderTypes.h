@@ -46,6 +46,27 @@ class DX8_CleanupHook;
 class RenderDeviceDescClass;
 struct RenderStateStruct;
 
+// -----------------------------------------------------------------------------
+// POD types used by the renderer
+// -----------------------------------------------------------------------------
+
+// A single light captured for a sorted batch. Direction follows the legacy
+// convention: from the light toward the surface.
+struct RenderLight
+{
+    unsigned int type;
+    float position[3];
+    float direction[3];
+    float diffuse[4];
+    float ambient[4];
+    float specular[4];
+    float range;
+    float falloff;
+    float attenuation[3];
+    float theta;
+    float phi;
+};
+
 struct RenderImage
 {
     unsigned Width = 0;
@@ -61,6 +82,7 @@ struct RenderImage
 };
 
 static const unsigned MAX_TEXTURE_STAGES = 8;
+static const unsigned RB_MAX_LIGHTS = 4;
 
 enum RenderTextureFilterCapability
 {
@@ -115,6 +137,12 @@ inline RenderTextureArg operator|(RenderTextureArg lhs, RenderTextureArg rhs)
     return static_cast<RenderTextureArg>(static_cast<unsigned>(lhs) | static_cast<unsigned>(rhs));
 }
 
+struct RenderLightState
+{
+    RenderLight lights[RB_MAX_LIGHTS];
+    bool enabled[RB_MAX_LIGHTS];
+};
+
 struct RenderMaterialState
 {
     float diffuse[4];
@@ -132,6 +160,16 @@ struct RenderDeviceIdentity
     int max_simultaneous_textures;
     int pixel_shader_major;
     int pixel_shader_minor;
+};
+
+struct RenderSortedBatchState
+{
+    const ShaderClass * shader;
+    const VertexMaterialClass * material;
+    TextureBaseClass * textures[MAX_TEXTURE_STAGES];
+    const Matrix4x4 * world;
+    const Matrix4x4 * view;
+    RenderLightState lights;
 };
 
 enum RenderMaterialColorSource

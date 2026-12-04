@@ -227,6 +227,10 @@ public:
     static void Bind_Texture_Immediate(unsigned int stage, TextureBaseClass * texture);
     static void Bind_Texture_Raw(unsigned int stage, TextureBaseClass * texture);
     static void Apply_Render_State_Changes();
+    static void Apply_Sorted_Batch_State(const RenderSortedBatchState & state);
+    static void Capture_Legacy_Render_State_For_Sorted_Draw(RenderStateStruct & state);
+    static void Restore_Legacy_Render_State_For_Sorted_Draw(const RenderStateStruct & state);
+    static void Release_Legacy_Render_State_For_Sorted_Draw();
     // Overrides the depth test of the applied shader. The shader state cache does not
     // track the override, so the caller restores the previous depth test.
     static void Set_Depth_Test_Enable(bool enable);
