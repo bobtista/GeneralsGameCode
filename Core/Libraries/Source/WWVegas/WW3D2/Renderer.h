@@ -186,6 +186,8 @@ public:
 
     static void Set_Shader(const ShaderClass & shader);
     static void Set_Material(const VertexMaterialClass * material);
+    static void Apply_Material_State(const RenderMaterialState & material);
+    static void Set_Material_Color_Source(RenderMaterialColorSource ambient_source, RenderMaterialColorSource diffuse_source, RenderMaterialColorSource emissive_source);
     static void Set_Texture(unsigned stage, TextureBaseClass * texture);
     static void Bind_Texture_Immediate(unsigned int stage, TextureBaseClass * texture);
     static void Bind_Texture_Raw(unsigned int stage, TextureBaseClass * texture);
@@ -214,6 +216,8 @@ public:
     static void Set_Alpha_Blend_Enable(bool enable);
     static void Set_Blend_Factors(RenderBlend src, RenderBlend dest);
     static void Set_Blend_Op(RenderBlendOp op);
+    static void Set_Lighting_Enable(bool enable);
+    static void Set_Specular_Enable(bool enable);
 
     static void Set_Vertex_Buffer(const VertexBufferClass * vb, unsigned stream = 0);
     static void Set_Vertex_Buffer(const DynamicVBAccessClass & vba);
@@ -248,4 +252,6 @@ public:
     static void Set_Light(unsigned index, const LightClass & light);
     static void Clear_Light(unsigned index);
     static void Set_Fog(bool enable, const Vector3 & color, float start, float end);
+    static void Set_Fog_Enable(bool enable);
+    static void Set_Fog_Color(unsigned argb);
 };
