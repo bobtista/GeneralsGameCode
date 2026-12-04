@@ -29,6 +29,7 @@
 #include "WWDebug/wwdebug.h"
 #include "Lib/BaseType.h"
 #include "texture.h"
+#include <cstring>
 
 static unsigned To_D3D_Texcoord_Index(RenderTexcoordSource source)
 {
@@ -200,6 +201,21 @@ static D3DBLENDOP To_D3D_Blend_Op(RenderBlendOp op)
     return D3DBLENDOP_ADD;
 }
 
+
+static D3DMATERIALCOLORSOURCE To_D3D_Material_Color_Source(RenderMaterialColorSource source)
+{
+    switch (source)
+    {
+    case RenderMaterialColorSource_Material:
+        return D3DMCS_MATERIAL;
+    case RenderMaterialColorSource_Color1:
+        return D3DMCS_COLOR1;
+    case RenderMaterialColorSource_Color2:
+        return D3DMCS_COLOR2;
+    }
+    WWASSERT(0);
+    return D3DMCS_MATERIAL;
+}
 
 static D3DTEXTUREFILTERTYPE To_D3D_Texture_Filter(RenderTextureFilter filter)
 {
@@ -673,6 +689,26 @@ bool Renderer::Supports_Texture_Filter(RenderTextureFilterCapability capability)
     }
 }
 
+void Renderer::Apply_Material_State(const RenderMaterialState & material)
+{
+    D3DMATERIAL8 dx_material;
+    memcpy(&dx_material.Diffuse, material.diffuse, sizeof(dx_material.Diffuse));
+    memcpy(&dx_material.Ambient, material.ambient, sizeof(dx_material.Ambient));
+    memcpy(&dx_material.Specular, material.specular, sizeof(dx_material.Specular));
+    memcpy(&dx_material.Emissive, material.emissive, sizeof(dx_material.Emissive));
+    dx_material.Power = material.power;
+    DX8Wrapper::Set_DX8_Material(&dx_material);
+}
+
+void Renderer::Set_Material_Color_Source(RenderMaterialColorSource ambient_source,
+                                           RenderMaterialColorSource diffuse_source,
+                                           RenderMaterialColorSource emissive_source)
+{
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_AMBIENTMATERIALSOURCE, To_D3D_Material_Color_Source(ambient_source));
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_DIFFUSEMATERIALSOURCE, To_D3D_Material_Color_Source(diffuse_source));
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_EMISSIVEMATERIALSOURCE, To_D3D_Material_Color_Source(emissive_source));
+}
+
 void Renderer::Bind_Texture_Immediate(unsigned int stage, TextureBaseClass * texture)
 {
     IDirect3DBaseTexture8 * raw = (texture != nullptr) ? texture->Peek_D3D_Base_Texture() : nullptr;
@@ -683,6 +719,11 @@ void Renderer::Bind_Texture_Raw(unsigned int stage, TextureBaseClass * texture)
 {
     IDirect3DBaseTexture8 * raw = (texture != nullptr) ? texture->Peek_D3D_Base_Texture() : nullptr;
     DX8Wrapper::_Get_D3D_Device8()->SetTexture(stage, raw);
+}
+
+void Renderer::Set_Lighting_Enable(bool enable)
+{
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_LIGHTING, enable ? TRUE : FALSE);
 }
 
 void Renderer::Set_Texture_Sample_Filter(unsigned stage,
@@ -711,4 +752,19 @@ void Renderer::Set_Texture_Mip_Filter(unsigned stage, RenderTextureFilter mip_fi
 void Renderer::Set_Texture_Max_Anisotropy(unsigned stage, unsigned max_anisotropy)
 {
     DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAXANISOTROPY, max_anisotropy);
+}
+
+void Renderer::Set_Fog_Enable(bool enable)
+{
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, enable ? TRUE : FALSE);
+}
+
+void Renderer::Set_Fog_Color(unsigned argb)
+{
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGCOLOR, argb);
+}
+
+void Renderer::Set_Specular_Enable(bool enable)
+{
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_SPECULARENABLE, enable ? TRUE : FALSE);
 }
