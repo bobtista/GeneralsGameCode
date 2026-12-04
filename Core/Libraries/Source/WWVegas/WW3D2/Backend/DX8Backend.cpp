@@ -217,6 +217,83 @@ static D3DMATERIALCOLORSOURCE To_D3D_Material_Color_Source(RenderMaterialColorSo
     return D3DMCS_MATERIAL;
 }
 
+static D3DTEXTUREOP To_D3D_Texture_Op(RenderTextureOp op)
+{
+    switch (op)
+    {
+    case RenderTextureOp_Disable:
+        return D3DTOP_DISABLE;
+    case RenderTextureOp_SelectArg1:
+        return D3DTOP_SELECTARG1;
+    case RenderTextureOp_SelectArg2:
+        return D3DTOP_SELECTARG2;
+    case RenderTextureOp_Modulate:
+        return D3DTOP_MODULATE;
+    case RenderTextureOp_Modulate2X:
+        return D3DTOP_MODULATE2X;
+    case RenderTextureOp_Add:
+        return D3DTOP_ADD;
+    case RenderTextureOp_AddSigned:
+        return D3DTOP_ADDSIGNED;
+    case RenderTextureOp_AddSigned2X:
+        return D3DTOP_ADDSIGNED2X;
+    case RenderTextureOp_Subtract:
+        return D3DTOP_SUBTRACT;
+    case RenderTextureOp_AddSmooth:
+        return D3DTOP_ADDSMOOTH;
+    case RenderTextureOp_BlendTextureAlpha:
+        return D3DTOP_BLENDTEXTUREALPHA;
+    case RenderTextureOp_BlendCurrentAlpha:
+        return D3DTOP_BLENDCURRENTALPHA;
+    case RenderTextureOp_ModulateAlphaAddColor:
+        return D3DTOP_MODULATEALPHA_ADDCOLOR;
+    case RenderTextureOp_BumpEnvMap:
+        return D3DTOP_BUMPENVMAP;
+    case RenderTextureOp_BumpEnvMapLuminance:
+        return D3DTOP_BUMPENVMAPLUMINANCE;
+    case RenderTextureOp_DotProduct3:
+        return D3DTOP_DOTPRODUCT3;
+    case RenderTextureOp_MultiplyAdd:
+        return D3DTOP_MULTIPLYADD;
+    }
+    WWASSERT(0);
+    return D3DTOP_DISABLE;
+}
+
+static unsigned int To_D3D_Texture_Arg(RenderTextureArg arg)
+{
+    const unsigned int modifiers = RenderTextureArg_Complement | RenderTextureArg_AlphaReplicate;
+    WWASSERT((arg & ~(modifiers | RenderTextureArg_TextureFactor)) == 0);
+    unsigned int d3dArg = D3DTA_DIFFUSE;
+    switch (arg & ~modifiers)
+    {
+    case RenderTextureArg_Diffuse:
+        d3dArg = D3DTA_DIFFUSE;
+        break;
+    case RenderTextureArg_Current:
+        d3dArg = D3DTA_CURRENT;
+        break;
+    case RenderTextureArg_Texture:
+        d3dArg = D3DTA_TEXTURE;
+        break;
+    case RenderTextureArg_TextureFactor:
+        d3dArg = D3DTA_TFACTOR;
+        break;
+    default:
+        WWASSERT(0);
+        break;
+    }
+    if (arg & RenderTextureArg_Complement)
+    {
+        d3dArg |= D3DTA_COMPLEMENT;
+    }
+    if (arg & RenderTextureArg_AlphaReplicate)
+    {
+        d3dArg |= D3DTA_ALPHAREPLICATE;
+    }
+    return d3dArg;
+}
+
 static D3DTEXTUREFILTERTYPE To_D3D_Texture_Filter(RenderTextureFilter filter)
 {
     switch (filter)
@@ -769,6 +846,17 @@ void Renderer::Set_Lighting_Enable(bool enable)
     DX8Wrapper::Set_DX8_Render_State(D3DRS_LIGHTING, enable ? TRUE : FALSE);
 }
 
+void Renderer::Set_Texture_Factor(unsigned argb)
+{
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_TEXTUREFACTOR, argb);
+}
+
+void Renderer::Set_Projected_Texture_Transform_Count(unsigned stage, unsigned coord_count)
+{
+    const unsigned flags = coord_count == 0 ? D3DTTFF_DISABLE : coord_count;
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXTURETRANSFORMFLAGS, flags | D3DTTFF_PROJECTED);
+}
+
 void Renderer::Set_Texture_Sample_Filter(unsigned stage,
                                            RenderTextureFilter min_filter,
                                            RenderTextureFilter mag_filter,
@@ -795,6 +883,40 @@ void Renderer::Set_Texture_Mip_Filter(unsigned stage, RenderTextureFilter mip_fi
 void Renderer::Set_Texture_Max_Anisotropy(unsigned stage, unsigned max_anisotropy)
 {
     DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_MAXANISOTROPY, max_anisotropy);
+}
+
+void Renderer::Set_Texture_Bump_Env_Matrix(unsigned stage,
+                                             float m00,
+                                             float m01,
+                                             float m10,
+                                             float m11)
+{
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_BUMPENVMAT00, FloatAsDword(m00));
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_BUMPENVMAT01, FloatAsDword(m01));
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_BUMPENVMAT10, FloatAsDword(m10));
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_BUMPENVMAT11, FloatAsDword(m11));
+}
+
+void Renderer::Set_Texture_Color_Operation(unsigned stage, RenderTextureOp op)
+{
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_COLOROP, To_D3D_Texture_Op(op));
+}
+
+void Renderer::Set_Texture_Color_Argument(unsigned stage,
+                                            unsigned argument_index,
+                                            RenderTextureArg arg)
+{
+    static const D3DTEXTURESTAGESTATETYPE states[] = {
+        D3DTSS_COLORARG0,
+        D3DTSS_COLORARG1,
+        D3DTSS_COLORARG2,
+    };
+    if (argument_index >= sizeof(states) / sizeof(states[0]))
+    {
+        return;
+    }
+
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, states[argument_index], To_D3D_Texture_Arg(arg));
 }
 
 void Renderer::Set_Cull_Mode(RenderCull mode)

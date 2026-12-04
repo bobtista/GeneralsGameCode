@@ -224,6 +224,7 @@ public:
     static void Set_Lighting_Enable(bool enable);
     static void Set_Specular_Enable(bool enable);
     static void Set_Patch_Segments(float level);
+    static void Set_Texture_Factor(unsigned argb);
 
     static void Set_Vertex_Buffer(const VertexBufferClass * vb, unsigned stream = 0);
     static void Set_Vertex_Buffer(const DynamicVBAccessClass & vba);
@@ -247,6 +248,10 @@ public:
     static void Set_Texture_Coord_Source(unsigned stage, RenderTexcoordSource source, unsigned uv_array_index = 0);
     // A coord_count of 0 disables the texture transform of the stage.
     static void Set_Texture_Transform_Count(unsigned stage, unsigned coord_count);
+    static void Set_Projected_Texture_Transform_Count(unsigned stage, unsigned coord_count);
+    static void Set_Texture_Bump_Env_Matrix(unsigned stage, float m00, float m01, float m10, float m11);
+    static void Set_Texture_Color_Operation(unsigned stage, RenderTextureOp op);
+    static void Set_Texture_Color_Argument(unsigned stage, unsigned argument_index, RenderTextureArg arg);
     static void Set_Texture_Sample_Filter(unsigned stage, RenderTextureFilter min_filter, RenderTextureFilter mag_filter, RenderTextureFilter mip_filter);
     static void Set_Texture_Min_Mag_Filter(unsigned stage, RenderTextureFilter min_filter, RenderTextureFilter mag_filter);
     static void Set_Texture_Mip_Filter(unsigned stage, RenderTextureFilter mip_filter);
