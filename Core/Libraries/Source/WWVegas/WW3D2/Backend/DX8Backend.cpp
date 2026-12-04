@@ -902,6 +902,11 @@ void Renderer::Set_Texture_Color_Operation(unsigned stage, RenderTextureOp op)
     DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_COLOROP, To_D3D_Texture_Op(op));
 }
 
+void Renderer::Set_Texture_Alpha_Operation(unsigned stage, RenderTextureOp op)
+{
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ALPHAOP, To_D3D_Texture_Op(op));
+}
+
 void Renderer::Set_Texture_Color_Argument(unsigned stage,
                                             unsigned argument_index,
                                             RenderTextureArg arg)
@@ -910,6 +915,23 @@ void Renderer::Set_Texture_Color_Argument(unsigned stage,
         D3DTSS_COLORARG0,
         D3DTSS_COLORARG1,
         D3DTSS_COLORARG2,
+    };
+    if (argument_index >= sizeof(states) / sizeof(states[0]))
+    {
+        return;
+    }
+
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, states[argument_index], To_D3D_Texture_Arg(arg));
+}
+
+void Renderer::Set_Texture_Alpha_Argument(unsigned stage,
+                                            unsigned argument_index,
+                                            RenderTextureArg arg)
+{
+    static const D3DTEXTURESTAGESTATETYPE states[] = {
+        D3DTSS_ALPHAARG0,
+        D3DTSS_ALPHAARG1,
+        D3DTSS_ALPHAARG2,
     };
     if (argument_index >= sizeof(states) / sizeof(states[0]))
     {
