@@ -30,11 +30,15 @@
 #include "Lib/BaseType.h"
 #include "dx8fvf.h"
 #include "texture.h"
+#include "WWMath/matrix4.h"
+#include "WWMath/matrix3d.h"
+#include "WW3D2/light.h"
 #include "surfaceclass.h"
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <d3dx8math.h>
 
 static unsigned To_D3D_Texcoord_Index(RenderTexcoordSource source)
 {
@@ -1203,6 +1207,97 @@ bool Renderer::Draw_Screen_Quad(const RenderScreenVertex * vertices,
     device->SetVertexShader(GetScreenQuadFVF(use_second_uv));
     HRESULT hr = device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, vertices, sizeof(RenderScreenVertex));
     return hr == S_OK;
+}
+
+void Renderer::Apply_Sorted_Batch_State(const RenderSortedBatchState & state)
+{
+    if (state.shader != nullptr)
+    {
+        Set_Shader(*state.shader);
+    }
+    Set_Material(state.material);
+    const auto * caps = DX8Wrapper::Get_Current_Caps();
+    unsigned max_stages = MAX_TEXTURE_STAGES;
+    if (caps != nullptr && (unsigned)caps->Get_Max_Textures_Per_Pass() < max_stages)
+    {
+        max_stages = (unsigned)caps->Get_Max_Textures_Per_Pass();
+    }
+    for (unsigned i = 0; i < max_stages; ++i)
+    {
+        Set_Texture(i, state.textures[i]);
+    }
+    if (state.world != nullptr)
+    {
+        DX8Wrapper::_Set_DX8_Transform(
+            D3DTS_WORLD,
+            reinterpret_cast<const D3DMATRIX &>(*state.world));
+    }
+    if (state.view != nullptr)
+    {
+        DX8Wrapper::_Set_DX8_Transform(
+            D3DTS_VIEW,
+            reinterpret_cast<const D3DMATRIX &>(*state.view));
+    }
+    if (state.material == nullptr || !state.material->Get_Lighting())
+    {
+        return;
+    }
+    for (int i = 0; i < 4; ++i)
+    {
+        if (state.lights.enabled[i])
+        {
+            const RenderLight & src = state.lights.lights[i];
+            D3DLIGHT8 light;
+            memset(&light, 0, sizeof(light));
+            light.Type = static_cast<D3DLIGHTTYPE>(src.type);
+            light.Position.x = src.position[0];
+            light.Position.y = src.position[1];
+            light.Position.z = src.position[2];
+            light.Direction.x = src.direction[0];
+            light.Direction.y = src.direction[1];
+            light.Direction.z = src.direction[2];
+            light.Diffuse.r = src.diffuse[0];
+            light.Diffuse.g = src.diffuse[1];
+            light.Diffuse.b = src.diffuse[2];
+            light.Diffuse.a = src.diffuse[3];
+            light.Ambient.r = src.ambient[0];
+            light.Ambient.g = src.ambient[1];
+            light.Ambient.b = src.ambient[2];
+            light.Ambient.a = src.ambient[3];
+            light.Specular.r = src.specular[0];
+            light.Specular.g = src.specular[1];
+            light.Specular.b = src.specular[2];
+            light.Specular.a = src.specular[3];
+            light.Range = src.range;
+            light.Falloff = src.falloff;
+            light.Attenuation0 = src.attenuation[0];
+            light.Attenuation1 = src.attenuation[1];
+            light.Attenuation2 = src.attenuation[2];
+            light.Theta = src.theta;
+            light.Phi = src.phi;
+            DX8Wrapper::Set_DX8_Light(i, &light);
+        }
+        else
+        {
+            DX8Wrapper::Set_DX8_Light(i, nullptr);
+            break;
+        }
+    }
+}
+
+void Renderer::Restore_Legacy_Render_State_For_Sorted_Draw(const RenderStateStruct & state)
+{
+    DX8Wrapper::Set_Render_State(state);
+}
+
+void Renderer::Capture_Legacy_Render_State_For_Sorted_Draw(RenderStateStruct & state)
+{
+    DX8Wrapper::Get_Render_State(state);
+}
+
+void Renderer::Release_Legacy_Render_State_For_Sorted_Draw()
+{
+    DX8Wrapper::Release_Render_State();
 }
 
 void Renderer::Apply_Material_State(const RenderMaterialState & material)
