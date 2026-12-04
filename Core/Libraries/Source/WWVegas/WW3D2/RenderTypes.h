@@ -93,6 +93,13 @@ enum RenderTextureFilterCapability
     RenderTextureFilterCapability_MagAnisotropic
 };
 
+enum RenderTextureAddress
+{
+    RenderTextureAddress_Wrap,
+    RenderTextureAddress_Clamp,
+    RenderTextureAddress_Border
+};
+
 enum RenderTextureFilter
 {
     RenderTextureFilter_None,
