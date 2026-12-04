@@ -28,6 +28,7 @@
 #include "WW3D2/lightenvironment.h"
 #include "WWDebug/wwdebug.h"
 #include "Lib/BaseType.h"
+#include "dx8fvf.h"
 #include "texture.h"
 #include "surfaceclass.h"
 #include <cstdint>
@@ -324,6 +325,12 @@ static DWORD FloatAsDword(float value)
     memcpy(&bits, &value, sizeof(bits));
     return bits;
 }
+
+static DWORD GetScreenQuadFVF(bool use_second_uv)
+{
+    return D3DFVF_XYZRHW | D3DFVF_DIFFUSE | (use_second_uv ? D3DFVF_TEX2 : D3DFVF_TEX1);
+}
+
 }
 
 static bool Initialized = false;
@@ -997,6 +1004,24 @@ void Renderer::Begin_Device_Statistics()
 void Renderer::End_Device_Statistics()
 {
     DX8Wrapper::End_Statistics();
+}
+
+bool Renderer::Draw_Screen_Quad(const RenderScreenVertex * vertices,
+                                  unsigned int vertex_count,
+                                  bool use_second_uv)
+{
+    if (vertex_count < 4 || vertices == nullptr) {
+        return false;
+    }
+
+    IDirect3DDevice8 * device = DX8Wrapper::_Get_D3D_Device8();
+    if (device == nullptr) {
+        return false;
+    }
+
+    device->SetVertexShader(GetScreenQuadFVF(use_second_uv));
+    HRESULT hr = device->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, vertices, sizeof(RenderScreenVertex));
+    return hr == S_OK;
 }
 
 void Renderer::Apply_Material_State(const RenderMaterialState & material)
