@@ -318,12 +318,51 @@ static D3DTEXTUREFILTERTYPE To_D3D_Texture_Filter(RenderTextureFilter filter)
 
 namespace
 {
+struct DX8ViewCaptureState
+{
+    IDirect3DSurface8 * oldRenderSurface;
+    IDirect3DTexture8 * renderTexture;
+    IDirect3DSurface8 * newRenderSurface;
+    IDirect3DSurface8 * oldDepthSurface;
+    bool active;
+};
+
+static DX8ViewCaptureState g_tacticalViewCapture = { nullptr, nullptr, nullptr, nullptr, false };
 
 static DWORD FloatAsDword(float value)
 {
     DWORD bits = 0;
     memcpy(&bits, &value, sizeof(bits));
     return bits;
+}
+
+static DX8ViewCaptureState * GetViewCaptureState(RenderViewCapture kind)
+{
+    if (kind != RenderViewCapture_Tactical) {
+        return nullptr;
+    }
+    return &g_tacticalViewCapture;
+}
+
+static void ReleaseViewCaptureState(DX8ViewCaptureState & state)
+{
+    if (state.newRenderSurface != nullptr) {
+        state.newRenderSurface->Release();
+    }
+    if (state.renderTexture != nullptr) {
+        state.renderTexture->Release();
+    }
+    if (state.oldRenderSurface != nullptr) {
+        state.oldRenderSurface->Release();
+    }
+    if (state.oldDepthSurface != nullptr) {
+        state.oldDepthSurface->Release();
+    }
+    state.oldRenderSurface = nullptr;
+    state.renderTexture = nullptr;
+    state.newRenderSurface = nullptr;
+    state.oldDepthSurface = nullptr;
+    state.active = false;
 }
 
 static DWORD GetScreenQuadFVF(bool use_second_uv)
@@ -1004,6 +1043,148 @@ void Renderer::Begin_Device_Statistics()
 void Renderer::End_Device_Statistics()
 {
     DX8Wrapper::End_Statistics();
+}
+
+bool Renderer::Initialize_View_Capture(RenderViewCapture kind)
+{
+    DX8ViewCaptureState * state = GetViewCaptureState(kind);
+    if (state == nullptr) {
+        return false;
+    }
+
+    ReleaseViewCaptureState(*state);
+
+    IDirect3DDevice8 * device = DX8Wrapper::_Get_D3D_Device8();
+    if (device == nullptr) {
+        return false;
+    }
+
+    HRESULT hr = device->GetRenderTarget(&state->oldRenderSurface);
+    if (hr != S_OK || state->oldRenderSurface == nullptr) {
+        ReleaseViewCaptureState(*state);
+        return false;
+    }
+
+    D3DSURFACE_DESC desc;
+    state->oldRenderSurface->GetDesc(&desc);
+
+    // TheSuperHackers @bugfix Redirecting rendering to a non-multisampled texture
+    // while using a multisampled depth buffer is an API violation in DX8.
+    if (desc.MultiSampleType != D3DMULTISAMPLE_NONE) {
+        ReleaseViewCaptureState(*state);
+        return false;
+    }
+
+    hr = device->CreateTexture(desc.Width, desc.Height, 1, D3DUSAGE_RENDERTARGET,
+                               desc.Format, D3DPOOL_DEFAULT, &state->renderTexture);
+    if (hr != S_OK || state->renderTexture == nullptr) {
+        ReleaseViewCaptureState(*state);
+        return false;
+    }
+
+    hr = state->renderTexture->GetSurfaceLevel(0, &state->newRenderSurface);
+    if (hr != S_OK || state->newRenderSurface == nullptr) {
+        ReleaseViewCaptureState(*state);
+        return false;
+    }
+
+    hr = device->GetDepthStencilSurface(&state->oldDepthSurface);
+    if (hr != S_OK || state->oldDepthSurface == nullptr) {
+        ReleaseViewCaptureState(*state);
+        return false;
+    }
+
+    return true;
+}
+
+void Renderer::Release_View_Capture(RenderViewCapture kind)
+{
+    DX8ViewCaptureState * state = GetViewCaptureState(kind);
+    if (state != nullptr) {
+        ReleaseViewCaptureState(*state);
+    }
+}
+
+bool Renderer::Supports_View_Capture(RenderViewCapture kind)
+{
+    const DX8ViewCaptureState * state = GetViewCaptureState(kind);
+    return state != nullptr && state->newRenderSurface != nullptr && state->oldDepthSurface != nullptr;
+}
+
+bool Renderer::Begin_View_Capture(RenderViewCapture kind)
+{
+    DX8ViewCaptureState * state = GetViewCaptureState(kind);
+    if (state == nullptr || state->active || state->newRenderSurface == nullptr || state->oldDepthSurface == nullptr) {
+        return false;
+    }
+
+    HRESULT hr = DX8Wrapper::_Get_D3D_Device8()->SetRenderTarget(state->newRenderSurface, state->oldDepthSurface);
+    if (hr != S_OK) {
+        ReleaseViewCaptureState(*state);
+        return false;
+    }
+
+    state->active = true;
+    return true;
+}
+
+bool Renderer::End_View_Capture(RenderViewCapture kind)
+{
+    DX8ViewCaptureState * state = GetViewCaptureState(kind);
+    if (state == nullptr || !state->active) {
+        return false;
+    }
+
+    HRESULT hr = DX8Wrapper::_Get_D3D_Device8()->SetRenderTarget(state->oldRenderSurface, state->oldDepthSurface);
+    if (hr != S_OK) {
+        state->active = false;
+        return false;
+    }
+
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_ADDRESSW, D3DTADDRESS_CLAMP);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+    DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MIPFILTER, D3DTEXF_NONE);
+
+    state->active = false;
+    return true;
+}
+
+bool Renderer::Is_View_Capture_Active(RenderViewCapture kind)
+{
+    const DX8ViewCaptureState * state = GetViewCaptureState(kind);
+    return state != nullptr && state->active;
+}
+
+bool Renderer::Has_View_Capture(RenderViewCapture kind)
+{
+    const DX8ViewCaptureState * state = GetViewCaptureState(kind);
+    return state != nullptr && state->renderTexture != nullptr;
+}
+
+bool Renderer::Bind_View_Capture_Texture(RenderViewCapture kind, unsigned int stage)
+{
+    DX8ViewCaptureState * state = GetViewCaptureState(kind);
+    if (state == nullptr || state->renderTexture == nullptr) {
+        return false;
+    }
+
+    DX8Wrapper::_Get_D3D_Device8()->SetTexture(stage, state->renderTexture);
+    return true;
+}
+
+bool Renderer::Draw_View_Capture_Quad(RenderViewCapture kind,
+                                        const RenderScreenVertex * vertices,
+                                        unsigned int vertex_count,
+                                        bool use_second_uv)
+{
+    if (vertex_count < 4 || vertices == nullptr || !Bind_View_Capture_Texture(kind, 0)) {
+        return false;
+    }
+
+    return Draw_Screen_Quad(vertices, vertex_count, use_second_uv);
 }
 
 bool Renderer::Draw_Screen_Quad(const RenderScreenVertex * vertices,

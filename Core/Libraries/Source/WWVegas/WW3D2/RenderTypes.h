@@ -141,6 +141,11 @@ enum RenderMaterialColorSource
     RenderMaterialColorSource_Color2
 };
 
+enum RenderViewCapture
+{
+    RenderViewCapture_Tactical
+};
+
 struct RenderScreenVertex
 {
     float x;
