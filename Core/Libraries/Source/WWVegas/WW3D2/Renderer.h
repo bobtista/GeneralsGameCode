@@ -204,6 +204,15 @@ public:
     static void Set_Viewport(const RenderViewport & viewport);
     static void Invalidate_Cached_Render_States();
 
+    static bool Initialize_View_Capture(RenderViewCapture kind);
+    static void Release_View_Capture(RenderViewCapture kind);
+    static bool Supports_View_Capture(RenderViewCapture kind);
+    static bool Begin_View_Capture(RenderViewCapture kind);
+    static bool End_View_Capture(RenderViewCapture kind);
+    static bool Is_View_Capture_Active(RenderViewCapture kind);
+    static bool Has_View_Capture(RenderViewCapture kind);
+    static bool Bind_View_Capture_Texture(RenderViewCapture kind, unsigned int stage);
+    static bool Draw_View_Capture_Quad(RenderViewCapture kind, const RenderScreenVertex * vertices, unsigned int vertex_count, bool use_second_uv);
     static bool Draw_Screen_Quad(const RenderScreenVertex * vertices, unsigned int vertex_count, bool use_second_uv);
 
     static void Set_Render_Target_With_Z(TextureClass * texture, ZTextureClass * ztexture = nullptr);
