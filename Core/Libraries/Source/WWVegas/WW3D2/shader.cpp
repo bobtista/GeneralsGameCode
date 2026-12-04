@@ -355,8 +355,6 @@ void ShaderClass::Apply()
 {
 	unsigned long diff;
 
-	unsigned int TextureOpCaps=DX8Wrapper::Get_Current_Caps()->Get_DX8_Caps().TextureOpCaps;
-
 	if (ShaderDirty)
 	{
 		diff=0xffffffff;
@@ -436,10 +434,10 @@ void ShaderClass::Apply()
 	{
 		// Whenever fog is enabled or disabled, the entire shader is invalidated. This is why we
 		// can defer the "fog enabled" check inside the "fog settings changed" check.
-		if (DX8Wrapper::Get_Current_Caps()->Is_Fog_Allowed() && DX8Wrapper::Get_Fog_Enable()) {
+		if (Renderer::Supports_Fog() && Renderer::Get_Fog_Enable()) {
 
 			bool fm = false;
-			D3DCOLOR fogColor = DX8Wrapper::Get_Fog_Color();
+			D3DCOLOR fogColor = Renderer::Get_Fog_Color();
 
 			switch(Get_Fog_Func())
 			{
@@ -493,8 +491,7 @@ void ShaderClass::Apply()
 	RenderTextureArg SecaArg1 = RenderTextureArg_Texture;
 	RenderTextureArg SecaArg2 = RenderTextureArg_Current;
 
-	bool voodoo3=(DX8Wrapper::Get_Current_Caps()->Get_Vendor()==DX8Caps::VENDOR_3DFX) &&
-					 (DX8Wrapper::Get_Current_Caps()->Get_Device()==DX8Caps::DEVICE_3DFX_VOODOO_3);
+	bool voodoo3=Renderer::Is_Legacy_Voodoo3();
 	int pri_mask=ShaderClass::MASK_PRIGRADIENT|ShaderClass::MASK_TEXTURING;
 	int sec_mask=ShaderClass::MASK_POSTDETAILALPHAFUNC|ShaderClass::MASK_POSTDETAILCOLORFUNC|ShaderClass::MASK_TEXTURING;
 
@@ -531,7 +528,7 @@ void ShaderClass::Apply()
 				break;
 			case ShaderClass::GRADIENT_ADD:
 				//Modulate Alpha
-				if(!(TextureOpCaps & D3DTEXOPCAPS_ADD))
+				if(!(Renderer::Supports_Texture_Op(RenderTextureOpCapability_Add)))
 					PricOp = RenderTextureOp_Modulate;
 				else
 					PricOp = RenderTextureOp_Add;
@@ -544,7 +541,7 @@ void ShaderClass::Apply()
 
 			// Bump map is a hack currently as we only have two stages in use!
 			case ShaderClass::GRADIENT_BUMPENVMAP:
-				if(TextureOpCaps & D3DTEXOPCAPS_BUMPENVMAP)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_BumpEnvMap))
 				{
 					PricOp=RenderTextureOp_BumpEnvMap;
 					PricArg1=RenderTextureArg_Texture;
@@ -564,7 +561,7 @@ void ShaderClass::Apply()
 
 			// Bump map is a hack currently as we only have two stages in use!
 			case ShaderClass::GRADIENT_BUMPENVMAPLUMINANCE:
-				if(TextureOpCaps & D3DTEXOPCAPS_BUMPENVMAPLUMINANCE)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_BumpEnvMapLuminance))
 				{
 					PricOp=RenderTextureOp_BumpEnvMapLuminance;
 					PricArg1=RenderTextureArg_Texture;
@@ -584,7 +581,7 @@ void ShaderClass::Apply()
 
 			case ShaderClass::GRADIENT_MODULATE2X:
 				//Modulate Alpha
-				if(!(TextureOpCaps & D3DTOP_MODULATE2X))
+				if(!(Renderer::Supports_Texture_Op(RenderTextureOpCapability_Disable) || Renderer::Supports_Texture_Op(RenderTextureOpCapability_SelectArg2)))
 					PricOp = RenderTextureOp_Modulate;
 				else
 					PricOp = RenderTextureOp_Modulate2X;
@@ -641,7 +638,7 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILCOLOR_DETAIL:
-				if(TextureOpCaps & D3DTEXOPCAPS_SELECTARG1)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_SelectArg1))
 				{
 					SeccOp = RenderTextureOp_SelectArg1;
 					SeccArg1 = RenderTextureArg_Texture;
@@ -653,7 +650,7 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILCOLOR_SCALE:
-				if(TextureOpCaps & D3DTEXOPCAPS_MODULATE)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_Modulate))
 				{
 					SeccOp = RenderTextureOp_Modulate;
 					SeccArg1 = RenderTextureArg_Texture;
@@ -665,12 +662,12 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILCOLOR_INVSCALE:
-				if(TextureOpCaps & D3DTEXOPCAPS_ADDSMOOTH)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_AddSmooth))
 				{
 					SeccOp = RenderTextureOp_AddSmooth;
 					SeccArg1 = RenderTextureArg_Texture;
 					SeccArg2 = RenderTextureArg_Current;
-				} else if(TextureOpCaps & D3DTEXOPCAPS_ADD) {
+				} else if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_Add)) {
 					SeccOp = RenderTextureOp_Add;
 					SeccArg1 = RenderTextureArg_Texture;
 					SeccArg2 = RenderTextureArg_Current;
@@ -681,7 +678,7 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILCOLOR_ADD:
-				if(TextureOpCaps & D3DTEXOPCAPS_ADD)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_Add))
 				{
 					SeccOp = RenderTextureOp_Add;
 					SeccArg1 = RenderTextureArg_Texture;
@@ -693,7 +690,7 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILCOLOR_SUB:
-				if(TextureOpCaps & D3DTEXOPCAPS_SUBTRACT)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_Subtract))
 				{
 					SeccOp = RenderTextureOp_Subtract;
 					SeccArg1 = RenderTextureArg_Texture;
@@ -705,7 +702,7 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILCOLOR_SUBR:
-				if(TextureOpCaps & D3DTEXOPCAPS_SUBTRACT)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_Subtract))
 				{
 					SeccOp = RenderTextureOp_Subtract;
 					SeccArg1 = RenderTextureArg_Current;
@@ -717,7 +714,7 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILCOLOR_BLEND:
-				if(TextureOpCaps & D3DTEXOPCAPS_BLENDTEXTUREALPHA)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_BlendTextureAlpha))
 				{
 					SeccOp = RenderTextureOp_BlendTextureAlpha;
 					SeccArg1 = RenderTextureArg_Texture;
@@ -729,7 +726,7 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILCOLOR_DETAILBLEND:
-				if(TextureOpCaps & D3DTEXOPCAPS_BLENDCURRENTALPHA)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_BlendCurrentAlpha))
 				{
 					SeccOp = RenderTextureOp_BlendCurrentAlpha;
 					SeccArg1 = RenderTextureArg_Texture;
@@ -741,11 +738,11 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILCOLOR_ADDSIGNED:
-				if (TextureOpCaps & D3DTEXOPCAPS_ADDSIGNED) {
+				if (Renderer::Supports_Texture_Op(RenderTextureOpCapability_AddSigned)) {
 					SeccOp = RenderTextureOp_AddSigned;
 					SeccArg1 = RenderTextureArg_Texture;
 					SeccArg2 = RenderTextureArg_Current;
-				}  else if (TextureOpCaps & D3DTEXOPCAPS_ADD) {
+				}  else if (Renderer::Supports_Texture_Op(RenderTextureOpCapability_Add)) {
 					SeccOp = RenderTextureOp_Add;
 					SeccArg1 = RenderTextureArg_Texture;
 					SeccArg2 = RenderTextureArg_Current;
@@ -755,15 +752,15 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILCOLOR_ADDSIGNED2X:
-				if (TextureOpCaps & D3DTEXOPCAPS_ADDSIGNED2X) {
+				if (Renderer::Supports_Texture_Op(RenderTextureOpCapability_AddSigned2X)) {
 					SeccOp = RenderTextureOp_AddSigned2X;
 					SeccArg1 = RenderTextureArg_Texture;
 					SeccArg2 = RenderTextureArg_Current;
-				} else if (TextureOpCaps & D3DTEXOPCAPS_ADDSIGNED) {
+				} else if (Renderer::Supports_Texture_Op(RenderTextureOpCapability_AddSigned)) {
 					SeccOp = RenderTextureOp_AddSigned;
 					SeccArg1 = RenderTextureArg_Texture;
 					SeccArg2 = RenderTextureArg_Current;
-				}  else if (TextureOpCaps & D3DTEXOPCAPS_ADD) {
+				}  else if (Renderer::Supports_Texture_Op(RenderTextureOpCapability_Add)) {
 					SeccOp = RenderTextureOp_Add;
 					SeccArg1 = RenderTextureArg_Texture;
 					SeccArg2 = RenderTextureArg_Current;
@@ -773,11 +770,11 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILCOLOR_SCALE2X:
-				if(TextureOpCaps & D3DTEXOPCAPS_MODULATE2X) {
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_Modulate2X)) {
 					SeccOp = RenderTextureOp_Modulate2X;
 					SeccArg1 = RenderTextureArg_Texture;
 					SeccArg2 = RenderTextureArg_Current;
-				} else if(TextureOpCaps & D3DTEXOPCAPS_MODULATE) {
+				} else if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_Modulate)) {
 					SeccOp = RenderTextureOp_Modulate;
 					SeccArg1 = RenderTextureArg_Texture;
 					SeccArg2 = RenderTextureArg_Current;
@@ -788,11 +785,11 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILCOLOR_MODALPHAADDCOLOR:
-				if (DX8Wrapper::Get_Current_Caps()->Support_ModAlphaAddClr()) {
+				if (Renderer::Supports_Texture_Op(RenderTextureOpCapability_ModulateAlphaAddColor)) {
 					SeccOp = RenderTextureOp_ModulateAlphaAddColor;
 					SeccArg1 = RenderTextureArg_Current;
 					SeccArg2 = RenderTextureArg_Texture;
-				} else if (TextureOpCaps & D3DTEXOPCAPS_ADD) {
+				} else if (Renderer::Supports_Texture_Op(RenderTextureOpCapability_Add)) {
 					SeccOp = RenderTextureOp_Add;
 					SeccArg1 = RenderTextureArg_Texture;
 					SeccArg2 = RenderTextureArg_Current;
@@ -809,7 +806,7 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILALPHA_DETAIL:
-				if(TextureOpCaps & D3DTEXOPCAPS_SELECTARG1)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_SelectArg1))
 				{
 					SecaOp = RenderTextureOp_SelectArg1;
 					SecaArg1 = RenderTextureArg_Texture;
@@ -821,7 +818,7 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILALPHA_SCALE:
-				if(TextureOpCaps & D3DTEXOPCAPS_MODULATE)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_Modulate))
 				{
 					SecaOp = RenderTextureOp_Modulate;
 					SecaArg1 = RenderTextureArg_Texture;
@@ -833,7 +830,7 @@ void ShaderClass::Apply()
 				break;
 
 			case ShaderClass::DETAILALPHA_INVSCALE:
-				if(TextureOpCaps & D3DTEXOPCAPS_ADDSMOOTH)
+				if(Renderer::Supports_Texture_Op(RenderTextureOpCapability_AddSmooth))
 				{
 					SecaOp = RenderTextureOp_AddSmooth;
 					SecaArg1 = RenderTextureArg_Texture;

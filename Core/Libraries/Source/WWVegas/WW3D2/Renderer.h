@@ -144,6 +144,7 @@ public:
     // Initialized in WW3D::Init and shut down in WW3D::Shutdown.
     static bool Init(void * window, bool lite);
     static void Shutdown();
+    static bool Is_Initialized();
 
     static bool Set_Render_Device(const char * dev_name, int width, int height, int bits, int windowed, bool resize_window);
     static bool Set_Render_Device(int dev, int width, int height, int bits, int windowed, bool resize_window, bool reset_device, bool restore_assets);
@@ -170,9 +171,14 @@ public:
     static void Set_Swap_Interval(int swap);
     static int Get_Swap_Interval();
     static RenderDeviceStatus Get_Device_Status();
+    static bool Has_Device();
+    static bool Is_Device_Lost();
+    static bool Is_Device_Ready();
     static void Reset_Device();
+    static void Set_Device_Cleanup_Hook(DX8_CleanupHook * hook);
     static bool Has_Stencil();
     static WW3DFormat Get_Back_Buffer_Format();
+    static SurfaceClass * Get_Back_Buffer(unsigned int num = 0);
     static bool Capture_Back_Buffer_Image(unsigned int num, RenderImage & image);
     static bool Get_Device_Identity(RenderDeviceIdentity & identity);
 
@@ -186,6 +192,9 @@ public:
     static bool Supports_ZBias();
     static int Get_Max_Textures_Per_Pass();
     static bool Supports_Texture_Filter(RenderTextureFilterCapability capability);
+    static bool Supports_Texture_Op(RenderTextureOpCapability capability);
+    static bool Supports_Fog();
+    static bool Is_Legacy_Voodoo3();
     static bool Supports_Color_Write_Mask();
     static int Get_Max_Texture_Size();
     static void Set_MSAA_Mode(RenderMSAAMode mode);
@@ -218,6 +227,7 @@ public:
     static void Set_Render_Target_With_Z(TextureClass * texture, ZTextureClass * ztexture = nullptr);
     static void Set_Default_Render_Target();
     static bool Is_Render_To_Texture();
+    static TextureClass * Create_Render_Target(int width, int height, WW3DFormat format = WW3D_FORMAT_UNKNOWN);
 
     static void Set_Shader(const ShaderClass & shader);
     static void Set_Material(const VertexMaterialClass * material);
@@ -311,7 +321,9 @@ public:
     static void Clear_Light(unsigned index);
     static void Set_Fog(bool enable, const Vector3 & color, float start, float end);
     static void Set_Fog_Enable(bool enable);
+    static bool Get_Fog_Enable();
     static void Set_Fog_Color(unsigned argb);
+    static unsigned Get_Fog_Color();
 
     static bool Create_Vertex_Shader(const unsigned int * declaration, const unsigned int * shader, unsigned int usage, unsigned long * handle);
     static bool Create_Pixel_Shader(const unsigned int * shader, unsigned long * handle);

@@ -133,14 +133,10 @@ W3DMouse::~W3DMouse()
     // finish before returning, preventing a use-after-free when we release
     // D3D/W3D resources below.
     thread.Stop();
-#else
-	LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
 #endif
 
-#if defined(GENONLINE)
-    LPDIRECT3DDEVICE8 m_pDev = DX8Wrapper::_Get_D3D_Device8();
-#else
-	if (m_pDev)
+#if !defined(GENONLINE)
+	if (Renderer::Has_Device())
 	{
 		Renderer::Show_Hardware_Cursor(false);	//kill DX8 cursor
 		Win32Mouse::setCursor(ARROW); //enable default windows cursor
@@ -148,7 +144,7 @@ W3DMouse::~W3DMouse()
 #endif
 
 #if defined(GENONLINE)
-    if (m_pDev)
+    if (Renderer::Has_Device())
     {
         Renderer::Show_Hardware_Cursor(false);	//kill DX8 cursor
         Win32Mouse::setCursor(ARROW); //enable default windows cursor
@@ -435,10 +431,9 @@ void W3DMouse::setCursor( MouseCursor cursor )
 	{
 		SetCursor(nullptr);	//Kill Windows Cursor
 
-		LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
 		Bool doImageChange=FALSE;
 
-		if (m_pDev != nullptr)
+		if (Renderer::Has_Device())
 		{
 			Renderer::Show_Hardware_Cursor(false);	//disable DX8 cursor
 			if (cursor != m_currentD3DCursor)
@@ -530,8 +525,7 @@ void W3DMouse::draw()
 	{
 		//called from update thread or rendering loop.  Tells D3D where
 		//to draw the mouse cursor.
-		LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
-		if (m_pDev)
+		if (Renderer::Has_Device())
 		{	Renderer::Show_Hardware_Cursor(true);	//Enable DX8 cursor
 
 			if (TheDisplay && !TheDisplay->getWindowed())

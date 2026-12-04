@@ -422,6 +422,11 @@ void Renderer::Shutdown()
     Initialized = false;
 }
 
+bool Renderer::Is_Initialized()
+{
+    return DX8Wrapper::Is_Initted();
+}
+
 int Renderer::Get_Render_Device_Count()
 {
     return DX8Wrapper::Get_Render_Device_Count();
@@ -480,6 +485,11 @@ bool Renderer::Has_Stencil()
 WW3DFormat Renderer::Get_Back_Buffer_Format()
 {
     return DX8Wrapper::getBackBufferFormat();
+}
+
+SurfaceClass * Renderer::Get_Back_Buffer(unsigned int num)
+{
+    return DX8Wrapper::_Get_DX8_Back_Buffer(num);
 }
 
 bool Renderer::Supports_Texture_Format(WW3DFormat format)
@@ -579,6 +589,11 @@ void Renderer::Set_Render_Target_With_Z(TextureClass * texture, ZTextureClass * 
 void Renderer::Set_Default_Render_Target()
 {
     DX8Wrapper::Set_Render_Target(static_cast<IDirect3DSurface8 *>(nullptr));
+}
+
+TextureClass * Renderer::Create_Render_Target(int width, int height, WW3DFormat format)
+{
+    return DX8Wrapper::Create_Render_Target(width, height, format);
 }
 
 bool Renderer::Is_Render_To_Texture()
@@ -897,9 +912,31 @@ RenderDeviceStatus Renderer::Get_Device_Status()
     return RenderDeviceStatus_Ok;
 }
 
+bool Renderer::Has_Device()
+{
+    return DX8Wrapper::_Get_D3D_Device8() != nullptr;
+}
+
+bool Renderer::Is_Device_Lost()
+{
+    IDirect3DDevice8 * device = DX8Wrapper::_Get_D3D_Device8();
+    return device != nullptr && device->TestCooperativeLevel() != D3D_OK;
+}
+
+bool Renderer::Is_Device_Ready()
+{
+    IDirect3DDevice8 * device = DX8Wrapper::_Get_D3D_Device8();
+    return device != nullptr && device->TestCooperativeLevel() == D3D_OK;
+}
+
 void Renderer::Reset_Device()
 {
     DX8Wrapper::Reset_Device();
+}
+
+void Renderer::Set_Device_Cleanup_Hook(DX8_CleanupHook * hook)
+{
+    DX8Wrapper::SetCleanupHook(hook);
 }
 
 void Renderer::Set_MSAA_Mode(RenderMSAAMode mode)
@@ -1045,6 +1082,66 @@ bool Renderer::Supports_Texture_Filter(RenderTextureFilterCapability capability)
         default:
             return false;
     }
+}
+
+bool Renderer::Supports_Texture_Op(RenderTextureOpCapability capability)
+{
+    const auto * caps = DX8Wrapper::Get_Current_Caps();
+    if (caps == nullptr)
+    {
+        return false;
+    }
+
+    const DWORD texture_op_caps = caps->Get_DX8_Caps().TextureOpCaps;
+    switch (capability)
+    {
+        case RenderTextureOpCapability_Disable:
+            return (texture_op_caps & D3DTEXOPCAPS_DISABLE) != 0;
+        case RenderTextureOpCapability_SelectArg1:
+            return (texture_op_caps & D3DTEXOPCAPS_SELECTARG1) != 0;
+        case RenderTextureOpCapability_SelectArg2:
+            return (texture_op_caps & D3DTEXOPCAPS_SELECTARG2) != 0;
+        case RenderTextureOpCapability_Modulate:
+            return (texture_op_caps & D3DTEXOPCAPS_MODULATE) != 0;
+        case RenderTextureOpCapability_Modulate2X:
+            return (texture_op_caps & D3DTEXOPCAPS_MODULATE2X) != 0;
+        case RenderTextureOpCapability_Add:
+            return (texture_op_caps & D3DTEXOPCAPS_ADD) != 0;
+        case RenderTextureOpCapability_AddSigned:
+            return (texture_op_caps & D3DTEXOPCAPS_ADDSIGNED) != 0;
+        case RenderTextureOpCapability_AddSigned2X:
+            return (texture_op_caps & D3DTEXOPCAPS_ADDSIGNED2X) != 0;
+        case RenderTextureOpCapability_Subtract:
+            return (texture_op_caps & D3DTEXOPCAPS_SUBTRACT) != 0;
+        case RenderTextureOpCapability_AddSmooth:
+            return (texture_op_caps & D3DTEXOPCAPS_ADDSMOOTH) != 0;
+        case RenderTextureOpCapability_BlendTextureAlpha:
+            return (texture_op_caps & D3DTEXOPCAPS_BLENDTEXTUREALPHA) != 0;
+        case RenderTextureOpCapability_BlendCurrentAlpha:
+            return (texture_op_caps & D3DTEXOPCAPS_BLENDCURRENTALPHA) != 0;
+        case RenderTextureOpCapability_ModulateAlphaAddColor:
+            return caps->Support_ModAlphaAddClr();
+        case RenderTextureOpCapability_BumpEnvMap:
+            return (texture_op_caps & D3DTEXOPCAPS_BUMPENVMAP) != 0;
+        case RenderTextureOpCapability_BumpEnvMapLuminance:
+            return (texture_op_caps & D3DTEXOPCAPS_BUMPENVMAPLUMINANCE) != 0;
+        default:
+            return false;
+    }
+}
+
+bool Renderer::Supports_Fog()
+{
+    const auto * caps = DX8Wrapper::Get_Current_Caps();
+    return caps != nullptr && caps->Is_Fog_Allowed();
+}
+
+bool Renderer::Is_Legacy_Voodoo3()
+{
+    const auto * caps = DX8Wrapper::Get_Current_Caps();
+    return caps != nullptr
+        && caps->Get_Vendor() == DX8Caps::VENDOR_3DFX
+        && caps->Get_Device() == DX8Caps::DEVICE_3DFX_VOODOO_3;
 }
 
 int Renderer::Get_Max_Texture_Size()
@@ -1520,9 +1617,19 @@ void Renderer::Set_Fog_Enable(bool enable)
     DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGENABLE, enable ? TRUE : FALSE);
 }
 
+bool Renderer::Get_Fog_Enable()
+{
+    return DX8Wrapper::Get_Fog_Enable();
+}
+
 void Renderer::Set_Fog_Color(unsigned argb)
 {
     DX8Wrapper::Set_DX8_Render_State(D3DRS_FOGCOLOR, argb);
+}
+
+unsigned Renderer::Get_Fog_Color()
+{
+    return DX8Wrapper::Get_Fog_Color();
 }
 
 void Renderer::Set_Specular_Enable(bool enable)
