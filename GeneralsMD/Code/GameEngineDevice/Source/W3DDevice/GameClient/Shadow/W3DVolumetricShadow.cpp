@@ -1399,7 +1399,7 @@ void W3DVolumetricShadow::RenderMeshVolume(Int meshIndex, Int lightIndex, const 
 
 	m_pDev->SetIndices(ibSlot->m_IB->m_DX8IndexBuffer->Get_DX8_Index_Buffer(),vbSlot->m_start);
 
-	if (DX8Wrapper::_Is_Triangle_Draw_Enabled())
+	if (Renderer::Is_Triangle_Draw_Enabled())
 	{
 		Debug_Statistics::Record_DX8_Polys_And_Vertices(numPolys,numVerts,ShaderClass::_PresetOpaqueShader);
 		m_pDev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST,0,numVerts,ibSlot->m_start,numPolys);
@@ -1501,7 +1501,7 @@ void W3DVolumetricShadow::RenderDynamicMeshVolume(Int meshIndex, Int lightIndex,
 		lastActiveVertexBuffer = shadowVertexBufferD3D;
 	}
 
-	if (DX8Wrapper::_Is_Triangle_Draw_Enabled())
+	if (Renderer::Is_Triangle_Draw_Enabled())
 	{
 		Debug_Statistics::Record_DX8_Polys_And_Vertices(numPolys,numVerts,ShaderClass::_PresetOpaqueShader);
 		m_pDev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST,0,numVerts,nShadowStartBatchIndex,numPolys);
@@ -1654,7 +1654,7 @@ void W3DVolumetricShadow::RenderMeshVolumeBounds(Int meshIndex, Int lightIndex, 
 	m_pDev->SetTransform(D3DTS_WORLD,&dxmWorld);
 
 	m_pDev->SetStreamSource(0,shadowVertexBufferD3D,sizeof(SHADOW_DYNAMIC_VOLUME_VERTEX));
-	m_pDev->SetVertexShader(SHADOW_DYNAMIC_VOLUME_FVF);
+	Renderer::Set_Vertex_Shader(SHADOW_DYNAMIC_VOLUME_FVF);
 
 	m_pDev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST,0,numVerts,nShadowStartBatchIndex,numPolys);
 
@@ -3448,7 +3448,7 @@ void W3DVolumetricShadowManager::renderStencilShadows()
 
 	//draw polygons like this is very inefficient but for only 2 triangles, it's
 	//not worth bothering with index/vertex buffers.
-	m_pDev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE);
+	Renderer::Set_Vertex_Shader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE);
 
 	// Use alpha blending to draw the transparent shadow
     Renderer::Set_Alpha_Blend_Enable(true);
@@ -3474,7 +3474,7 @@ void W3DVolumetricShadowManager::renderStencilShadows()
 
 	Renderer::Set_Shade_Mode(RenderShade_Flat);
 
-	if (DX8Wrapper::_Is_Triangle_Draw_Enabled())
+	if (Renderer::Is_Triangle_Draw_Enabled())
 		m_pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANSLITVERTEX));
 
 	Renderer::Set_Shade_Mode(RenderShade_Gouraud);
@@ -3551,8 +3551,8 @@ void W3DVolumetricShadowManager::renderShadows( Bool forceStencilFill )
 		Renderer::Set_Texture_Color_Operation(1, RenderTextureOp_Disable);
 		Renderer::Set_Texture_Alpha_Operation(1, RenderTextureOp_Disable);
 		Renderer::Set_Texture_Coord_Source(1, RenderTexcoordSource_MeshUV, 1);
-		m_pDev->SetTexture(0,nullptr);
-		m_pDev->SetTexture(1,nullptr);
+		Renderer::Bind_Texture_Raw(0,nullptr);
+		Renderer::Bind_Texture_Raw(1,nullptr);
 
 		DWORD oldColorWriteEnable=0x12345678;
 
@@ -3564,9 +3564,9 @@ void W3DVolumetricShadowManager::renderShadows( Bool forceStencilFill )
 		Renderer::Set_Depth_Compare(RenderCompare_LessEqual);
 	#else
 		//disable writes to color buffer
-		if (DX8Wrapper::Get_Current_Caps()->Get_DX8_Caps().PrimitiveMiscCaps & D3DPMISCCAPS_COLORWRITEENABLE)
-		{	DX8Wrapper::_Get_D3D_Device8()->GetRenderState(D3DRS_COLORWRITEENABLE, &oldColorWriteEnable);
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE,0);
+		if (Renderer::Supports_Color_Write_Mask())
+		{	oldColorWriteEnable=Renderer::Get_Color_Write_Mask();
+			Renderer::Set_Color_Write_Mask(RenderColorWrite_None);
 		}
 		else
 		{
@@ -3592,7 +3592,7 @@ void W3DVolumetricShadowManager::renderShadows( Bool forceStencilFill )
 		Renderer::Set_Stencil_Fail_Op(RenderStencilOp_Keep);
 		Renderer::Set_Stencil_Pass_Op(RenderStencilOp_Increment);
 
-		m_pDev->SetVertexShader(SHADOW_DYNAMIC_VOLUME_FVF);
+		Renderer::Set_Vertex_Shader(SHADOW_DYNAMIC_VOLUME_FVF);
 
 		Renderer::Set_Cull_Mode(RenderCull_CW);
 //		m_pDev->SetRenderState(D3DRS_ZBIAS,1);	///@todo: See if this helps or makes things worse.
@@ -3627,7 +3627,7 @@ void W3DVolumetricShadowManager::renderShadows( Bool forceStencilFill )
 		}
 
 		// Set vertex format to that used by static shadow volumes
-		m_pDev->SetVertexShader(W3DBufferManager::getDX8Format(W3DBufferManager::VBM_FVF_XYZ));
+		Renderer::Set_Vertex_Shader(W3DBufferManager::getDX8Format(W3DBufferManager::VBM_FVF_XYZ));
 
 		//Empty queue of static shadow volumes to render.
 		W3DBufferManager::W3DVertexBuffer *nextVb;
@@ -3663,7 +3663,7 @@ void W3DVolumetricShadowManager::renderShadows( Bool forceStencilFill )
 			}
 		}
 
-		m_pDev->SetVertexShader(SHADOW_DYNAMIC_VOLUME_FVF);
+		Renderer::Set_Vertex_Shader(SHADOW_DYNAMIC_VOLUME_FVF);
 		//flush any dynamic shadow volumes
 		shadowDynamicTask=m_dynamicShadowVolumesToRender;
 		while (shadowDynamicTask)
@@ -3686,7 +3686,7 @@ void W3DVolumetricShadowManager::renderShadows( Bool forceStencilFill )
 
 
 		if (oldColorWriteEnable != 0x12345678)
-			DX8Wrapper::Set_DX8_Render_State(D3DRS_COLORWRITEENABLE,oldColorWriteEnable);
+			Renderer::Set_Color_Write_Mask(oldColorWriteEnable);
 
 		//
 		// render the big transparent square of shadows in the stencil buffer
