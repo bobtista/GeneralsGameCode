@@ -338,4 +338,9 @@ public:
     static bool Create_Pixel_Shader(const unsigned int * shader, unsigned long * handle);
     static void Delete_Vertex_Shader(unsigned long vertex_shader);
     static void Delete_Pixel_Shader(unsigned long pixel_shader);
+    static void Set_Vertex_Shader(unsigned long vertex_shader);
+    static void Set_Pixel_Shader(unsigned long pixel_shader);
+    static void Set_Pixel_Shader_Raw(unsigned long pixel_shader);
+    static void Set_Vertex_Shader_Constant(int reg, const void * data, int count);
+    static void Set_Pixel_Shader_Constant(int reg, const void * data, int count);
 };

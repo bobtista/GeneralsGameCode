@@ -523,8 +523,7 @@ void AlphaTerrainTextureClass::Apply(unsigned int stage)
 		Renderer::Set_Texture_Mip_Filter(stage, RenderTextureFilter_Point);
 	}
 	// Since we are using multiple distinct tiles, the textures doesn't wrap, so clamp it.
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+	Renderer::Set_Texture_Address_Mode(0, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
 	// Now setup the texture pipeline.
 	if (stage==0) {
 		// Modulate the diffuse color with the texture as lighting comes from diffuse.
@@ -1034,8 +1033,7 @@ void CloudMapTerrainTextureClass::restore()
 	Renderer::Set_Texture_Color_Operation(0, RenderTextureOp_Modulate);
 	Renderer::Set_Texture_Alpha_Operation(0, RenderTextureOp_Disable);
 
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+	Renderer::Set_Texture_Address_Mode(0, RenderTextureAddress_Wrap, RenderTextureAddress_Wrap);
 	Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV, 0);
 	Renderer::Set_Texture_Transform_Count(0, 0);
 
@@ -1044,8 +1042,7 @@ void CloudMapTerrainTextureClass::restore()
 	Renderer::Set_Texture_Color_Operation(1, RenderTextureOp_Modulate);
 	Renderer::Set_Texture_Alpha_Operation(1, RenderTextureOp_Disable);
 
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+	Renderer::Set_Texture_Address_Mode(1, RenderTextureAddress_Wrap, RenderTextureAddress_Wrap);
 	Renderer::Set_Texture_Coord_Source(1, RenderTexcoordSource_MeshUV, 0);
 	Renderer::Set_Texture_Transform_Count(1, 0);
 	Renderer::Set_Alpha_Blend_Enable(false);
@@ -1117,8 +1114,7 @@ void ScorchTextureClass::Apply(unsigned int stage)
 	}
 
 	Renderer::Set_Texture_Transform_Count(0, 0);
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+	Renderer::Set_Texture_Address_Mode(0, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
 	// Now setup the texture pipeline.
 
 	Renderer::Set_Texture_Color_Argument(0, 1, RenderTextureArg_Texture);
