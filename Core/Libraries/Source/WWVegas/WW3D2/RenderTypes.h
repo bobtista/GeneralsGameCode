@@ -101,6 +101,25 @@ enum RenderTextureFilter
     RenderTextureFilter_Anisotropic
 };
 
+enum RenderTextureOpCapability
+{
+    RenderTextureOpCapability_Disable,
+    RenderTextureOpCapability_SelectArg1,
+    RenderTextureOpCapability_SelectArg2,
+    RenderTextureOpCapability_Modulate,
+    RenderTextureOpCapability_Modulate2X,
+    RenderTextureOpCapability_Add,
+    RenderTextureOpCapability_AddSigned,
+    RenderTextureOpCapability_AddSigned2X,
+    RenderTextureOpCapability_Subtract,
+    RenderTextureOpCapability_AddSmooth,
+    RenderTextureOpCapability_BlendTextureAlpha,
+    RenderTextureOpCapability_BlendCurrentAlpha,
+    RenderTextureOpCapability_ModulateAlphaAddColor,
+    RenderTextureOpCapability_BumpEnvMap,
+    RenderTextureOpCapability_BumpEnvMapLuminance
+};
+
 enum RenderTextureOp
 {
     RenderTextureOp_Disable,
