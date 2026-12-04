@@ -252,6 +252,7 @@ public:
     static void Set_Alpha_Test_Reference(unsigned ref);
 
     static void Set_Fill_Mode(RenderFillMode mode);
+    static void Set_Shade_Mode(RenderShade mode);
     static void Set_Cull_Mode(RenderCull mode);
     static void Set_Color_Write_Mask(RenderColorWriteMask mask);
     static RenderColorWriteMask Get_Color_Write_Mask();
