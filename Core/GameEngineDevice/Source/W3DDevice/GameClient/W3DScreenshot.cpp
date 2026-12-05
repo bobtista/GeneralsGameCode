@@ -189,7 +189,11 @@ void W3D_TakeCompressedScreenshot(ScreenshotFormat format, Int jpegQuality)
 	}
 
 	SurfaceClass* surfaceCopy = NEW_REF(SurfaceClass, (surfaceDesc.Width, surfaceDesc.Height, surfaceDesc.Format));
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	surfaceCopy->Copy(0, 0, 0, 0, surfaceDesc.Width, surfaceDesc.Height, surface);
+#else
 	DX8Wrapper::_Copy_DX8_Rects(surface->Peek_D3D_Surface(), nullptr, 0, surfaceCopy->Peek_D3D_Surface(), nullptr);
+#endif
 
 	surface->Release_Ref();
 	surface = nullptr;
