@@ -490,9 +490,10 @@ void GenOnlineSignIn::OpenBrowser(int attempt)
 #else
 	const char* opener = "xdg-open";
 #endif
-	char* const arguments[] = { const_cast<char*>(opener), const_cast<char*>(url.c_str()), nullptr };
+	// GenOnline @fix bobtista 05/12/2026 Start the opener in the background through the shell, which exits at once, so an opener that waits for the browser cannot block the game.
+	char* const arguments[] = { const_cast<char*>("/bin/sh"), const_cast<char*>("-c"), const_cast<char*>("\"$0\" \"$1\" >/dev/null 2>&1 &"), const_cast<char*>(opener), const_cast<char*>(url.c_str()), nullptr };
 	pid_t child = 0;
-	if (posix_spawnp(&child, opener, nullptr, nullptr, arguments, environ) == 0)
+	if (posix_spawn(&child, "/bin/sh", nullptr, nullptr, arguments, environ) == 0)
 	{
 		int status = 0;
 		waitpid(child, &status, 0);
