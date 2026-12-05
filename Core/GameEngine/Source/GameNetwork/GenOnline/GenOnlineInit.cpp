@@ -45,7 +45,7 @@
 #include <random>
 #include <algorithm>
 
-#if defined(_WIN32)
+#if defined(_WIN32) && !defined(GGC_RENDER_BACKEND_BGFX)
 extern "C"
 {
 	__declspec(dllexport) DWORD NvOptimusEnablement = 0x00000001;

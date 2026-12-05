@@ -77,6 +77,9 @@ else()
     add_library(core_profile_tracy INTERFACE)
 endif()
 
+# Must come after config.cmake, which sets IS_VS6_BUILD, and before Core, which selects the backend sources.
+include(cmake/render-backend.cmake)
+
 if(RTS_BUILD_OPTION_TESTS)
     # Must come before the subdirectories that add tests.
     enable_testing()

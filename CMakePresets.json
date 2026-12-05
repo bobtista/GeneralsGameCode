@@ -227,6 +227,15 @@
             }
         },
         {
+            "name": "win32-vcpkg-bgfx",
+            "inherits": "win32-vcpkg",
+            "displayName": "Windows 32bit VCPKG Release (bgfx)",
+            "cacheVariables": {
+                "GGC_RENDER_BACKEND": "bgfx",
+                "GGC_BGFX_RENDERER": "dx11"
+            }
+        },
+        {
             "name": "unix",
             "inherits": "default-vcpkg",
             "hidden": false,
@@ -374,6 +383,14 @@
             "configurePreset": "win32-vcpkg-generalsmd-openal",
             "displayName": "Build Windows 32bit VCPKG Zero Hour OpenAL Release",
             "description": "Build Windows 32bit VCPKG Zero Hour OpenAL Release",
+            "configuration": "Release",
+            "targets": ["z_generals"]
+        },
+        {
+            "name": "win32-vcpkg-bgfx",
+            "configurePreset": "win32-vcpkg-bgfx",
+            "displayName": "Build Windows 32bit VCPKG Release (bgfx)",
+            "description": "Build Windows 32bit VCPKG Release (bgfx)",
             "configuration": "Release",
             "targets": ["z_generals"]
         },
@@ -606,6 +623,19 @@
                 {
                     "type": "build",
                     "name": "win32-vcpkg-debug"
+                }
+            ]
+        },
+        {
+            "name": "win32-vcpkg-bgfx",
+            "steps": [
+                {
+                    "type": "configure",
+                    "name": "win32-vcpkg-bgfx"
+                },
+                {
+                    "type": "build",
+                    "name": "win32-vcpkg-bgfx"
                 }
             ]
         },
