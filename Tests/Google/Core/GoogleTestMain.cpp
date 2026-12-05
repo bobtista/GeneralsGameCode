@@ -28,6 +28,16 @@
 #include "Common/WorkingDirectory.h"
 #include "GameClient/ClientInstance.h"
 
+#if defined(GENONLINE)
+// GenOnline @bugfix bobtista 05/12/2026 Run from the executable folder as before, so the startup does not search for the game folder and block on its error dialog.
+// Debug builds parse the command line at the first allocation, which a library's static constructor can make, so this runs before the library initializers.
+#pragma warning(push)
+#pragma warning(disable: 4073)
+#pragma init_seg(lib)
+#pragma warning(pop)
+static const Bool s_executableWorkingDirectorySet = rts::WorkingDirectory::setExecutableWorkingDirectory();
+#endif
+
 // The game engine libraries expect the executable to define these.
 HINSTANCE ApplicationHInstance = nullptr;
 HWND ApplicationHWnd = nullptr;
@@ -81,10 +91,6 @@ static int runTests(int argc, char **argv)
 
 	// Same startup as GameDebugInit does in logging builds, so that the tests run alike in every build.
 	initMemoryManager();
-#if defined(GENONLINE)
-	// GenOnline @bugfix bobtista 05/12/2026 Run from the executable folder as before, so the startup does not search for the game folder and block on its error dialog.
-	rts::WorkingDirectory::setExecutableWorkingDirectory();
-#endif
 	CommandLine::parseCommandLineForStartup();
 	rts::ClientInstance::initialize();
 
