@@ -54,6 +54,9 @@
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/Renderer.h"
 #include "d3dx8tex.h"
+#if defined(GGC_RENDER_BACKEND_BGFX)
+#include "WW3D2/formconv.h"
+#endif
 
 /******************************************************************************
 						TerrainTextureClass
@@ -101,6 +104,23 @@ int TerrainTextureClass::update(WorldHeightMap *htMap)
 	IDirect3DSurface8 *surface_level;
 	D3DSURFACE_DESC surface_desc;
 	D3DLOCKED_RECT locked_rect;
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	MutableTextureMipView mip = Begin_Mip_Write(0);
+	if (!mip.Is_Valid())
+	{
+		return 0;
+	}
+	surface_level = nullptr;
+	surface_desc.Format = WW3DFormat_To_D3DFormat(mip.Format);
+	surface_desc.Width = mip.Width;
+	surface_desc.Height = mip.Height;
+	locked_rect.pBits = mip.Data;
+	locked_rect.Pitch = mip.Pitch;
+	if (surface_desc.Width < TEXTURE_WIDTH)
+	{
+		return 0;
+	}
+#else
 	DX8_ErrorCode(Peek_D3D_Texture()->GetSurfaceLevel(0, &surface_level));
 	DX8_ErrorCode(surface_level->GetDesc(&surface_desc));
 	if (surface_desc.Width < TEXTURE_WIDTH) {
@@ -109,6 +129,7 @@ int TerrainTextureClass::update(WorldHeightMap *htMap)
 	}
 
 	DX8_ErrorCode(surface_level->LockRect(&locked_rect, nullptr, 0));
+#endif
 
 	Int tilePixelExtent = TILE_PIXEL_EXTENT;
 	Int tilesPerRow = surface_desc.Width/(2*TILE_PIXEL_EXTENT+TILE_OFFSET);
@@ -194,12 +215,17 @@ int TerrainTextureClass::update(WorldHeightMap *htMap)
 		}
 
 	}
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	End_Mip_Write(0);
+	Generate_Mip_Levels();
+#else
 	surface_level->UnlockRect();
 	surface_level->Release();
 	DX8_ErrorCode(D3DXFilterTexture(Peek_D3D_Texture(), nullptr, 0, D3DX_FILTER_BOX));
 	if (WW3D::Get_Texture_Reduction()) {
 		Peek_D3D_Texture()->SetLOD(WW3D::Get_Texture_Reduction());
 	}
+#endif
 	return(surface_desc.Height);
 }
 
@@ -365,7 +391,9 @@ int TerrainTextureClass::update(WorldHeightMap *htMap)
 //=============================================================================
 void TerrainTextureClass::setLOD(Int LOD)
 {
+#if !defined(GGC_RENDER_BACKEND_BGFX)
 	if (Peek_D3D_Texture()) Peek_D3D_Texture()->SetLOD(LOD);
+#endif
 }
 //=============================================================================
 // TerrainTextureClass::update
@@ -381,15 +409,31 @@ Bool TerrainTextureClass::updateFlat(WorldHeightMap *htMap, Int xCell, Int yCell
 	IDirect3DSurface8 *surface_level;
 	D3DSURFACE_DESC surface_desc;
 	D3DLOCKED_RECT locked_rect;
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	MutableTextureMipView mip = Begin_Mip_Write(0);
+	if (!mip.Is_Valid())
+	{
+		return 0;
+	}
+	surface_level = nullptr;
+	surface_desc.Format = WW3DFormat_To_D3DFormat(mip.Format);
+	surface_desc.Width = mip.Width;
+	surface_desc.Height = mip.Height;
+	locked_rect.pBits = mip.Data;
+	locked_rect.Pitch = mip.Pitch;
+#else
 	DX8_ErrorCode(Peek_D3D_Texture()->GetSurfaceLevel(0, &surface_level));
 	DX8_ErrorCode(surface_level->GetDesc(&surface_desc));
+#endif
 	DEBUG_ASSERTCRASH((Int)surface_desc.Width == cellWidth*pixelsPerCell, ("Bitmap too small."));
 	DEBUG_ASSERTCRASH((Int)surface_desc.Height == cellWidth*pixelsPerCell, ("Bitmap too small."));
 	if (surface_desc.Width != cellWidth*pixelsPerCell) {
 		return false;
 	}
 
+#if !defined(GGC_RENDER_BACKEND_BGFX)
 	DX8_ErrorCode(surface_level->LockRect(&locked_rect, nullptr, 0));
+#endif
 
 
 	if (surface_desc.Format == D3DFMT_A1R5G5B5) {
@@ -424,9 +468,14 @@ Bool TerrainTextureClass::updateFlat(WorldHeightMap *htMap, Int xCell, Int yCell
 		}
 	}
 
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	End_Mip_Write(0);
+	Generate_Mip_Levels();
+#else
 	surface_level->UnlockRect();
 	surface_level->Release();
 	DX8_ErrorCode(D3DXFilterTexture(Peek_D3D_Texture(), nullptr, 0, D3DX_FILTER_BOX));
+#endif
 	return(surface_desc.Height);
 }
 
@@ -490,9 +539,14 @@ AlphaTerrainTextureClass::AlphaTerrainTextureClass( TextureClass *pBaseTex ):
 	TextureClass(8, 8,
 		WW3D_FORMAT_A1R5G5B5, MIP_LEVELS_1 )
 {
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	std::vector<TextureMipSnapshot> mips = pBaseTex->Get_CPU_Texture_Mips();
+	Set_CPU_Texture_Snapshot(std::move(mips));
+#else
 	// Attach the base texture's d3d texture.
 	IDirect3DTexture8 * d3d_tex = pBaseTex->Peek_D3D_Texture();
 	Set_D3D_Base_Texture(d3d_tex);
+#endif
 }
 
 
@@ -771,9 +825,23 @@ int AlphaEdgeTextureClass::update(WorldHeightMap *htMap)
 	IDirect3DSurface8 *surface_level;
 	D3DSURFACE_DESC surface_desc;
 	D3DLOCKED_RECT locked_rect;
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	MutableTextureMipView mip = Begin_Mip_Write(0);
+	if (!mip.Is_Valid())
+	{
+		return 0;
+	}
+	surface_level = nullptr;
+	surface_desc.Format = WW3DFormat_To_D3DFormat(mip.Format);
+	surface_desc.Width = mip.Width;
+	surface_desc.Height = mip.Height;
+	locked_rect.pBits = mip.Data;
+	locked_rect.Pitch = mip.Pitch;
+#else
 	DX8_ErrorCode(Peek_D3D_Texture()->GetSurfaceLevel(0, &surface_level));
 	DX8_ErrorCode(surface_level->LockRect(&locked_rect, nullptr, 0));
 	DX8_ErrorCode(surface_level->GetDesc(&surface_desc));
+#endif
 
 	Int tilePixelExtent = TILE_PIXEL_EXTENT; // blend tiles are 1/4 tiles.
 //	Int tilesPerRow = surface_desc.Width / (tilePixelExtent+8);
@@ -832,9 +900,14 @@ int AlphaEdgeTextureClass::update(WorldHeightMap *htMap)
 #endif
 #endif
 	}
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	End_Mip_Write(0);
+	Generate_Mip_Levels();
+#else
 	surface_level->UnlockRect();
 	surface_level->Release();
 	DX8_ErrorCode(D3DXFilterTexture(Peek_D3D_Texture(), nullptr, 0, D3DX_FILTER_BOX));
+#endif
 	return(surface_desc.Height);
 }
 
