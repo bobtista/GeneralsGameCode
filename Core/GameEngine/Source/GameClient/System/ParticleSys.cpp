@@ -2108,6 +2108,17 @@ const ParticleInfo *ParticleSystem::generateParticleInfo( Int particleNum, Int p
 		info.m_vel.z = vr.Z;
 	}
 
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	if (m_particleAlignment == PARTICLE_ALIGNMENT_XYPLANAR && TheTerrainLogic != nullptr)
+	{
+		Real waterZ = 0.0f;
+		if (TheTerrainLogic->isUnderwater(info.m_pos.x, info.m_pos.y, &waterZ, nullptr))
+		{
+			info.m_pos.z = waterZ + 0.5f;
+		}
+	}
+
+#endif
 	info.m_velDamping = m_velDamping.getValue();
 	info.m_angularDamping = m_angularDamping.getValue();
 

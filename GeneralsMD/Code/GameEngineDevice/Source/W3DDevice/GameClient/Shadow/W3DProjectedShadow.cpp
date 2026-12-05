@@ -299,6 +299,9 @@ Bool W3DProjectedShadowManager::ReAcquireResources()
 			m_dynamicRenderTarget=Renderer::Create_Render_Target (DEFAULT_RENDER_TARGET_WIDTH, DEFAULT_RENDER_TARGET_HEIGHT);
 	}
 
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	return TRUE;
+#else
 	LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
 
 	DEBUG_ASSERTCRASH(m_pDev, ("Trying to ReAcquireResources on W3DProjectedShadowManager without device"));
@@ -330,6 +333,7 @@ Bool W3DProjectedShadowManager::ReAcquireResources()
 	}
 
 	return TRUE;
+#endif
 }
 
 void W3DProjectedShadowManager::ReleaseResources()
@@ -862,6 +866,12 @@ void W3DProjectedShadowManager::queueDecal(W3DProjectedShadow *shadow)
 	if (TheTerrainRenderObject)
 	{
 		if (!Renderer::Has_Device())	return;	//no D3D Device to render
+#if defined(GGC_RENDER_BACKEND_BGFX)
+		if (shadowDecalVertexBufferD3D == nullptr || shadowDecalIndexBufferD3D == nullptr)
+		{
+			return;
+		}
+#endif
 
 		WorldHeightMap *hmap=TheTerrainRenderObject->getMap();
 		borderSize=hmap->getBorderSizeInline();
@@ -1198,6 +1208,12 @@ void W3DProjectedShadowManager::queueSimpleDecal(W3DProjectedShadow *shadow)
 	if (TheTerrainRenderObject)
 	{
 		if (!Renderer::Has_Device())	return;	//no D3D Device to render
+#if defined(GGC_RENDER_BACKEND_BGFX)
+		if (shadowDecalVertexBufferD3D == nullptr || shadowDecalIndexBufferD3D == nullptr)
+		{
+			return;
+		}
+#endif
 
 		objPos=shadow->m_robj->Get_Position();
 		objXform=shadow->m_robj->Get_Transform();

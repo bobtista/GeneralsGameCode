@@ -1810,9 +1810,15 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 		Renderer::Apply_Render_State_Changes();
 		if (m_dwTreeVertexShader) {
 			Renderer::Set_Vertex_Shader(m_dwTreeVertexShader);
+#if defined(GGC_RENDER_BACKEND_BGFX)
+			Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV, 0);
+			Renderer::Set_Texture_Coord_Source(1, RenderTexcoordSource_MeshUV, 1);
+			Renderer::Set_Texture_Transform_Count(1, 0);
+#else
 			DX8Wrapper::_Get_D3D_Device8()->SetTextureStageState(0,  D3DTSS_TEXCOORDINDEX, 0);
 			DX8Wrapper::_Get_D3D_Device8()->SetTextureStageState(1,  D3DTSS_TEXCOORDINDEX, 1);
 			DX8Wrapper::_Get_D3D_Device8()->SetTextureStageState(1,  D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
+#endif
 		}
 		Renderer::Draw_Triangles(	0, m_curNumTreeIndices[bNdx]/3, 0,	m_curNumTreeVertices[bNdx]);
 	}
