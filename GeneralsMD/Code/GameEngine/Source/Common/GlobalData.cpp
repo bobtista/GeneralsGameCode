@@ -1520,7 +1520,15 @@ AsciiString GlobalData::BuildUserDataPath()
 	//   macOS: ~/Library/Application Support/Command and Conquer Generals Zero Hour Data/
 	//   Linux: $XDG_DATA_HOME/Command and Conquer Generals Zero Hour Data/
 	//          (falls back to ~/.local/share/...)
-	const char *kLeafName = "Command and Conquer Generals Zero Hour Data";
+	// GenOnline @fix bobtista 05/12/2026 Pick the leaf like Windows: INI first, then registry, then the default.
+	AsciiString leafName = m_userDataLeafName;
+	if (!isValidUserDataLeafName(leafName))
+	{
+		if (!GetStringFromRegistry("", "UserDataLeafName", leafName) || !isValidUserDataLeafName(leafName))
+		{
+			leafName = "Command and Conquer Generals Zero Hour Data";
+		}
+	}
 
 	std::filesystem::path basePath;
 	const char *home = getenv("HOME");
@@ -1547,7 +1555,7 @@ AsciiString GlobalData::BuildUserDataPath()
 		basePath = ".";
 	}
 
-	std::filesystem::path fullPath = basePath / kLeafName;
+	std::filesystem::path fullPath = basePath / leafName.str();
 	std::error_code ec;
 	std::filesystem::create_directories(fullPath, ec);
 
