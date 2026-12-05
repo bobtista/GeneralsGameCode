@@ -64,6 +64,31 @@ void W3DProfilerFrameCapture::Capture(UnsignedInt displayWidth, UnsignedInt disp
 		return;
 	}
 
+	if (Renderer::Has_Shader_Pipeline())
+	{
+		m_lastCapturePixels.resize(PROFILER_FRAME_IMAGE_SIZE * PROFILER_FRAME_IMAGE_SIZE * 4);
+		UnsignedInt capturedWidth = 0;
+		UnsignedInt capturedHeight = 0;
+		if (!Renderer::Capture_Back_Buffer_RGBA(
+				displayWidth,
+				displayHeight,
+				PROFILER_FRAME_IMAGE_SIZE,
+				m_lastCapturePixels.data(),
+				static_cast<UnsignedInt>(m_lastCapturePixels.size()),
+				&capturedWidth,
+				&capturedHeight))
+		{
+			m_lastCapturePixels.clear();
+			return;
+		}
+
+		m_lastCaptureHeight = capturedHeight;
+		m_lastCapturePixels.resize(static_cast<size_t>(capturedWidth) * capturedHeight * 4);
+		PROFILER_FRAME_IMAGE(m_lastCapturePixels.data(), capturedWidth, capturedHeight, 0, false);
+		m_lastCaptureTimeMs = currentTimeMs;
+		return;
+	}
+
 	// create swizzle shader to convert BGRA to RGBA
 	// TheSuperHackers @todo In DX9 with ps2.0 this shader will be much simpler
 	if (!m_swizzleShader)

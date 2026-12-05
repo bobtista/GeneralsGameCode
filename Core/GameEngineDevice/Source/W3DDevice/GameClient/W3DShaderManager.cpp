@@ -1110,14 +1110,37 @@ Int ShroudTextureShader::init()
 	return TRUE;
 }
 
+static RenderWorldProjection getShroudProjection(W3DShroud *shroud)
+{
+	Real width=shroud->getCellWidth();
+	Real height=shroud->getCellHeight();
+
+	RenderWorldProjection projection;
+	projection.offset_x = 0;
+	projection.offset_y = 0;
+	if (TheTerrainRenderObject->getMap())
+	{
+		projection.offset_x = -(float)shroud->getDrawOriginX() + width;
+		projection.offset_y = -(float)shroud->getDrawOriginY() + height;
+	}
+	projection.scale_x = 1.0f/(width*shroud->getTextureWidth());
+	projection.scale_y = 1.0f/(height*shroud->getTextureHeight());
+	projection.bias_u = 0;
+	projection.bias_v = 0;
+	return projection;
+}
+
 //Setup a texture projection in the given stage that applies our shroud.
 Int ShroudTextureShader::set(Int stage)
 {
+	Renderer::Override_Terrain_Blend(false);
+
 	//force WW3D2 system to set it's states so it won't later overwrite our custom settings.
 	VertexMaterialClass *vmat=VertexMaterialClass::Get_Preset(VertexMaterialClass::PRELIT_DIFFUSE);
 	Renderer::Set_Material(vmat);
 	REF_PTR_RELEASE(vmat);	//no need to keep a reference since it's a preset.
 	Renderer::Set_Texture(stage, W3DShaderManager::getShaderTexture(0));	//shroud always stored in texture 0
+	Renderer::Set_Shroud_Texture_Pass_Active(true, stage);
 
 	if (stage == 0)
 	{
@@ -1131,6 +1154,18 @@ Int ShroudTextureShader::set(Int stage)
 #endif
 	}
 	Renderer::Apply_Render_State_Changes();
+
+	if (Renderer::Has_Shader_Pipeline())
+	{
+		Renderer::Set_Depth_Compare(RenderCompare_Equal);
+		W3DShroud *pipelineShroud = TheTerrainRenderObject->getShroud();
+		if (pipelineShroud != nullptr)
+		{
+			Renderer::Set_World_Texture_Projection(stage, getShroudProjection(pipelineShroud));
+		}
+		m_stageOfSet=stage;
+		return TRUE;
+	}
 
 	Renderer::Set_Texture_Coord_Source(stage, RenderTexcoordSource_CameraSpacePosition);
 	Renderer::Set_Texture_Transform_Count(stage, 2);
@@ -1184,10 +1219,15 @@ Int ShroudTextureShader::set(Int stage)
 
 void ShroudTextureShader::reset()
 {
+	Renderer::Set_Shroud_Texture_Pass_Active(false, m_stageOfSet);
 	Renderer::Set_Texture(m_stageOfSet,nullptr);
 	Renderer::Set_Depth_Compare(RenderCompare_LessEqual);
 	Renderer::Set_Texture_Coord_Source(m_stageOfSet, RenderTexcoordSource_MeshUV, m_stageOfSet);
 	Renderer::Set_Texture_Transform_Count(m_stageOfSet, 0);
+	if (Renderer::Has_Shader_Pipeline())
+	{
+		Renderer::Clear_Texture_Projection(m_stageOfSet);
+	}
 }
 
 ///Shroud layer rendering shader
@@ -1219,6 +1259,8 @@ Int FlatShroudTextureShader::init()
 //Setup a texture projection in the given stage that applies our shroud.
 Int FlatShroudTextureShader::set(Int stage)
 {
+	Renderer::Override_Terrain_Blend(false);
+
 	//force WW3D2 system to set it's states so it won't later overwrite our custom settings.
 	if (stage < 2)
 		Renderer::Set_Texture(stage, W3DShaderManager::getShaderTexture(stage));
@@ -1268,6 +1310,7 @@ Int FlatShroudTextureShader::set(Int stage)
 
 		width = 1.0f/(width*shroud->getTextureWidth());
 		height = 1.0f/(height*shroud->getTextureHeight());
+		Renderer::Set_Shroud_Texture_Params(xoffset, yoffset, width, height);
 		D3DXMatrixScaling(&scale, width, height, 1);
 		curView = (inv * offset) * scale;
 		Renderer::Set_Texture_Transform(stage, To_Matrix4x4(curView));
@@ -1361,6 +1404,34 @@ Int MaskTextureShader::set(Int pass)
 		TheTacticalView->screenToTerrain(&screenPos,&centerPos);
 	}
 
+	if (Renderer::Has_Shader_Pipeline())
+	{
+		RenderWorldProjection projection;
+		projection.offset_x = -centerPos.x;
+		projection.offset_y = -centerPos.y;
+
+		Real worldTexelWidth=(1.0f-fadeLevel)*25.0f;
+		Real worldTexelHeight=(1.0f-fadeLevel)*25.0f;
+
+		if (worldTexelWidth != 0 && worldTexelHeight != 0)
+		{
+			projection.scale_x = 1.0f/(worldTexelWidth*128.0f);
+			projection.scale_y = 1.0f/(worldTexelHeight*128.0f);
+			projection.bias_u = 0.5f;
+			projection.bias_v = 0.5f;
+		}
+		else
+		{
+			projection.scale_x = 0;
+			projection.scale_y = 0;
+			projection.bias_u = 0;
+			projection.bias_v = 0;
+		}
+
+		Renderer::Set_World_Texture_Projection(0, projection);
+		return TRUE;
+	}
+
 	D3DXMatrixTranslation(&offset, -centerPos.x, -centerPos.y,0);
 
 	D3DXMatrixTranslation(&offsetTextureCenter, 0.5f, 0.5f, 0);	//shift coordinates so center of projection falls at uv 0.5,0.5
@@ -1392,6 +1463,10 @@ void MaskTextureShader::reset()
 	Renderer::Set_Texture(0,nullptr);
 	Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV, 0);
 	Renderer::Set_Texture_Transform_Count(0, 0);
+	if (Renderer::Has_Shader_Pipeline())
+	{
+		Renderer::Clear_Texture_Projection(0);
+	}
 }
 
 /*===========================================================================================*/
@@ -1504,6 +1579,7 @@ Int TerrainShader2Stage::init()
 
 void TerrainShader2Stage::reset()
 {
+	Renderer::Override_Terrain_Blend(false);
 	ShaderClass::Invalidate();
 
 	//Free references to textures
@@ -1586,6 +1662,8 @@ Int TerrainShader2Stage::set(Int pass)
 			Renderer::Set_Texture_Alpha_Operation(1, RenderTextureOp_Disable);
 			Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV, 0);
 			Renderer::Set_Alpha_Blend_Enable(false);
+			Renderer::Override_Texcoord_Index(0, 0);
+			Renderer::Override_Alpha_Blend_Enable(false);
 			break;
 		case 1:
 			Renderer::Bind_Texture_Raw(0, W3DShaderManager::getShaderTexture(1));
@@ -1597,9 +1675,12 @@ Int TerrainShader2Stage::set(Int pass)
 			Renderer::Set_Texture_Color_Operation(0, RenderTextureOp_Modulate);
 			Renderer::Set_Texture_Alpha_Operation(0, RenderTextureOp_Modulate);
 			Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV, 1);
+			Renderer::Override_Texcoord_Index(0, 1);
 			// Blend the result using the alpha. (came from diffuse mod texture)
 			Renderer::Set_Alpha_Blend_Enable(true);
 			Renderer::Set_Blend_Factors(RenderBlend_SrcAlpha, RenderBlend_InvSrcAlpha);
+			Renderer::Override_Alpha_Blend_Enable(true);
+			Renderer::Override_Blend(RenderBlend_SrcAlpha, RenderBlend_InvSrcAlpha);
 			// Disable stage 2.
 			Renderer::Set_Texture_Color_Operation(1, RenderTextureOp_Disable);
 			Renderer::Set_Texture_Alpha_Operation(1, RenderTextureOp_Disable);
@@ -1915,6 +1996,11 @@ Int TerrainShaderPixelShader::set(Int pass)
 #if defined(GENONLINE)
 
 #endif
+	if (Renderer::Has_Shader_Pipeline())
+	{
+		Renderer::Override_Terrain_Blend(true);
+	}
+
 	//force WW3D2 system to set it's states so it won't later overwrite our custom settings.
 	Renderer::Apply_Render_State_Changes();
 
@@ -2016,6 +2102,7 @@ Int TerrainShaderPixelShader::set(Int pass)
 
 void TerrainShaderPixelShader::reset()
 {
+	Renderer::Override_Terrain_Blend(false);
 	Renderer::Bind_Texture_Raw(2, nullptr);	//release reference to any texture
 	Renderer::Bind_Texture_Raw(3, nullptr);	//release reference to any texture
 
@@ -2185,6 +2272,10 @@ Int RoadShaderPixelShader::init()
 
 Int RoadShaderPixelShader::set(Int pass)
 {
+	if (Renderer::Has_Shader_Pipeline())
+	{
+		Renderer::Override_Terrain_Blend(false);
+	}
 	Renderer::Set_Texture(0,W3DShaderManager::getShaderTexture(0));
 	//force WW3D2 system to set it's states so it won't later overwrite our custom settings.
 	Renderer::Apply_Render_State_Changes();
@@ -2198,6 +2289,7 @@ Int RoadShaderPixelShader::set(Int pass)
 
 	Renderer::Set_Alpha_Blend_Enable(true);	//blend roads into terrain
 	Renderer::Set_Blend_Factors(RenderBlend_SrcAlpha, RenderBlend_InvSrcAlpha);
+	Renderer::Override_Alpha_Blend_Enable(true);
 
 	D3DXMATRIX curView;
 	Matrix4x4 viewMatrix;
@@ -2285,6 +2377,10 @@ Int RoadShader2Stage::init()
 
 Int RoadShader2Stage::set(Int pass)
 {
+	if (Renderer::Has_Shader_Pipeline())
+	{
+		Renderer::Override_Terrain_Blend(false);
+	}
 	//First stage always contains base texture.
 	Renderer::Set_Texture(0,W3DShaderManager::getShaderTexture(0));
 	//Force system to apply world/view transforms.
@@ -2304,6 +2400,7 @@ Int RoadShader2Stage::set(Int pass)
 
 	Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV, 0);
 	Renderer::Set_Alpha_Blend_Enable(true);	//blend roads into terrain
+	Renderer::Override_Alpha_Blend_Enable(true);
 
 	if (pass == 0)
 	{
@@ -2582,6 +2679,42 @@ Int W3DShaderManager::getShaderPasses(ShaderTypes shader)
 	setup for each shader.
  */
 //=============================================================================
+void W3DShaderManager::pushCloudShadowToBackend(Bool enabled, TextureClass *cloudTexture)
+{
+	const float stretch = (float)(1.0 / (63.0 * MAP_XY_FACTOR / 2.0));
+	Renderer::Set_Cloud_Shadow_Params(enabled ? true : false, terrainShader2Stage.m_xOffset, terrainShader2Stage.m_yOffset, stretch, cloudTexture);
+}
+
+static RenderWorldProjection getLightMapProjection()
+{
+	RenderWorldProjection projection;
+	projection.offset_x = 0;
+	projection.offset_y = 0;
+	projection.scale_x = (float)(1.0 / (63.0 * MAP_XY_FACTOR / 2.0));
+	projection.scale_y = projection.scale_x;
+	projection.bias_u = 0;
+	projection.bias_v = 0;
+	return projection;
+}
+
+static RenderWorldProjection getCloudProjection()
+{
+	RenderWorldProjection projection = getLightMapProjection();
+	projection.bias_u = terrainShader2Stage.m_xOffset;
+	projection.bias_v = terrainShader2Stage.m_yOffset;
+	return projection;
+}
+
+RenderGroundMaps W3DShaderManager::getGroundMaps(TextureClass *cloudTexture, TextureClass *lightMapTexture)
+{
+	RenderGroundMaps maps;
+	maps.cloud_texture = cloudTexture;
+	maps.cloud_projection = getCloudProjection();
+	maps.light_map_texture = lightMapTexture;
+	maps.light_map_projection = getLightMapProjection();
+	return maps;
+}
+
 Int W3DShaderManager::setShader(ShaderTypes shader, Int pass)
 {
 	if (shader == m_currentShader && pass == m_currentShaderPass)
@@ -2838,6 +2971,14 @@ HRESULT W3DShaderManager::LoadAndCreateD3DShader(const char* strFilePath, const 
 	if (getChipset() < DC_GENERIC_PIXEL_SHADER_1_1)
 		return E_FAIL;	//don't allow loading any shaders if hardware can't handle it.
 
+	unsigned long pipelineHandle = 0;
+	if (Renderer::Load_Legacy_Shader(strFilePath, reinterpret_cast<const unsigned int *>(pDeclaration), Usage,
+		ShaderType ? RenderShaderKind_Vertex : RenderShaderKind_Pixel, &pipelineHandle))
+	{
+		*pHandle = static_cast<DWORD>(pipelineHandle);
+		return S_OK;
+	}
+
 	try
 	{
 		File *file = nullptr;
@@ -3066,6 +3207,7 @@ Int W3DShaderManager::setShroudTex(Int stage)
 
 		width = 1.0f/(width*shroud->getTextureWidth());
 		height = 1.0f/(height*shroud->getTextureHeight());
+		Renderer::Set_Shroud_Texture_Params(xoffset, yoffset, width, height);
 		D3DXMatrixScaling(&scale, width, height, 1);
 		curView = (inv * offset) * scale;
 		Renderer::Set_Texture_Transform(stage, To_Matrix4x4(curView));
@@ -3094,6 +3236,7 @@ Int FlatTerrainShader2Stage::init()
 
 void FlatTerrainShader2Stage::reset()
 {
+	Renderer::Override_Terrain_Blend(false);
 	ShaderClass::Invalidate();
 
 	//Free references to textures
@@ -3110,6 +3253,10 @@ void FlatTerrainShader2Stage::reset()
 
 Int FlatTerrainShader2Stage::set(Int pass)
 {
+	if (Renderer::Has_Shader_Pipeline())
+	{
+		Renderer::Override_Terrain_Blend(true);
+	}
 	//force WW3D2 system to set it's states so it won't later overwrite our custom settings.
 	Renderer::Apply_Render_State_Changes();
 
@@ -3182,6 +3329,7 @@ Int FlatTerrainShader2Stage::set(Int pass)
 
 					width = 1.0f/(width*shroud->getTextureWidth());
 					height = 1.0f/(height*shroud->getTextureHeight());
+					Renderer::Set_Shroud_Texture_Params(xoffset, yoffset, width, height);
 					D3DXMatrixScaling(&scale, width, height, 1);
 					curView = (inv * offset) * scale;
 					Renderer::Set_Texture_Transform(0, To_Matrix4x4(curView));
@@ -3445,6 +3593,7 @@ Int FlatTerrainShaderPixelShader::set(Int pass)
 
 			width = 1.0f/(width*shroud->getTextureWidth());
 			height = 1.0f/(height*shroud->getTextureHeight());
+			Renderer::Set_Shroud_Texture_Params(xoffset, yoffset, width, height);
 			D3DXMatrixScaling(&scale, width, height, 1);
 			curView = (inv * offset) * scale;
 			Renderer::Set_Texture_Transform(curStage, To_Matrix4x4(curView));
@@ -3526,6 +3675,7 @@ Int FlatTerrainShaderPixelShader::set(Int pass)
 
 void FlatTerrainShaderPixelShader::reset()
 {
+	Renderer::Override_Terrain_Blend(false);
 	Renderer::Bind_Texture_Raw(2, nullptr);	//release reference to any texture
 	Renderer::Bind_Texture_Raw(3, nullptr);	//release reference to any texture
 

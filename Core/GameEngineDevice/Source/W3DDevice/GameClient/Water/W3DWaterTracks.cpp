@@ -911,6 +911,7 @@ Try improving the fit to vertical surfaces like cliffs.
 	Renderer::Set_Z_Bias(8);
 	//Force apply of render states so we can override them.
 	Renderer::Apply_Render_State_Changes();
+	Renderer::Begin_Water_Overlay();
 
 	if (TheTerrainRenderObject->getShroud())
 	{
@@ -945,6 +946,7 @@ Try improving the fit to vertical surfaces like cliffs.
 	}
 
 	Renderer::Set_Z_Bias(0);
+	Renderer::End_Water_Overlay();
 
 	if (TheTerrainRenderObject->getShroud())
 	{

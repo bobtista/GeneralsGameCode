@@ -535,6 +535,7 @@ void MeshClass::Render_Material_Pass(MaterialPassClass * pass,IndexBufferClass *
 				mat->Set_Emissive(m_materialPassEmissiveOverride*oldEmissive);
 			}
 		}
+		pass->Set_Context_Texture(Model->Peek_Single_Texture(0, 0), 0);
 		pass->Install_Materials();
 		Renderer::Set_Index_Buffer(ib,0);
 
@@ -562,6 +563,7 @@ void MeshClass::Render_Material_Pass(MaterialPassClass * pass,IndexBufferClass *
 		}
 		//MW: Need uninstall custom materials in case they leave D3D in unknown state
 		pass->UnInstall_Materials();
+		pass->Set_Context_Texture(nullptr, 0);
 
 	} else if ((pass->Get_Cull_Volume() != nullptr) && (MaterialPassClass::Is_Per_Polygon_Culling_Enabled())) {
 
@@ -629,6 +631,7 @@ void MeshClass::Render_Material_Pass(MaterialPassClass * pass,IndexBufferClass *
 			** Render
 			*/
 			int vertex_offset = Model->PolygonRendererList.Peek_Head()->Get_Vertex_Offset();
+			pass->Set_Context_Texture(Model->Peek_Single_Texture(0, 0), 0);
 			pass->Install_Materials();
 
 			Renderer::Set_Transform(RenderTransform_World,Get_Transform());
@@ -641,6 +644,7 @@ void MeshClass::Render_Material_Pass(MaterialPassClass * pass,IndexBufferClass *
 				max_v-min_v+1);
 			//MW: Need uninstall custom materials in case they leave D3D in unknown state
 			pass->UnInstall_Materials();
+			pass->Set_Context_Texture(nullptr, 0);
 		}
 	} else {
 
@@ -663,6 +667,7 @@ void MeshClass::Render_Material_Pass(MaterialPassClass * pass,IndexBufferClass *
 				mat->Set_Emissive(m_materialPassEmissiveOverride*oldEmissive);
 			}
 		}
+		pass->Set_Context_Texture(Model->Peek_Single_Texture(0, 0), 0);
 		pass->Install_Materials();
 		Renderer::Set_Index_Buffer(ib,0);
 
@@ -691,6 +696,7 @@ void MeshClass::Render_Material_Pass(MaterialPassClass * pass,IndexBufferClass *
 		}
 		//MW: Need uninstall custom materials in case they leave D3D in unknown state
 		pass->UnInstall_Materials();
+		pass->Set_Context_Texture(nullptr, 0);
 	}
 }
 

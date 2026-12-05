@@ -3323,6 +3323,9 @@ void W3DRoadBuffer::drawRoads(CameraClass * camera, TextureClass *cloudTexture, 
 	W3DShaderManager::setTexture(1,cloudTexture);	//cloud
 	W3DShaderManager::setTexture(2,noiseTexture);	//noise/lightmap
 
+	RenderRoadDraw road;
+	road.maps = W3DShaderManager::getGroundMaps(cloudTexture, noiseTexture);
+	road.trilinear_filtering = TheGlobalData && TheGlobalData->m_trilinearTerrainTex;
 
 	Bool loadBuffers = false;
 	if (m_updateBuffers) {
@@ -3350,6 +3353,11 @@ void W3DRoadBuffer::drawRoads(CameraClass * camera, TextureClass *cloudTexture, 
 	#ifdef RTS_DEBUG
 			//DX8Wrapper::Set_Shader(detailShader); // shows clipping.
 	#endif
+			if (!wireframe && Renderer::Has_Shader_Pipeline())
+			{
+				Renderer::Draw_Road(road, 0, m_roadTypes[i].getNumIndices()/3, 0,	m_roadTypes[i].getNumVertices());
+				continue;
+			}
 			for (Int pass=0; pass < devicePasses; pass++)
 			{
 				if (!wireframe)

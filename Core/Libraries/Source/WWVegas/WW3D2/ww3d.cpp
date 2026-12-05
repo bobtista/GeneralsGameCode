@@ -898,6 +898,10 @@ void WW3D::Make_Screen_Shot( const char * filename_base , const float gamma, con
 	RenderImage capture;
 	if (!Renderer::Capture_Back_Buffer_Image(0, capture))
 	{
+		if (format == BMP)
+		{
+			Renderer::Request_Native_Screen_Shot(filename);
+		}
 		return;
 	}
 
