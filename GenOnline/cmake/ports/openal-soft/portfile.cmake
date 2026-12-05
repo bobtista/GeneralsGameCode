@@ -23,6 +23,16 @@ if(VCPKG_LIBRARY_LINKAGE STREQUAL "dynamic")
 else()
     set(libtype STATIC)
 endif()
+set(platform_options "")
+if(VCPKG_TARGET_IS_OSX)
+    set(wasapi OFF)
+    set(coreaudio ON)
+    # Apple clang 21 rejects the CoreAudio callback lambdas under -Werror=function-effects. RTKit would pull in D-Bus.
+    list(APPEND platform_options -DHAVE_WFUNCTION_EFFECTS=OFF -DALSOFT_RTKIT=OFF)
+else()
+    set(wasapi ON)
+    set(coreaudio OFF)
+endif()
 vcpkg_cmake_configure(
     SOURCE_PATH "${SOURCE_PATH}"
     OPTIONS
@@ -36,14 +46,19 @@ vcpkg_cmake_configure(
         -DALSOFT_BACKEND_SDL3=OFF
         -DALSOFT_BACKEND_DSOUND=OFF
         -DALSOFT_BACKEND_WINMM=OFF
-        -DALSOFT_BACKEND_WASAPI=ON
+        -DALSOFT_BACKEND_WASAPI=${wasapi}
+        -DALSOFT_BACKEND_COREAUDIO=${coreaudio}
         -DALSOFT_BACKEND_WAVE=ON
         -DALSOFT_INSTALL_CONFIG=OFF
         -DALSOFT_INSTALL_HRTF_DATA=OFF
         -DALSOFT_INSTALL_AMBDEC_PRESETS=OFF
         -DALSOFT_ENABLE_MODULES=OFF
+        ${platform_options}
     MAYBE_UNUSED_VARIABLES
         FORCE_STATIC_VCRT
+        ALSOFT_BACKEND_WASAPI
+        ALSOFT_BACKEND_COREAUDIO
+        ALSOFT_RTKIT
 )
 vcpkg_cmake_install()
 vcpkg_copy_pdbs()
