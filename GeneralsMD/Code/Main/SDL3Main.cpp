@@ -415,15 +415,6 @@ int main(int argc, char **argv)
 	GGC_TRACE("parseCommandLineForStartup OK headless=%d",
 	          (TheGlobalData != NULL && TheGlobalData->m_headless) ? 1 : 0);
 
-#ifdef DEBUG_LOGGING
-	// TheSuperHackers @bugfix bobtista 09/08/2026 The log is created beside the executable, which
-	// a read-only install directory rejects. Move it to the user data directory when that failed.
-	if (TheGlobalData != NULL)
-	{
-		DebugReopenLogInDirectory(TheGlobalData->getPath_UserData().str());
-	}
-#endif
-
 #if defined(_WIN32) && defined(RTS_ENABLE_CRASHDUMP)
 	// Mirror WinMain: the dump directory hangs off the user data path, so this has to follow
 	// command-line parsing. It also follows the log relocation above so that a read-only install
