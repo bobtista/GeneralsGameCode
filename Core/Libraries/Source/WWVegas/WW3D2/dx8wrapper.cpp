@@ -85,7 +85,16 @@
 #include "shdlib.h"
 
 #if defined(GENONLINE)
+#if defined(GGC_RENDER_BACKEND_BGFX)
+// TheSuperHackers @build bobtista 05/12/2026 bgfx builds link no D3D9 translation layer. Only the borderless choice is kept.
+static bool GenOnlineBgfxBorderless = false;
+static void GenOnlineD3D8To9SetOptions(bool enabled, bool borderless) { GenOnlineBgfxBorderless = borderless; }
+static bool GenOnlineD3D8To9IsEnabled() { return false; }
+static bool GenOnlineD3D8To9IsBorderless() { return GenOnlineBgfxBorderless; }
+static IDirect3D8 * WINAPI GenOnlineD3D8To9Create(UINT sdkVersion) { return nullptr; }
+#else
 #include "GenOnlineD3D8To9.h"
+#endif
 #endif
 
 const int DEFAULT_RESOLUTION_WIDTH = 640;
@@ -2683,11 +2692,9 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 )
 {
 #if defined(GGC_RENDER_BACKEND_BGFX)
-	if (D3DDevice == nullptr)
-	{
-		return nullptr;
-	}
-#endif
+	// TheSuperHackers @build bobtista 05/12/2026 bgfx builds have no D3D device and link no D3DX.
+	return nullptr;
+#else
 	DX8_THREAD_ASSERT();
 	DX8_Assert();
 	IDirect3DTexture8 *texture = nullptr;
@@ -2797,6 +2804,7 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 	DX8_ErrorCode(ret);
 
 	return texture;
+#endif
 }
 
 IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
@@ -2806,11 +2814,9 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 )
 {
 #if defined(GGC_RENDER_BACKEND_BGFX)
-	if (D3DDevice == nullptr)
-	{
-		return nullptr;
-	}
-#endif
+	// TheSuperHackers @build bobtista 05/12/2026 bgfx builds have no D3D device and link no D3DX.
+	return nullptr;
+#else
 	DX8_THREAD_ASSERT();
 	DX8_Assert();
 	IDirect3DTexture8 *texture = nullptr;
@@ -2848,6 +2854,7 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 		return MissingTexture::_Get_Missing_Texture();
 	}
 	return texture;
+#endif
 }
 
 IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
@@ -2857,11 +2864,9 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 )
 {
 #if defined(GGC_RENDER_BACKEND_BGFX)
-	if (D3DDevice == nullptr)
-	{
-		return nullptr;
-	}
-#endif
+	// TheSuperHackers @build bobtista 05/12/2026 bgfx builds have no D3D device and link no D3DX.
+	return nullptr;
+#else
 	DX8_THREAD_ASSERT();
 	DX8_Assert();
 	IDirect3DTexture8 *texture = nullptr;
@@ -2889,6 +2894,7 @@ IDirect3DTexture8 * DX8Wrapper::_Create_DX8_Texture
 
 	return texture;
 
+#endif
 }
 
 /*!
@@ -2992,11 +2998,9 @@ IDirect3DCubeTexture8* DX8Wrapper::_Create_DX8_Cube_Texture
 )
 {
 #if defined(GGC_RENDER_BACKEND_BGFX)
-	if (D3DDevice == nullptr)
-	{
-		return nullptr;
-	}
-#endif
+	// TheSuperHackers @build bobtista 05/12/2026 bgfx builds have no D3D device and link no D3DX.
+	return nullptr;
+#else
 	WWASSERT(width==height);
 	DX8_THREAD_ASSERT();
 	DX8_Assert();
@@ -3120,6 +3124,7 @@ IDirect3DCubeTexture8* DX8Wrapper::_Create_DX8_Cube_Texture
 	DX8_ErrorCode(ret);
 
 	return texture;
+#endif
 }
 
 /*!
@@ -3136,11 +3141,9 @@ IDirect3DVolumeTexture8* DX8Wrapper::_Create_DX8_Volume_Texture
 )
 {
 #if defined(GGC_RENDER_BACKEND_BGFX)
-	if (D3DDevice == nullptr)
-	{
-		return nullptr;
-	}
-#endif
+	// TheSuperHackers @build bobtista 05/12/2026 bgfx builds have no D3D device and link no D3DX.
+	return nullptr;
+#else
 	DX8_THREAD_ASSERT();
 	DX8_Assert();
 	IDirect3DVolumeTexture8* texture=nullptr;
@@ -3205,6 +3208,7 @@ IDirect3DVolumeTexture8* DX8Wrapper::_Create_DX8_Volume_Texture
 	DX8_ErrorCode(ret);
 
 	return texture;
+#endif
 }
 
 
@@ -3232,11 +3236,9 @@ IDirect3DSurface8 * DX8Wrapper::_Create_DX8_Surface(unsigned int width, unsigned
 IDirect3DSurface8 * DX8Wrapper::_Create_DX8_Surface(const char *filename_)
 {
 #if defined(GGC_RENDER_BACKEND_BGFX)
-	if (D3DDevice == nullptr)
-	{
-		return nullptr;
-	}
-#endif
+	// TheSuperHackers @build bobtista 05/12/2026 bgfx builds have no D3D device and link no D3DX.
+	return nullptr;
+#else
 	DX8_THREAD_ASSERT();
 	DX8_Assert();
 
@@ -3282,6 +3284,7 @@ IDirect3DSurface8 * DX8Wrapper::_Create_DX8_Surface(const char *filename_)
 		WW3D_FORMAT_UNKNOWN,
 		true);
 	return surface;
+#endif
 }
 
 
