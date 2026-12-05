@@ -1199,6 +1199,12 @@ void W3DDisplay::init()
 				// never persists across launches. Fullscreen still adopts the actual drawable size.
 				if (TheGlobalData->m_windowed)
 				{
+					// GenOnline @fix bobtista 05/12/2026 The saved settings can choose windowed after the window went fullscreen at startup.
+					if ((SDL_GetWindowFlags(TheSDL3Window) & SDL_WINDOW_FULLSCREEN) != 0)
+					{
+						SDL_SetWindowFullscreen(TheSDL3Window, false);
+						SDL_SyncWindow(TheSDL3Window);
+					}
 					SDL_SetWindowSize(TheSDL3Window, getWidth(), getHeight());
 					// TheSuperHackers @bugfix bobtista 25/06/2026 Re-center after resizing: SDL_SetWindowSize
 					// keeps the top-left corner, so growing from the default window size leaves the window
