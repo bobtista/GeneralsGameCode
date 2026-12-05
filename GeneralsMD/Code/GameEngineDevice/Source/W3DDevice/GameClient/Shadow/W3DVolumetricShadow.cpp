@@ -3853,6 +3853,13 @@ Bool W3DVolumetricShadowManager::ReAcquireResources()
 {
 	ReleaseResources();
 
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	if (TheW3DBufferManager)
+		if (!TheW3DBufferManager->ReAcquireResources())
+			return FALSE;
+
+	return TRUE;
+#else
 	LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
 
 	DEBUG_ASSERTCRASH(m_pDev, ("Trying to ReAcquireResources on W3DVolumetricShadowManager without device"));
@@ -3887,6 +3894,7 @@ Bool W3DVolumetricShadowManager::ReAcquireResources()
 			return FALSE;
 
 	return TRUE;
+#endif
 }
 
 // Init =======================================================================

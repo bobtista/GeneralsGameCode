@@ -81,6 +81,12 @@ void W3DSmudgeManager::ReAcquireResources()
 {
 	ReleaseResources();
 
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	SurfaceClass::SurfaceDescription surface_desc;
+	surface_desc.Format = WW3D_FORMAT_UNKNOWN;
+	surface_desc.Width = TheDisplay ? TheDisplay->getWidth() : 0;
+	surface_desc.Height = TheDisplay ? TheDisplay->getHeight() : 0;
+#else
 	SurfaceClass *surface=Renderer::Get_Back_Buffer();
 	SurfaceClass::SurfaceDescription surface_desc;
 
@@ -88,6 +94,7 @@ void W3DSmudgeManager::ReAcquireResources()
 	REF_PTR_RELEASE(surface);
 
 	m_backgroundTexture = MSGNEW("TextureClass") TextureClass(surface_desc.Width,surface_desc.Height,surface_desc.Format,MIP_LEVELS_1,TextureClass::POOL_DEFAULT, true);
+#endif
 
 	m_backBufferWidth = surface_desc.Width;
 	m_backBufferHeight = surface_desc.Height;
@@ -203,6 +210,10 @@ error:
 
 Bool W3DSmudgeManager::testHardwareSupport()
 {
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	m_hardwareSupportStatus = SMUDGE_SUPPORT_YES;
+	return TRUE;
+#else
 	if (m_hardwareSupportStatus == SMUDGE_SUPPORT_UNKNOWN)
 	{
 		//we have not done the test yet.
@@ -307,6 +318,7 @@ Bool W3DSmudgeManager::testHardwareSupport()
 	}
 
 	return (SMUDGE_SUPPORT_YES == m_hardwareSupportStatus);
+#endif
 }
 
 void W3DSmudgeManager::render(RenderInfoClass &rinfo)
@@ -323,6 +335,12 @@ void W3DSmudgeManager::render(RenderInfoClass &rinfo)
 		return;
 	}
 
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	SurfaceClass::SurfaceDescription surface_desc;
+	surface_desc.Format = WW3D_FORMAT_UNKNOWN;
+	surface_desc.Width = TheDisplay->getWidth();
+	surface_desc.Height = TheDisplay->getHeight();
+#else
 	SurfaceClass *backBuffer = Renderer::Get_Back_Buffer();
 
 	if (!backBuffer)
@@ -338,6 +356,7 @@ void W3DSmudgeManager::render(RenderInfoClass &rinfo)
 
 	SurfaceClass::SurfaceDescription surface_desc;
 	backBuffer->Get_Description(surface_desc);
+#endif
 
 	CameraClass &camera=rinfo.Camera;
 	Vector3 vsVert;
@@ -350,7 +369,11 @@ void W3DSmudgeManager::render(RenderInfoClass &rinfo)
 		Vector3(0.5f, 0.5f, 0.0f)
 	};
 
+#if defined(GGC_RENDER_BACKEND_BGFX)
+#define THE_COLOR (0x00ffffff)
+#else
 #define THE_COLOR (0x00ffeedd)
+#endif
 
 	UnsignedInt vertexDiffuse[5]={THE_COLOR,THE_COLOR,THE_COLOR,THE_COLOR,THE_COLOR};
 
@@ -362,6 +385,11 @@ void W3DSmudgeManager::render(RenderInfoClass &rinfo)
 
 	Real texClampX = (Real)TheTacticalView->getWidth()/(Real)surface_desc.Width;
 	Real texClampY = (Real)TheTacticalView->getHeight()/(Real)surface_desc.Height;
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	const ViewportClass &viewport = camera.Get_Viewport();
+	texClampX = viewport.Max.X;
+	texClampY = viewport.Max.Y;
+#endif
 
 	Real texScaleX = texClampX*0.5f;
 	Real texScaleY = texClampY*0.5f;
@@ -432,6 +460,17 @@ void W3DSmudgeManager::render(RenderInfoClass &rinfo)
 
 	m_smudgeCountLastFrame = count;
 
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	if (!count)
+	{
+		return;	//nothing to render.
+	}
+
+	if (!Renderer::Is_Initialized() || !Renderer::Begin_Smudge_Distortion(texClampX, texClampY))
+	{
+		return;
+	}
+#else
 	if (!count)
 	{
 		REF_PTR_RELEASE(background);
@@ -444,6 +483,7 @@ void W3DSmudgeManager::render(RenderInfoClass &rinfo)
 
 	REF_PTR_RELEASE(background);
 	REF_PTR_RELEASE(backBuffer);
+#endif
 
 	Matrix4x4 identity(true);
 	Renderer::Set_Transform(RenderTransform_World,identity);
@@ -454,7 +494,11 @@ void W3DSmudgeManager::render(RenderInfoClass &rinfo)
 
 	Renderer::Set_Shader(ShaderClass::_PresetAlphaShader);
 
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	Renderer::Set_Texture(0,nullptr);
+#else
 	Renderer::Set_Texture(0,m_backgroundTexture);
+#endif
 	//Need these states in case texture is non-power-of-2
 	Renderer::Set_Texture_Address_Mode( 0, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
 	Renderer::Set_Texture_Sample_Filter( 0, RenderTextureFilter_Linear, RenderTextureFilter_Linear, RenderTextureFilter_None);
@@ -556,4 +600,7 @@ flushSmudges:
 	Renderer::Set_Texture_Color_Operation(0,RenderTextureOp_Modulate);
 	Renderer::Set_Texture_Alpha_Operation(0,RenderTextureOp_Modulate);
 
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	Renderer::End_Smudge_Distortion();
+#endif
 }
