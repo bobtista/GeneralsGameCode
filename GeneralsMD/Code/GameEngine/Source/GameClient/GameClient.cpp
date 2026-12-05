@@ -406,7 +406,11 @@ void GameClient::init()
 		// finish initializing the mouse.
 		TheMouse->init();
 		TheMouse->initCapture();
+#if defined(SAGE_USE_SDL3)
+		TheMouse->syncPositionToSystemCursor();
+#else
 		TheMouse->setPosition( 0, 0 );
+#endif
 		TheMouse->setMouseLimits();
 		TheMouse->setName("TheMouse");
 	}

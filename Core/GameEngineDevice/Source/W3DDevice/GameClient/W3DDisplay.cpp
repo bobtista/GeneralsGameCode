@@ -614,9 +614,69 @@ inline Bool isResolutionSupported(const ResolutionDescClass &res)
 	return res.Width >= DEFAULT_DISPLAY_WIDTH && res.BitDepth >= minBitDepth;
 }
 
+#if defined(SAGE_USE_SDL3)
+// TheSuperHackers @bugfix bobtista 11/06/2026 Offer a curated set of standard resolutions clamped
+// to the desktop size (raw SDL fullscreen modes are non-standard on HiDPI and omit 800x600);
+// setDisplayMode already snaps requests to the nearest real fullscreen mode.
+struct OptionsResolution { int w; int h; };
+
+static int Build_Options_Resolution_List(OptionsResolution * out, int cap)
+{
+	extern SDL_Window *TheSDL3Window;
+	int maxW = 1920;
+	int maxH = 1080;
+	if (TheSDL3Window != nullptr)
+	{
+		const SDL_DisplayMode *desktop = SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(TheSDL3Window));
+		if (desktop != nullptr)
+		{
+			maxW = desktop->w;
+			maxH = desktop->h;
+		}
+	}
+	static const OptionsResolution standard[] = {
+		{ 800, 600 }, { 1024, 768 }, { 1152, 864 }, { 1280, 720 }, { 1280, 800 },
+		{ 1280, 960 }, { 1280, 1024 }, { 1360, 768 }, { 1366, 768 }, { 1440, 900 },
+		{ 1600, 900 }, { 1600, 1200 }, { 1680, 1050 }, { 1920, 1080 }, { 1920, 1200 },
+		{ 2560, 1440 }, { 2560, 1600 }, { 3840, 2160 }
+	};
+	const int standardCount = sizeof(standard) / sizeof(standard[0]);
+	int n = 0;
+	bool hasNative = false;
+	for (int i = 0; i < standardCount && n < cap; ++i)
+	{
+		if (standard[i].w >= DEFAULT_DISPLAY_WIDTH && standard[i].h >= DEFAULT_DISPLAY_HEIGHT
+			&& standard[i].w <= maxW && standard[i].h <= maxH)
+		{
+			out[n] = standard[i];
+			++n;
+			if (standard[i].w == maxW && standard[i].h == maxH)
+			{
+				hasNative = true;
+			}
+		}
+	}
+	if (!hasNative && n < cap && maxW >= DEFAULT_DISPLAY_WIDTH && maxH >= DEFAULT_DISPLAY_HEIGHT)
+	{
+		out[n].w = maxW;
+		out[n].h = maxH;
+		++n;
+	}
+	DEBUG_LOG(("Options resolution list: %d entries (desktop %dx%d)", n, maxW, maxH));
+	return n;
+}
+#endif
 /*Return number of screen modes supported by the current device*/
 Int W3DDisplay::getDisplayModeCount()
 {
+#if defined(SAGE_USE_SDL3)
+	extern SDL_Window *TheSDL3Window;
+	if (TheSDL3Window != nullptr)
+	{
+		OptionsResolution list[32];
+		return Build_Options_Resolution_List(list, 32);
+	}
+#endif
 	const RenderDeviceDescClass &devDesc=WW3D::Get_Render_Device_Desc(0);
 	const DynamicVectorClass <ResolutionDescClass> &resolutions=devDesc.Enumerate_Resolutions();
 
@@ -648,6 +708,21 @@ Int W3DDisplay::getDisplayModeCount()
 
 void W3DDisplay::getDisplayModeDescription(Int modeIndex, Int *xres, Int *yres, Int *bitDepth)
 {
+#if defined(SAGE_USE_SDL3)
+	extern SDL_Window *TheSDL3Window;
+	if (TheSDL3Window != nullptr)
+	{
+		OptionsResolution list[32];
+		int n = Build_Options_Resolution_List(list, 32);
+		if (modeIndex >= 0 && modeIndex < n)
+		{
+			*xres = list[modeIndex].w;
+			*yres = list[modeIndex].h;
+			*bitDepth = 32;
+		}
+		return;
+	}
+#endif
 	Int numResolutions=0;
 	const RenderDeviceDescClass &devDesc=WW3D::Get_Render_Device_Desc(0);
 	const DynamicVectorClass <ResolutionDescClass> &resolutions=devDesc.Enumerate_Resolutions();
@@ -692,6 +767,38 @@ Bool W3DDisplay::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt
 	DX8Wrapper::Set_GenOnline_Borderless(GenOnlineServicesManager::Settings.Render_UseBorderless());
 #endif
 
+#if defined(SAGE_USE_SDL3)
+	extern SDL_Window *TheSDL3Window;
+	if (TheSDL3Window != nullptr)
+	{
+		if (windowed)
+		{
+			SDL_SetWindowFullscreen(TheSDL3Window, false);
+			SDL_SetWindowSize(TheSDL3Window, xres, yres);
+			SDL_SyncWindow(TheSDL3Window);
+		}
+		else
+		{
+			// TheSuperHackers @feature bobtista 07/06/2026 Real fullscreen at non-native
+			// resolutions. Startup and the old code only ever used SDL_SetWindowFullscreenMode
+			// with nullptr (desktop fullscreen), which forces native resolution. Select the
+			// closest real fullscreen mode for the requested size and switch to exclusive
+			// fullscreen so non-native resolutions actually mode-switch and fill the screen.
+			const SDL_DisplayID display = SDL_GetDisplayForWindow(TheSDL3Window);
+			SDL_DisplayMode mode;
+			if (SDL_GetClosestFullscreenDisplayMode(display, (int)xres, (int)yres, 0.0f, false, &mode))
+			{
+				SDL_SetWindowFullscreenMode(TheSDL3Window, &mode);
+			}
+			else
+			{
+				SDL_SetWindowFullscreenMode(TheSDL3Window, nullptr);
+			}
+			SDL_SetWindowFullscreen(TheSDL3Window, true);
+			SDL_SyncWindow(TheSDL3Window);
+		}
+	}
+#endif
 	if (WW3D_ERROR_OK == WW3D::Set_Device_Resolution(xres,yres,bitdepth,windowed,true))
 	{
 		Render2DClass::Set_Screen_Resolution(RectClass(0, 0, xres, yres));
@@ -983,7 +1090,13 @@ void W3DDisplay::init()
 			TheWritableGlobalData->m_yResolution = monitor.rcMonitor.bottom - monitor.rcMonitor.top;
 		}
 #endif
+#if defined(SAGE_USE_SDL3)
+		// TheSuperHackers @bugfix bobtista 04/12/2026 The bgfx backend takes the SDL window. ApplicationHWnd is the native window on Windows and null when headless.
+		extern SDL_Window *TheSDL3Window;
+		if (WW3D::Init( ApplicationHWnd != nullptr ? (void *)TheSDL3Window : nullptr ) != WW3D_ERROR_OK)
+#else
 		if (WW3D::Init( ApplicationHWnd ) != WW3D_ERROR_OK)
+#endif
 			throw ERROR_INVALID_D3D;	//failed to initialize.  User probably doesn't have DX 8.1
 
 		WW3D::Set_Prelit_Mode( WW3D::PRELIT_MODE_LIGHTMAP_MULTI_PASS );
@@ -1074,6 +1187,38 @@ void W3DDisplay::init()
 			// TheSuperHackers @feature Mauller 13/03/2026 Add native MSAA support, must be set before creating render device
 			WW3D::Set_MSAA_Mode((WW3D::MultiSampleModeEnum)TheWritableGlobalData->m_antiAliasLevel);
 
+#endif
+#if defined(SAGE_USE_SDL3)
+			extern SDL_Window *TheSDL3Window;
+			if (TheSDL3Window != nullptr)
+			{
+				// TheSuperHackers @bugfix bobtista 25/06/2026 In windowed mode the SDL window is created at
+				// a fixed default size before the saved Option Preferences (or -xres/-yres) are parsed, so
+				// size it to the resolution set above (TheGlobalData->m_xResolution) rather than overwriting
+				// that resolution with the default window size - otherwise the saved windowed resolution
+				// never persists across launches. Fullscreen still adopts the actual drawable size.
+				if (TheGlobalData->m_windowed)
+				{
+					SDL_SetWindowSize(TheSDL3Window, getWidth(), getHeight());
+					// TheSuperHackers @bugfix bobtista 25/06/2026 Re-center after resizing: SDL_SetWindowSize
+					// keeps the top-left corner, so growing from the default window size leaves the window
+					// off-center (and partly off-screen at larger resolutions).
+					SDL_SetWindowPosition(TheSDL3Window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
+					SDL_SyncWindow(TheSDL3Window);
+				}
+				else
+				{
+					int wPts = 0, hPts = 0;
+					SDL_GetWindowSize(TheSDL3Window, &wPts, &hPts);
+					if (wPts > 0 && hPts > 0)
+					{
+						setWidth(wPts);
+						setHeight(hPts);
+						TheWritableGlobalData->m_xResolution = wPts;
+						TheWritableGlobalData->m_yResolution = hPts;
+					}
+				}
+			}
 #endif
 #if defined(GENONLINE)
 			renderDeviceError = WW3D::Set_Render_Device(

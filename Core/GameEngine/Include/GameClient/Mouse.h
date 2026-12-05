@@ -293,6 +293,10 @@ public:
 
 	virtual void draw() override;													///< draw the mouse
 	virtual void setPosition( Int x, Int y );						///< set the mouse position
+#if defined(SAGE_USE_SDL3)
+	// TheSuperHackers @bugfix bobtista 04/12/2026 SDL3 sends no motion event for a stationary cursor, so a backend reads the real cursor position instead of assuming the origin.
+	virtual void syncPositionToSystemCursor() { setPosition( 0, 0 ); }
+#endif
 	virtual void setCursor( MouseCursor cursor ) = 0;		///< set mouse cursor
 
 	void initCapture(); ///< called once to unlock the mouse capture functionality
