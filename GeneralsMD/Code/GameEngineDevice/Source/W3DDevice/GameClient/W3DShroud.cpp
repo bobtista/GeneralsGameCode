@@ -389,9 +389,8 @@ void W3DShroud::fillShroudData(W3DShroudLevel level)
 #endif
 }
 
-void W3DShroud::fillBorderShroudData(W3DShroudLevel level, SurfaceClass* pDestSurface)
+UnsignedShort W3DShroud::computeShroudPixel(W3DShroudLevel level)
 {
-	Int x,y;
 	UnsignedShort pixel;
 
 	if (level < TheGlobalData->m_shroudAlpha)
@@ -424,6 +423,13 @@ void W3DShroud::fillBorderShroudData(W3DShroudLevel level, SurfaceClass* pDestSu
 		}
 		pixel=( ((bluepixel&0xf8) >> 3) | ((greenpixel&0xfc)<<3) | ((redpixel&0xf8)<<8));
 	}
+	return pixel;
+}
+
+void W3DShroud::fillBorderShroudData(W3DShroudLevel level, SurfaceClass* pDestSurface)
+{
+	Int x,y;
+	UnsignedShort pixel = computeShroudPixel(level);
 
 	//Fill destination texture with border color
 	Int dstPitch = 0;
@@ -646,6 +652,20 @@ void W3DShroud::render(CameraClass *cam)
 	}
 
 	REF_PTR_RELEASE (pDestSurface);
+
+	if (Renderer::Has_Shader_Pipeline())
+	{
+		Renderer::Capture_Shroud_Texture(
+			m_pDstTexture,
+			m_shroudData,
+			m_dstTextureWidth, m_dstTextureHeight,
+			visEndX - visStartX, visEndY - visStartY,
+			visStartX, visStartY,
+			dstPoint.x, dstPoint.y,
+			static_cast<unsigned>(m_numCellsX * sizeof(UnsignedShort)),
+			m_pDstTexture->Get_Texture_Format(),
+			computeShroudPixel(m_boderShroudLevel));
+	}
 }
 
 #define FOG_INTERPOLATION_RATE	(255.0f/1000.0f)	//take one second to go from black to fully lit.
@@ -715,6 +735,11 @@ void W3DShroudMaterialPassClass::Install_Materials() const
 	{
  		W3DShaderManager::setTexture(0,TheTerrainRenderObject->getShroud()->getShroudTexture());
 		W3DShaderManager::setShader(W3DShaderManager::ST_SHROUD_TEXTURE, 0);
+		if (m_isTransparentObjectPass)
+		{
+			Renderer::Set_Object_Shroud_Alpha_Mask_Texture(m_contextTexture);
+		}
+		Renderer::Set_Object_Shroud_Texture_Pass_Active(m_isTransparentObjectPass);
 	}
 }
 
@@ -722,7 +747,18 @@ void W3DShroudMaterialPassClass::Install_Materials() const
 ///Restore render states that W3D doesn't know about.
 void W3DShroudMaterialPassClass::UnInstall_Materials() const
 {
+	Renderer::Set_Object_Shroud_Texture_Pass_Active(false);
+	Renderer::Set_Object_Shroud_Alpha_Mask_Texture(nullptr);
 	W3DShaderManager::resetShader(W3DShaderManager::ST_SHROUD_TEXTURE);
+}
+
+//-----------------------------------------------------------------------------
+void W3DShroudMaterialPassClass::Set_Context_Texture(TextureClass * Texture,int stage)
+{
+	if (stage == 0)
+	{
+		m_contextTexture = Texture;
+	}
 }
 
 //-----------------------------------------------------------------------------

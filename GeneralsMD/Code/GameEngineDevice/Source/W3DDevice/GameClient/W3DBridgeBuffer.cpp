@@ -247,6 +247,10 @@ Bool W3DBridge::load(BodyDamageType curDamageState)
 	strlcat(right, ".BRIDGE_RIGHT", ARRAY_SIZE(right));
 
 	m_bridgeTexture = pMgr->Get_Texture(textureFile,  MIP_LEVELS_3);
+	if (m_bridgeTexture != nullptr && Renderer::Has_Shader_Pipeline())
+	{
+		m_bridgeTexture->Get_Filter().Set_Mip_Mapping(TextureFilterClass::FILTER_TYPE_NONE);
+	}
 	m_leftMtx.Make_Identity();
 	m_rightMtx.Make_Identity();
 	m_sectionMtx.Make_Identity();
@@ -1169,10 +1173,17 @@ void W3DBridgeBuffer::drawBridges(CameraClass * camera, Bool wireframe, TextureC
 #ifdef RTS_DEBUG
 	//DX8Wrapper::Set_Shader(detailShader); // shows alpha clipping.
 #endif
+	if (Renderer::Has_Shader_Pipeline())
+	{
+		Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV, 0);
+		Renderer::Clear_Texture_Transform(0);
+		Renderer::Set_Texture_Transform_Count(0, 0);
+		Renderer::Set_Texture_Mip_Filter(0, RenderTextureFilter_None);
+	}
 
 	Renderer::Apply_Render_State_Changes();
 
-	if (!wireframe && cloudTexture)
+	if (!wireframe && cloudTexture && !Renderer::Has_Shader_Pipeline())
 	{
 		//Force a cloud texture projection into stage 1
 		W3DShaderManager::setTexture(1,cloudTexture);

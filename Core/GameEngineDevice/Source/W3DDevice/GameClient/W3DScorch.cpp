@@ -232,6 +232,15 @@ W3DScorch::WriteScorchResult W3DScorch::writeScorchToBuffer(const TScorch& scorc
 			curVb->x = X;
 			curVb->y = Y;
 			curVb->z = theZ;
+			if (Renderer::Has_Shader_Pipeline())
+			{
+				const Real dx = (X - loc.X) / radius;
+				const Real dy = (Y - loc.Y) / radius;
+				if (dx * dx + dy * dy > 1.0f)
+				{
+					curVb->diffuse = diffuse & 0x00FFFFFF;
+				}
+			}
 			curVb++;
 			m_curNumScorchVertices++;
 		}

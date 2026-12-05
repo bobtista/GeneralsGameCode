@@ -1185,7 +1185,9 @@ void SegLineRendererClass::Render
 		Renderer::Set_Shader(shader);
 
 		if (sorting) {
+			Renderer::Set_Streak_Render_Active(true);
 			SortingRendererClass::Insert_Triangles(obj_sphere,0,tidx,0,vnum);
+			Renderer::Set_Streak_Render_Active(false);
 		} else {
 			Renderer::Draw_Triangles(0,tidx,0,vnum);
 		}

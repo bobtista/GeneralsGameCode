@@ -1367,7 +1367,9 @@ void StreakRendererClass::RenderStreak
 
 		if (sorting)
 		{
+			Renderer::Set_Streak_Render_Active(true);
 			SortingRendererClass::Insert_Triangles(obj_sphere,0,triangleIndex,0,vnum);
+			Renderer::Set_Streak_Render_Active(false);
 		}
 		else
 		{

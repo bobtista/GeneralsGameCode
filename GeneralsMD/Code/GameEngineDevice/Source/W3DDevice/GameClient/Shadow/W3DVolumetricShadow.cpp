@@ -1402,7 +1402,9 @@ void W3DVolumetricShadow::RenderMeshVolume(Int meshIndex, Int lightIndex, const 
 	if (Renderer::Is_Triangle_Draw_Enabled())
 	{
 		Debug_Statistics::Record_DX8_Polys_And_Vertices(numPolys,numVerts,ShaderClass::_PresetOpaqueShader);
+		Renderer::Set_Shadow_Volume_Shader_Active(true);
 		m_pDev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST,0,numVerts,ibSlot->m_start,numPolys);
+		Renderer::Set_Shadow_Volume_Shader_Active(false);
 	}
 
 }
@@ -1504,7 +1506,9 @@ void W3DVolumetricShadow::RenderDynamicMeshVolume(Int meshIndex, Int lightIndex,
 	if (Renderer::Is_Triangle_Draw_Enabled())
 	{
 		Debug_Statistics::Record_DX8_Polys_And_Vertices(numPolys,numVerts,ShaderClass::_PresetOpaqueShader);
+		Renderer::Set_Shadow_Volume_Shader_Active(true);
 		m_pDev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST,0,numVerts,nShadowStartBatchIndex,numPolys);
+		Renderer::Set_Shadow_Volume_Shader_Active(false);
 	}
 
 	nShadowVertsInBuf += numVerts;
@@ -1656,7 +1660,9 @@ void W3DVolumetricShadow::RenderMeshVolumeBounds(Int meshIndex, Int lightIndex, 
 	m_pDev->SetStreamSource(0,shadowVertexBufferD3D,sizeof(SHADOW_DYNAMIC_VOLUME_VERTEX));
 	Renderer::Set_Vertex_Shader(SHADOW_DYNAMIC_VOLUME_FVF);
 
+	Renderer::Set_Shadow_Volume_Shader_Active(true);
 	m_pDev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST,0,numVerts,nShadowStartBatchIndex,numPolys);
+	Renderer::Set_Shadow_Volume_Shader_Active(false);
 
 	nShadowVertsInBuf += numVerts;
 	nShadowStartBatchVertex=nShadowVertsInBuf;
@@ -3421,6 +3427,21 @@ void W3DVolumetricShadow::resetSilhouette( Int meshIndex )
 // ============================================================================
 void W3DVolumetricShadowManager::renderStencilShadows()
 {
+	if (Renderer::Has_Shader_Pipeline())
+	{
+		Int originX, originY;
+		TheTacticalView->getOrigin(&originX,&originY);
+		Renderer::Apply_Stencil_Shadow_Darken(
+			TheW3DShadowManager->getShadowColor(),
+			~TheW3DShadowManager->getStencilShadowMask(),
+			0x1,
+			originX,
+			originY,
+			TheTacticalView->getWidth(),
+			TheTacticalView->getHeight());
+		return;
+	}
+
 	LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
 
 	if (!m_pDev)

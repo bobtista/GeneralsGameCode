@@ -557,6 +557,7 @@ void SortingRendererClass::Flush_Sorting_Pool()
 	// TheSuperHackers @fix stephanmeesters 10/06/2026
 	// Split rendering into chunks to prevent a crash when exceeding the 16-bit index buffer limit.
 	constexpr const unsigned MAX_INDEX_CHUNK = 65535;
+	Renderer::Begin_Sorted_Batch_Pass();
 	unsigned chunkOffset = 0;
 	while (chunkOffset < overlapping_polygon_count)
 	{
@@ -606,6 +607,7 @@ void SortingRendererClass::Flush_Sorting_Pool()
 
 		chunkOffset += chunkCount;
 	}
+	Renderer::End_Sorted_Batch_Pass();
 
 	// Release all references and return nodes back to the clean list for the frame...
 	for (unsigned node_id=0;node_id<overlapping_node_count;++node_id) {
@@ -649,7 +651,9 @@ void SortingRendererClass::Flush()
 		}
 		else {
 			Renderer::Restore_Legacy_Render_State_For_Sorted_Draw(state->sorting_state);
+			Renderer::Begin_Sorted_Batch_Pass();
 			Renderer::Draw_Triangles(state->start_index,state->polygon_count,state->min_vertex_index,state->vertex_count);
+			Renderer::End_Sorted_Batch_Pass();
 			Renderer::Release_Legacy_Render_State_For_Sorted_Draw();
 			Release_Refs(state);
 			clean_list.push_front(state);

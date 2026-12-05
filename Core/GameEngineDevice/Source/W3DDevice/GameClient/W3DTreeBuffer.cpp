@@ -1735,6 +1735,34 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 		}
 
 		Renderer::Set_Vertex_Shader(m_dwTreeVertexShader);
+		if (Renderer::Has_Shader_Pipeline())
+		{
+			float swayTable[MAX_SWAY_TYPES + 1][4];
+			swayTable[0][0] = 0.0f;
+			swayTable[0][1] = 0.0f;
+			swayTable[0][2] = 0.0f;
+			swayTable[0][3] = 0.0f;
+			for (i = 0; i < MAX_SWAY_TYPES; i++)
+			{
+				swayTable[i + 1][0] = swayFactor[i].X;
+				swayTable[i + 1][1] = swayFactor[i].Y;
+				swayTable[i + 1][2] = swayFactor[i].Z;
+				swayTable[i + 1][3] = 0.0f;
+			}
+			float shroudOffset[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+			float shroudScale[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
+			if (shroud != nullptr)
+			{
+				const Real cellWidth = shroud->getCellWidth();
+				const Real cellHeight = shroud->getCellHeight();
+				shroudOffset[0] = -(float)shroud->getDrawOriginX() + cellWidth;
+				shroudOffset[1] = -(float)shroud->getDrawOriginY() + cellHeight;
+				shroudScale[0] = 1.0f / (cellWidth * shroud->getTextureWidth());
+				shroudScale[1] = 1.0f / (cellHeight * shroud->getTextureHeight());
+			}
+			Renderer::Set_Tree_Shader_Constants(swayTable, shroudOffset, shroudScale);
+			Renderer::Set_Tree_Vertex_Shader_Active(true);
+		}
 #if 0
 		DX8Wrapper::Set_Pixel_Shader(m_dwTreePixelShader);
 		// a.c. 6/16 - allow switching between normal and 2X mode for terrain
@@ -1769,6 +1797,7 @@ void W3DTreeBuffer::drawTrees(CameraClass * camera, RefRenderObjListIterator *pD
 
 	Renderer::Set_Vertex_Shader(DX8_FVF_XYZNDUV1);
 	Renderer::Set_Pixel_Shader(0);
+	Renderer::Set_Tree_Vertex_Shader_Active(false);
 	Renderer::Invalidate_Cached_Render_States();	//code above mucks around with W3D states so make sure we reset
 
 }

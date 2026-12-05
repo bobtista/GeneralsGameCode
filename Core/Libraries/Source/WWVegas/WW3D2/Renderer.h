@@ -199,6 +199,11 @@ public:
     static int Get_Max_Texture_Size();
     static void Set_MSAA_Mode(RenderMSAAMode mode);
     static RenderMSAAMode Get_MSAA_Mode();
+    static bool Has_Shader_Pipeline();
+    static bool Supports_Hardware_Transform_And_Lighting();
+    static bool Supports_Instancing();
+    static bool Requires_Delayed_Object_Shroud_Pass();
+    static RenderTextureLimits Get_Texture_Limits();
 
     static void Set_Gamma(float gamma, float bright, float contrast, bool calibrate = true, bool uselimit = true);
 
@@ -223,11 +228,32 @@ public:
     static bool Bind_View_Capture_Texture(RenderViewCapture kind, unsigned int stage);
     static bool Draw_View_Capture_Quad(RenderViewCapture kind, const RenderScreenVertex * vertices, unsigned int vertex_count, bool use_second_uv);
     static bool Draw_Screen_Quad(const RenderScreenVertex * vertices, unsigned int vertex_count, bool use_second_uv);
+    static void Draw_Screen_Multiply_Quad(unsigned color, int x, int y, int width, int height);
+    static bool Capture_Back_Buffer_RGBA(unsigned int display_width, unsigned int display_height, unsigned int image_size,
+                                         unsigned char * output_pixels, unsigned int output_capacity,
+                                         unsigned int * output_width, unsigned int * output_height);
+    static bool Request_Native_Screen_Shot(const char * path);
+    static void Begin_Effect_Overlay();
+    static void End_Effect_Overlay();
+    static bool Begin_Smudge_Distortion(float tactical_width_fraction = 1.0f, float tactical_height_fraction = 1.0f);
+    static void End_Smudge_Distortion();
+    static void Begin_Water_Overlay();
+    static void End_Water_Overlay();
+    static void Set_Grayscale_Mode(bool enable);
 
     static void Set_Render_Target_With_Z(TextureClass * texture, ZTextureClass * ztexture = nullptr);
     static void Set_Default_Render_Target();
     static bool Is_Render_To_Texture();
     static TextureClass * Create_Render_Target(int width, int height, WW3DFormat format = WW3D_FORMAT_UNKNOWN);
+    static void Copy_Render_Target_To_Texture(TextureClass * dst_texture, TextureClass * src_render_target);
+    static void Invalidate_Cached_Texture(TextureBaseClass * texture);
+    static void Release_Cached_Texture(TextureBaseClass * texture);
+    static RenderResource Create_Texture(const TextureDesc & desc);
+    static RenderResource Register_Texture_Resource(TextureBaseClass * texture);
+    static RenderResource Register_Vertex_Buffer_Resource(VertexBufferClass * vb);
+    static RenderResource Register_Index_Buffer_Resource(IndexBufferClass * ib);
+    static void Destroy_Resource(RenderResource resource);
+    static bool Requires_Legacy_Buffer_Resources();
 
     static void Set_Shader(const ShaderClass & shader);
     static void Set_Material(const VertexMaterialClass * material);
@@ -241,6 +267,16 @@ public:
     static void Capture_Legacy_Render_State_For_Sorted_Draw(RenderStateStruct & state);
     static void Restore_Legacy_Render_State_For_Sorted_Draw(const RenderStateStruct & state);
     static void Release_Legacy_Render_State_For_Sorted_Draw();
+    static void Set_Sorted_Texture_Array_Page(int page);
+    static bool Submit_Sorted_Packet(const RenderSortedBatchState & packet, unsigned int start_index, unsigned int polygon_count,
+                                     unsigned int vertex_count, int array_page);
+    static void Submit_Sorted_Draw(const DynamicVBAccessClass & dyn_vb, const DynamicIBAccessClass & dyn_ib,
+                                   unsigned int polygon_count, unsigned int vertex_count);
+    static void Begin_Sorted_Batch_Pass();
+    static void End_Sorted_Batch_Pass();
+    static void Set_Mesh_Render_Active(bool active);
+    static void Set_Point_Group_Render_Active(bool active);
+    static void Set_Streak_Render_Active(bool active);
     // Overrides the depth test of the applied shader. The shader state cache does not
     // track the override, so the caller restores the previous depth test.
     static void Set_Depth_Test_Enable(bool enable);
@@ -264,6 +300,7 @@ public:
     static void Set_Fill_Mode(RenderFillMode mode);
     static void Set_Shade_Mode(RenderShade mode);
     static void Set_Cull_Mode(RenderCull mode);
+    static RenderCull Get_Cull_Mode();
     static void Set_Color_Write_Mask(RenderColorWriteMask mask);
     static RenderColorWriteMask Get_Color_Write_Mask();
     static void Set_Alpha_Blend_Enable(bool enable);
@@ -284,6 +321,16 @@ public:
     static void Set_Index_Buffer(const IndexBufferClass * ib, unsigned int index_base_offset);
     static void Set_Index_Buffer(const DynamicIBAccessClass & iba, unsigned int index_base_offset);
     static void Set_Index_Buffer_Index_Offset(unsigned offset);
+    static void Upload_Vertex_Buffer_Data(const VertexBufferClass * vb, const void * data, unsigned int size_bytes);
+    static void Upload_Index_Buffer_Data(const IndexBufferClass * ib, const void * data, unsigned int size_bytes);
+    static void Upload_Vertex_Buffer_Sub_Range(const VertexBufferClass * vb, const void * data, unsigned int start_vertex, unsigned int size_bytes);
+    static void Upload_Index_Buffer_Sub_Range(const IndexBufferClass * ib, const void * data, unsigned int start_index, unsigned int size_bytes);
+    static void Capture_Dynamic_Vertex_Data(const DynamicVBAccessClass * vba, const void * data, unsigned int size_bytes);
+    static void Capture_Dynamic_Index_Data(const DynamicIBAccessClass * iba, const void * data, unsigned int size_bytes);
+    static void * Begin_Dynamic_Vertex_Write(const DynamicVBAccessClass * vba, unsigned int size_bytes);
+    static void End_Dynamic_Vertex_Write(const DynamicVBAccessClass * vba, const void * data, unsigned int size_bytes);
+    static void * Begin_Dynamic_Index_Write(const DynamicIBAccessClass * iba, unsigned int size_bytes);
+    static void End_Dynamic_Index_Write(const DynamicIBAccessClass * iba, const void * data, unsigned int size_bytes);
 
     static void Draw_Triangles(unsigned int buffer_type, unsigned int start_index, unsigned int polygon_count,
                                unsigned int min_vertex_index, unsigned int vertex_count);
@@ -293,6 +340,21 @@ public:
                            unsigned int min_vertex_index, unsigned int vertex_count);
     static bool Is_Triangle_Draw_Enabled();
     static void Set_Triangle_Draw_Enabled(bool enable);
+    static bool Submit_Rigid_Packet(int index_base_offset, unsigned int start_index, unsigned int primitive_count,
+                                    unsigned int min_vertex_index, unsigned int vertex_count, bool triangle_strip);
+    static bool Begin_Instanced_Batch(unsigned int max_instances);
+    static void Add_Instance(const Matrix3D & world);
+    static void Submit_Instanced_Batch(unsigned int start_index, unsigned int polygon_count,
+                                       unsigned int min_vertex_index, unsigned int vertex_count);
+    static void Draw_Terrain(const RenderTerrainDraw & terrain, VertexBufferClass * const * vertex_buffers, unsigned int vertex_buffer_count,
+                             unsigned int polygon_count, unsigned int vertex_count);
+    static void Draw_Road(const RenderRoadDraw & road, unsigned int start_index, unsigned int polygon_count,
+                          unsigned int min_vertex_index, unsigned int vertex_count);
+    static void Set_Projected_Decal_Mode(RenderProjectedDecal mode);
+    static void Set_Shadow_Volume_Shader_Active(bool active);
+    static void Apply_Stencil_Shadow_Darken(unsigned shadow_color, unsigned stencil_read_mask, unsigned stencil_ref,
+                                            int x, int y, int width, int height);
+    static bool Needs_Closed_Shadow_Volumes();
 
     static void Set_Transform(RenderTransform transform, const Matrix4x4 & m);
     static void Set_Transform(RenderTransform transform, const Matrix3D & m);
@@ -316,6 +378,10 @@ public:
     static void Set_Texture_Min_Mag_Filter(unsigned stage, RenderTextureFilter min_filter, RenderTextureFilter mag_filter);
     static void Set_Texture_Mip_Filter(unsigned stage, RenderTextureFilter mip_filter);
     static void Set_Texture_Max_Anisotropy(unsigned stage, unsigned max_anisotropy);
+    static void Set_Texture_Clamp_Mode(unsigned stage, bool clamp_u, bool clamp_v);
+    static void Clear_Texture_Transform(unsigned stage);
+    static void Set_World_Texture_Projection(unsigned stage, const RenderWorldProjection & projection);
+    static void Clear_Texture_Projection(unsigned stage);
     static void Set_World_Identity();
     static void Set_View_Identity();
     static void Set_Projection_Transform_With_Z_Bias(const Matrix4x4 & matrix, float znear, float zfar);
@@ -334,8 +400,26 @@ public:
     static void Set_Fog_Color(unsigned argb);
     static unsigned Get_Fog_Color();
 
+    static void Override_Terrain_Blend(bool enable);
+    static void Override_Alpha_Blend_Enable(bool enable);
+    static void Override_Blend(RenderBlend src, RenderBlend dest);
+    static void Override_Alpha_Test(bool enable, unsigned ref, RenderCompare compare);
+    static void Override_Texcoord_Index(unsigned stage, unsigned uv_index);
+
+    static void Set_Shroud_Texture_Pass_Active(bool active, unsigned stage);
+    static void Set_Shroud_Texture_Params(float offset_x, float offset_y, float scale_x, float scale_y);
+    static void Set_Object_Shroud_Texture_Pass_Active(bool active);
+    static void Set_Object_Shroud_Alpha_Mask_Texture(TextureBaseClass * texture);
+    static void Capture_Shroud_Texture(TextureClass * dst_texture, const void * pixel_data, unsigned dst_width, unsigned dst_height,
+                                       unsigned src_width, unsigned src_height, unsigned src_x, unsigned src_y,
+                                       unsigned dst_x, unsigned dst_y, unsigned pitch, WW3DFormat format, unsigned border_pixel);
+    static void Set_Cloud_Shadow_Params(bool enable, float scroll_x, float scroll_y, float stretch, TextureClass * cloud_texture);
+    static void Set_Tree_Vertex_Shader_Active(bool active);
+    static void Set_Tree_Shader_Constants(const float sway_table[11][4], const float shroud_offset[4], const float shroud_scale[4]);
+
     static bool Create_Vertex_Shader(const unsigned int * declaration, const unsigned int * shader, unsigned int usage, unsigned long * handle);
     static bool Create_Pixel_Shader(const unsigned int * shader, unsigned long * handle);
+    static bool Load_Legacy_Shader(const char * path, const unsigned int * declaration, unsigned int usage, RenderShaderKind kind, unsigned long * handle);
     static void Delete_Vertex_Shader(unsigned long vertex_shader);
     static void Delete_Pixel_Shader(unsigned long pixel_shader);
     static void Set_Vertex_Shader(unsigned long vertex_shader);

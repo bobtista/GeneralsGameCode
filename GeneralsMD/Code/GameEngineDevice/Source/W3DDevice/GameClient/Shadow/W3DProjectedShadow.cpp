@@ -189,6 +189,34 @@ class W3DShadowTexture : public RefCountClass, public	HashableClass
 		Vector3		m_shadowUV[2];		///world-space vectors defining the u and v texture coordinate axis.
 };
 
+static bool IsDefaultInfantryBlobShadowName(const char *name)
+{
+	return name != nullptr
+		&& (stricmp(name, "shadowi.tga") == 0
+			|| stricmp(name, "shadowi.dds") == 0
+			|| stricmp(name, "shadowi") == 0);
+}
+
+static RenderProjectedDecal GetProjectedDecalMode(W3DShadowTexture *texture, ShadowType type)
+{
+	if (type == SHADOW_DECAL && texture != nullptr && IsDefaultInfantryBlobShadowName(texture->Get_Name()))
+	{
+		return RenderProjectedDecal_BlobShadow;
+	}
+
+	switch (type)
+	{
+		case SHADOW_ADDITIVE_DECAL:
+			return RenderProjectedDecal_Additive;
+		case SHADOW_ALPHA_DECAL:
+			return RenderProjectedDecal_Alpha;
+		case SHADOW_DECAL:
+			return RenderProjectedDecal_Multiply;
+		default:
+			return RenderProjectedDecal_None;
+	}
+}
+
 /*
 ** An Iterator to get to all loaded W3DShadowGeometries in a W3DShadowGeometryManager
 */
@@ -500,10 +528,12 @@ Int W3DProjectedShadowManager::renderProjectedTerrainShadow(W3DProjectedShadow *
 
 		m_pDev->SetStreamSource(0,shadowVertexBufferD3D,sizeof(SHADOW_VOLUME_VERTEX));
 		Renderer::Set_Vertex_Shader(SHADOW_VOLUME_FVF);
+		Renderer::Override_Terrain_Blend(false);
 
 		Int numPolys = (endX - startX)*(endY - startY)*2;	//2 triangles per cell
 
 		Renderer::Set_Alpha_Test_Enable(true);	//should reject background pixels
+		Renderer::Override_Alpha_Test(true, 0, RenderCompare_Always);
 		Renderer::Set_Stencil_Enable(true);
 		Renderer::Set_Stencil_Compare(RenderCompare_Always);
 		Renderer::Set_Stencil_Ref(0x1);
@@ -525,6 +555,7 @@ Int W3DProjectedShadowManager::renderProjectedTerrainShadow(W3DProjectedShadow *
 		}
 
 		Renderer::Set_Alpha_Test_Enable(false);	//should reject background pixels
+		Renderer::Override_Alpha_Test(false, 0, RenderCompare_Always);
 		Renderer::Set_Stencil_Enable(false);
 //    m_pDev->SetRenderState( D3DRS_ALPHABLENDENABLE, TRUE );
 		Renderer::Set_Lighting_Enable(true);
@@ -700,6 +731,7 @@ void W3DProjectedShadowManager::flushDecals(W3DShadowTexture *texture, ShadowTyp
 	Renderer::Set_Material(vmat);
 	REF_PTR_RELEASE(vmat);
 	Renderer::Set_Texture(0,texture->getTexture());
+	Renderer::Set_Texture_Clamp_Mode(0, true, true);
 
 //	DX8Wrapper::Set_Shader(ShaderClass::_PresetOpaqueShader);	//good for debugging, draws without alpha
 	switch (type)
@@ -761,7 +793,9 @@ void W3DProjectedShadowManager::flushDecals(W3DShadowTexture *texture, ShadowTyp
 	if (Renderer::Is_Triangle_Draw_Enabled())
 	{
 		Debug_Statistics::Record_DX8_Polys_And_Vertices(nShadowDecalPolysInBatch,nShadowDecalVertsInBatch,ShaderClass::_PresetOpaqueShader);
+		Renderer::Set_Projected_Decal_Mode(GetProjectedDecalMode(texture, type));
 		m_pDev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST,0,nShadowDecalVertsInBatch,nShadowDecalStartBatchIndex,nShadowDecalPolysInBatch);
+		Renderer::Set_Projected_Decal_Mode(RenderProjectedDecal_None);
 	}
 
 //	m_pDev->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);	//should reject background pixels
@@ -2185,13 +2219,20 @@ void W3DProjectedShadow::updateTexture(Vector3 &lightPos)
 		}
 
 		//Need to copy generated texture into permanent texture.
-		SurfaceClass *oldSurface=m_shadowTexture[0]->getTexture()->Get_Surface_Level();
-		SurfaceClass *newSurface=TheW3DProjectedShadowManager->getRenderTarget()->Get_Surface_Level();
+		if (Renderer::Has_Shader_Pipeline())
+		{
+			Renderer::Copy_Render_Target_To_Texture(m_shadowTexture[0]->getTexture(), TheW3DProjectedShadowManager->getRenderTarget());
+		}
+		else
+		{
+			SurfaceClass *oldSurface=m_shadowTexture[0]->getTexture()->Get_Surface_Level();
+			SurfaceClass *newSurface=TheW3DProjectedShadowManager->getRenderTarget()->Get_Surface_Level();
 
-		//Copy shadow from temporary video-memory surface into a permanent texture
-		oldSurface->Copy(0,0,0,0,DEFAULT_RENDER_TARGET_WIDTH,DEFAULT_RENDER_TARGET_HEIGHT,newSurface);
-		REF_PTR_RELEASE(newSurface);
-		REF_PTR_RELEASE(oldSurface);
+			//Copy shadow from temporary video-memory surface into a permanent texture
+			oldSurface->Copy(0,0,0,0,DEFAULT_RENDER_TARGET_WIDTH,DEFAULT_RENDER_TARGET_HEIGHT,newSurface);
+			REF_PTR_RELEASE(newSurface);
+			REF_PTR_RELEASE(oldSurface);
+		}
 		m_shadowTexture[0]->updateBounds(TheW3DShadowManager->getLightPosWorld(0),m_robj);	//update local shadow bounds
 	}
 	else

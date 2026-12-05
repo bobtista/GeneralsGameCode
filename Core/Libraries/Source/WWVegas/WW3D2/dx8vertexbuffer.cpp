@@ -39,6 +39,7 @@
 
 #include "dx8vertexbuffer.h"
 #include "dx8wrapper.h"
+#include "Renderer.h"
 #include "dx8fvf.h"
 #include "dx8caps.h"
 #include "WWLib/thread.h"
@@ -436,7 +437,7 @@ void DX8VertexBufferClass::Create_Vertex_Buffer(UsageType usage)
 		((usage&USAGE_NPATCHES) ? D3DUSAGE_NPATCHES : 0)|
 		((usage&USAGE_SOFTWAREPROCESSING) ? D3DUSAGE_SOFTWAREPROCESSING : 0);
 	// New Code
-	if (!DX8Wrapper::Get_Current_Caps()->Support_TnL()) {
+	if (!Renderer::Supports_Hardware_Transform_And_Lighting()) {
 		usage_flags|=D3DUSAGE_SOFTWAREPROCESSING;
 	}
 
