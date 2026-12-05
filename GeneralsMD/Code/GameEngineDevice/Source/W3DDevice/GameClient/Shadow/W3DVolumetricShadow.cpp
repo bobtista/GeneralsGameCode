@@ -108,14 +108,26 @@ struct SHADOW_STATIC_VOLUME_VERTEX	//vertex structure passed to D3D
 	#define SHADOW_DYNAMIC_VOLUME_FVF	D3DFVF_XYZ
 #endif
 
+#if defined(GGC_RENDER_BACKEND_BGFX)
+DX8VertexBufferClass *shadowVertexBuffer=nullptr;
+DX8IndexBufferClass *shadowIndexBuffer=nullptr;
+#else
 LPDIRECT3DVERTEXBUFFER8 shadowVertexBufferD3D=nullptr;		///<D3D vertex buffer
 LPDIRECT3DINDEXBUFFER8	shadowIndexBufferD3D=nullptr;	///<D3D index buffer
+#endif
 int nShadowVertsInBuf=0;	//model vetices in vertex buffer
 int nShadowStartBatchVertex=0;
 int nShadowIndicesInBuf=0;	//model vetices in vertex buffer
 int nShadowStartBatchIndex=0;
+#if defined(GGC_RENDER_BACKEND_BGFX)
+// TheSuperHackers @tweak bobtista 04/12/2026 bgfx applies buffer updates before the frame's draws,
+// so the dynamic shadow ring must hold a whole frame of volumes without wrapping.
+int SHADOW_VERTEX_SIZE=32768;
+int SHADOW_INDEX_SIZE=65535;
+#else
 int SHADOW_VERTEX_SIZE=4096;
 int SHADOW_INDEX_SIZE=8192;
+#endif
 
 //Rough bounding box around visible portion of the terrain
 //useful for quick culling
@@ -1339,11 +1351,16 @@ void W3DVolumetricShadow::RenderMeshVolume(Int meshIndex, Int lightIndex, const 
 	Geometry *geometry;
 	Int numVerts, numPolys, numIndex;
 
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	if (!Renderer::Has_Device())
+		return;
+#else
 	//Get D3D Device used by W3D for quicker access.
 	LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
 
 	if (!m_pDev)
 		return;
+#endif
 
 	geometry = m_shadowVolume[lightIndex][ meshIndex ];
 
@@ -1362,8 +1379,12 @@ void W3DVolumetricShadow::RenderMeshVolume(Int meshIndex, Int lightIndex, const 
 	if( numVerts == 0 || numPolys == 0 )
 		return;
 
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	Renderer::Set_Transform(RenderTransform_World, *meshXform);
+#else
 	D3DMATRIX dxmWorld = To_D3DMATRIX(*meshXform);
 	m_pDev->SetTransform(D3DTS_WORLD,&dxmWorld);
+#endif
 
 	W3DBufferManager::W3DVertexBufferSlot *vbSlot=m_shadowVolumeVB[lightIndex][ meshIndex ];
 	if (!vbSlot)
@@ -1375,11 +1396,13 @@ void W3DVolumetricShadow::RenderMeshVolume(Int meshIndex, Int lightIndex, const 
 		return;
 
 #endif
+#if !defined(GGC_RENDER_BACKEND_BGFX)
 	if (vbSlot->m_VB->m_DX8VertexBuffer->Get_DX8_Vertex_Buffer() != lastActiveVertexBuffer)
 	{	lastActiveVertexBuffer=vbSlot->m_VB->m_DX8VertexBuffer->Get_DX8_Vertex_Buffer();
 		m_pDev->SetStreamSource(0,lastActiveVertexBuffer,
 			vbSlot->m_VB->m_DX8VertexBuffer->FVF_Info().Get_FVF_Size());	//12 bytes per vertex.
 	}
+#endif
 
 #if !defined(GENONLINE)
 	DEBUG_ASSERTCRASH(vbSlot->m_size >= numVerts,("Overflowing Shadow Vertex Buffer Slot"));
@@ -1397,15 +1420,29 @@ void W3DVolumetricShadow::RenderMeshVolume(Int meshIndex, Int lightIndex, const 
 	DEBUG_ASSERTCRASH(ibSlot->m_size >= numIndex,("Overflowing Shadow Index Buffer Slot"));
 #endif
 
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	Renderer::Set_Vertex_Buffer(vbSlot->m_VB->m_DX8VertexBuffer, 0);
+	Renderer::Set_Index_Buffer(ibSlot->m_IB->m_DX8IndexBuffer, vbSlot->m_start);
+#else
 	m_pDev->SetIndices(ibSlot->m_IB->m_DX8IndexBuffer->Get_DX8_Index_Buffer(),vbSlot->m_start);
+#endif
 
 	if (Renderer::Is_Triangle_Draw_Enabled())
 	{
 		Debug_Statistics::Record_DX8_Polys_And_Vertices(numPolys,numVerts,ShaderClass::_PresetOpaqueShader);
 		Renderer::Set_Shadow_Volume_Shader_Active(true);
+#if defined(GGC_RENDER_BACKEND_BGFX)
+		Renderer::Draw_Triangles(ibSlot->m_start, numPolys, 0, numVerts);
+#else
 		m_pDev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST,0,numVerts,ibSlot->m_start,numPolys);
+#endif
 		Renderer::Set_Shadow_Volume_Shader_Active(false);
 	}
+#if defined(GGC_RENDER_BACKEND_BGFX)
+
+	Renderer::Set_Vertex_Buffer(nullptr, 0);
+	Renderer::Set_Index_Buffer(nullptr, 0);
+#endif
 
 }
 
@@ -1416,11 +1453,16 @@ void W3DVolumetricShadow::RenderDynamicMeshVolume(Int meshIndex, Int lightIndex,
 	SHADOW_DYNAMIC_VOLUME_VERTEX* pvVertices;
 	UnsignedShort *pvIndices;
 
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	if (!Renderer::Has_Device())
+		return;
+#else
 	//Get D3D Device used by W3D for quicker access.
 	LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
 
 	if (!m_pDev)
 		return;
+#endif
 
 
 	geometry = m_shadowVolume[lightIndex][ meshIndex ];
@@ -1441,6 +1483,68 @@ void W3DVolumetricShadow::RenderDynamicMeshVolume(Int meshIndex, Int lightIndex,
 		return;
 
 
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	if (numVerts > SHADOW_VERTEX_SIZE || numIndex > SHADOW_INDEX_SIZE)
+		return;
+
+	if (nShadowVertsInBuf > (SHADOW_VERTEX_SIZE-numVerts))	//check if room for model verts
+	{
+		nShadowVertsInBuf=0;
+		nShadowStartBatchVertex=0;
+	}
+
+	{
+		VertexBufferClass::AppendLockClass lockVtxBuffer(shadowVertexBuffer,nShadowVertsInBuf,numVerts);
+		pvVertices=(SHADOW_DYNAMIC_VOLUME_VERTEX *)lockVtxBuffer.Get_Vertex_Array();
+#ifdef SV_DEBUG
+		srand(0x1345465);
+#endif
+		if(pvVertices)
+		{
+#ifdef SV_DEBUG
+			for (Int i=0; i<numVerts; i++)
+			{
+				(*((Vector3 *)pvVertices))=*geometry->GetVertex(i);	//cast is valid since both start with xyz
+				pvVertices->diffuse=(rand()%255) | ((rand()%255)<<8) | ((rand()%255)<<16);
+				pvVertices++;
+			}
+#else
+			memcpy(pvVertices,geometry->GetVertex(0),numVerts*sizeof(SHADOW_DYNAMIC_VOLUME_VERTEX));
+#endif
+		}
+	}
+
+	if (nShadowIndicesInBuf > (SHADOW_INDEX_SIZE-numIndex))	//check if room for model verts
+	{
+		nShadowIndicesInBuf=0;
+		nShadowStartBatchIndex=0;
+	}
+
+	{
+		IndexBufferClass::AppendLockClass lockIdxBuffer(shadowIndexBuffer,nShadowIndicesInBuf,numIndex);
+		pvIndices=lockIdxBuffer.Get_Index_Array();
+		if(pvIndices)
+		{
+			memcpy(pvIndices,geometry->GetPolygonIndex(0,(short *)pvIndices),numPolys*3*sizeof(short));
+		}
+	}
+
+	Renderer::Set_Transform(RenderTransform_World, *meshXform);
+	Renderer::Set_Vertex_Buffer(shadowVertexBuffer, 0);
+	Renderer::Set_Index_Buffer(shadowIndexBuffer, nShadowStartBatchVertex);
+	Renderer::Set_Vertex_Shader(SHADOW_DYNAMIC_VOLUME_FVF);
+
+	if (Renderer::Is_Triangle_Draw_Enabled())
+	{
+		Debug_Statistics::Record_DX8_Polys_And_Vertices(numPolys,numVerts,ShaderClass::_PresetOpaqueShader);
+		Renderer::Set_Shadow_Volume_Shader_Active(true);
+		Renderer::Draw_Triangles(nShadowStartBatchIndex, numPolys, 0, numVerts);
+		Renderer::Set_Shadow_Volume_Shader_Active(false);
+	}
+
+	Renderer::Set_Vertex_Buffer(nullptr, 0);
+	Renderer::Set_Index_Buffer(nullptr, 0);
+#else
 	if (nShadowVertsInBuf > (SHADOW_VERTEX_SIZE-numVerts))	//check if room for model verts
 	{
 		//flush the buffer by drawing the contents and re-locking again
@@ -1510,6 +1614,7 @@ void W3DVolumetricShadow::RenderDynamicMeshVolume(Int meshIndex, Int lightIndex,
 		m_pDev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST,0,numVerts,nShadowStartBatchIndex,numPolys);
 		Renderer::Set_Shadow_Volume_Shader_Active(false);
 	}
+#endif
 
 	nShadowVertsInBuf += numVerts;
 	nShadowStartBatchVertex=nShadowVertsInBuf;
@@ -1557,11 +1662,16 @@ void W3DVolumetricShadow::RenderMeshVolumeBounds(Int meshIndex, Int lightIndex, 
 
 	static Vector3 verts[8];
 
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	if (!Renderer::Has_Device())
+		return;
+#else
 	//Get D3D Device used by W3D for quicker access.
 	LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
 
 	if (!m_pDev)
 		return;
+#endif
 
 	Vector3 meshPosition;
 	meshXform->Get_Translation(&meshPosition);	//current mesh position
@@ -1595,6 +1705,63 @@ void W3DVolumetricShadow::RenderMeshVolumeBounds(Int meshIndex, Int lightIndex, 
 		return;
 
 
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	if (nShadowVertsInBuf > (SHADOW_VERTEX_SIZE-numVerts))	//check if room for model verts
+	{
+		nShadowVertsInBuf=0;
+		nShadowStartBatchVertex=0;
+	}
+
+	{
+		VertexBufferClass::AppendLockClass lockVtxBuffer(shadowVertexBuffer,nShadowVertsInBuf,numVerts);
+		pvVertices=(SHADOW_DYNAMIC_VOLUME_VERTEX *)lockVtxBuffer.Get_Vertex_Array();
+		srand(0x1345465);
+		if(pvVertices)
+		{	for (Int i=0; i<8; i++)
+			{
+				pvVertices->x=verts[i][0];
+				pvVertices->y=verts[i][1];
+				pvVertices->z=verts[i][2];
+#ifdef SV_DEBUG
+				pvVertices->diffuse=(rand()%255) | ((rand()%255)<<8) | ((rand()%255)<<16);
+#endif
+				pvVertices++;
+			}
+		}
+	}
+
+	if (nShadowIndicesInBuf > (SHADOW_INDEX_SIZE-numIndex))	//check if room for model verts
+	{
+		nShadowIndicesInBuf=0;
+		nShadowStartBatchIndex=0;
+	}
+
+	{
+		IndexBufferClass::AppendLockClass lockIdxBuffer(shadowIndexBuffer,nShadowIndicesInBuf,numIndex);
+		pvIndices=lockIdxBuffer.Get_Index_Array();
+		if(pvIndices)
+		{
+			for (Int i=0; i<numPolys; i++,pvIndices+=3)
+			{
+				pvIndices[0] = _BoxFaces[i][0];
+				pvIndices[1] = _BoxFaces[i][1];
+				pvIndices[2] = _BoxFaces[i][2];
+			}
+		}
+	}
+
+	Renderer::Set_World_Identity();	//identity since boxes are pre-transformed to world space.
+	Renderer::Set_Vertex_Buffer(shadowVertexBuffer, 0);
+	Renderer::Set_Index_Buffer(shadowIndexBuffer, nShadowStartBatchVertex);
+	Renderer::Set_Vertex_Shader(SHADOW_DYNAMIC_VOLUME_FVF);
+
+	Renderer::Set_Shadow_Volume_Shader_Active(true);
+	Renderer::Draw_Triangles(nShadowStartBatchIndex, numPolys, 0, numVerts);
+	Renderer::Set_Shadow_Volume_Shader_Active(false);
+
+	Renderer::Set_Vertex_Buffer(nullptr, 0);
+	Renderer::Set_Index_Buffer(nullptr, 0);
+#else
 	if (nShadowVertsInBuf > (SHADOW_VERTEX_SIZE-numVerts))	//check if room for model verts
 	{
 		//flush the buffer by drawing the contents and re-locking again
@@ -1663,6 +1830,7 @@ void W3DVolumetricShadow::RenderMeshVolumeBounds(Int meshIndex, Int lightIndex, 
 	Renderer::Set_Shadow_Volume_Shader_Active(true);
 	m_pDev->DrawIndexedPrimitive(D3DPT_TRIANGLELIST,0,numVerts,nShadowStartBatchIndex,numPolys);
 	Renderer::Set_Shadow_Volume_Shader_Active(false);
+#endif
 
 	nShadowVertsInBuf += numVerts;
 	nShadowStartBatchVertex=nShadowVertsInBuf;
@@ -3532,10 +3700,15 @@ void W3DVolumetricShadowManager::renderShadows( Bool forceStencilFill )
 #endif
 	{
 
+#if defined(GGC_RENDER_BACKEND_BGFX)
+		if (!Renderer::Has_Device() || shadowVertexBuffer == nullptr || shadowIndexBuffer == nullptr)
+			return;	//need device to render anything.
+#else
 		LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
 
 		if (!m_pDev)
 			return;	//need device to render anything.
+#endif
 
  		//According to Nvidia there's a D3D bug that happens if you don't start with a
  		//new dynamic VB each frame - so we force a DISCARD by overflowing the counter.
@@ -3836,12 +4009,17 @@ W3DVolumetricShadowManager::~W3DVolumetricShadowManager()
 /** Releases all W3D/D3D assets before a reset.. */
 void W3DVolumetricShadowManager::ReleaseResources()
 {
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	REF_PTR_RELEASE(shadowIndexBuffer);
+	REF_PTR_RELEASE(shadowVertexBuffer);
+#else
 	if (shadowIndexBufferD3D)
 		shadowIndexBufferD3D->Release();
 	if (shadowVertexBufferD3D)
 		shadowVertexBufferD3D->Release();
 	shadowIndexBufferD3D=nullptr;
 	shadowVertexBufferD3D=nullptr;
+#endif
 	if (TheW3DBufferManager)
 	{	TheW3DBufferManager->ReleaseResources();
 		invalidateCachedLightPositions();	//vertex buffers need to be refilled.
@@ -3854,6 +4032,14 @@ Bool W3DVolumetricShadowManager::ReAcquireResources()
 	ReleaseResources();
 
 #if defined(GGC_RENDER_BACKEND_BGFX)
+	shadowIndexBuffer=NEW_REF(DX8IndexBufferClass,(static_cast<unsigned short>(SHADOW_INDEX_SIZE),DX8IndexBufferClass::USAGE_DYNAMIC));
+	if (shadowIndexBuffer == nullptr)
+		return FALSE;
+
+	shadowVertexBuffer=NEW_REF(DX8VertexBufferClass,(SHADOW_DYNAMIC_VOLUME_FVF,static_cast<unsigned short>(SHADOW_VERTEX_SIZE),DX8VertexBufferClass::USAGE_DYNAMIC));
+	if (shadowVertexBuffer == nullptr)
+		return FALSE;
+
 	if (TheW3DBufferManager)
 		if (!TheW3DBufferManager->ReAcquireResources())
 			return FALSE;
