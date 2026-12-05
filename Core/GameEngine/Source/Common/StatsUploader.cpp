@@ -47,6 +47,9 @@ void UploadStatsToServer(const AsciiString& url, const void *data, unsigned int 
 	curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
 	curl_easy_setopt(curl, CURLOPT_POSTFIELDS, data);
 	curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, (long)dataLen);
+	// GenOnline @fix bobtista 05/12/2026 Bound the upload like WinINet's default timeouts so a stalled server cannot hang the game.
+	curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT_MS, 30000L);
+	curl_easy_setopt(curl, CURLOPT_TIMEOUT_MS, 60000L);
 
 	const CURLcode result = curl_easy_perform(curl);
 	if (result == CURLE_OK)
