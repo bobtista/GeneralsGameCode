@@ -177,7 +177,8 @@ DECLARE_HANDLE(HMONITOR);
 typedef long LONG;
 typedef int INT;
 typedef float FLOAT;
-typedef long HRESULT;
+// TheSuperHackers @bugfix bobtista 05/12/2026 HRESULT is 32-bit so FAILED sees the sign bit of error codes on LP64.
+typedef int32_t HRESULT;
 typedef void VOID;
 typedef void *LPVOID;
 typedef void *PVOID;
@@ -791,6 +792,8 @@ typedef struct tagPALETTEENTRY {
     BYTE peFlags;
 } PALETTEENTRY;
 
+// TheSuperHackers @bugfix bobtista 05/12/2026 Match the 14 and 40 byte BMP file layouts on LP64.
+#pragma pack(push, 2)
 typedef struct tagBITMAPFILEHEADER {
     WORD bfType;
     DWORD bfSize;
@@ -798,20 +801,23 @@ typedef struct tagBITMAPFILEHEADER {
     WORD bfReserved2;
     DWORD bfOffBits;
 } BITMAPFILEHEADER;
+#pragma pack(pop)
+static_assert(sizeof(BITMAPFILEHEADER) == 14, "BITMAPFILEHEADER must match the BMP file layout");
 
 typedef struct tagBITMAPINFOHEADER {
     DWORD biSize;
-    LONG biWidth;
-    LONG biHeight;
+    int32_t biWidth;
+    int32_t biHeight;
     WORD biPlanes;
     WORD biBitCount;
     DWORD biCompression;
     DWORD biSizeImage;
-    LONG biXPelsPerMeter;
-    LONG biYPelsPerMeter;
+    int32_t biXPelsPerMeter;
+    int32_t biYPelsPerMeter;
     DWORD biClrUsed;
     DWORD biClrImportant;
 } BITMAPINFOHEADER;
+static_assert(sizeof(BITMAPINFOHEADER) == 40, "BITMAPINFOHEADER must match the BMP file layout");
 
 typedef struct tagRGBQUAD {
     BYTE rgbBlue;
