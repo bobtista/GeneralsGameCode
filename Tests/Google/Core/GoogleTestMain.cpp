@@ -25,6 +25,7 @@
 #include "Common/CriticalSection.h"
 #include "Common/Debug.h"
 #include "Common/GameMemory.h"
+#include "Common/WorkingDirectory.h"
 #include "GameClient/ClientInstance.h"
 
 // The game engine libraries expect the executable to define these.
@@ -80,6 +81,10 @@ static int runTests(int argc, char **argv)
 
 	// Same startup as GameDebugInit does in logging builds, so that the tests run alike in every build.
 	initMemoryManager();
+#if defined(GENONLINE)
+	// GenOnline @bugfix bobtista 05/12/2026 Run from the executable folder as before, so the startup does not search for the game folder and block on its error dialog.
+	rts::WorkingDirectory::setExecutableWorkingDirectory();
+#endif
 	CommandLine::parseCommandLineForStartup();
 	rts::ClientInstance::initialize();
 
