@@ -262,4 +262,9 @@ public:
     static void Set_Fog(bool enable, const Vector3 & color, float start, float end);
     static void Set_Fog_Enable(bool enable);
     static void Set_Fog_Color(unsigned argb);
+
+    static bool Create_Vertex_Shader(const unsigned int * declaration, const unsigned int * shader, unsigned int usage, unsigned long * handle);
+    static bool Create_Pixel_Shader(const unsigned int * shader, unsigned long * handle);
+    static void Delete_Vertex_Shader(unsigned long vertex_shader);
+    static void Delete_Pixel_Shader(unsigned long pixel_shader);
 };

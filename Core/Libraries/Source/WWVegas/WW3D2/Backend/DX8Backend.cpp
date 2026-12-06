@@ -831,3 +831,55 @@ void Renderer::Set_Triangle_Draw_Enabled(bool enable)
 {
     DX8Wrapper::_Enable_Triangle_Draw(enable);
 }
+
+bool Renderer::Create_Vertex_Shader(const unsigned int * declaration,
+                                      const unsigned int * shader,
+                                      unsigned int usage,
+                                      unsigned long * handle)
+{
+    if (handle == nullptr) {
+        return false;
+    }
+
+    DWORD dx_handle = 0;
+    HRESULT hr = DX8Wrapper::_Get_D3D_Device8()->CreateVertexShader(
+        reinterpret_cast<const DWORD *>(declaration),
+        reinterpret_cast<const DWORD *>(shader),
+        &dx_handle,
+        static_cast<DWORD>(usage));
+    if (FAILED(hr)) {
+        return false;
+    }
+
+    *handle = static_cast<unsigned long>(dx_handle);
+    return true;
+}
+
+bool Renderer::Create_Pixel_Shader(const unsigned int * shader,
+                                     unsigned long * handle)
+{
+    if (handle == nullptr) {
+        return false;
+    }
+
+    DWORD dx_handle = 0;
+    HRESULT hr = DX8Wrapper::_Get_D3D_Device8()->CreatePixelShader(
+        reinterpret_cast<const DWORD *>(shader),
+        &dx_handle);
+    if (FAILED(hr)) {
+        return false;
+    }
+
+    *handle = static_cast<unsigned long>(dx_handle);
+    return true;
+}
+
+void Renderer::Delete_Vertex_Shader(unsigned long vertex_shader)
+{
+    DX8Wrapper::_Get_D3D_Device8()->DeleteVertexShader(static_cast<DWORD>(vertex_shader));
+}
+
+void Renderer::Delete_Pixel_Shader(unsigned long pixel_shader)
+{
+    DX8Wrapper::_Get_D3D_Device8()->DeletePixelShader(static_cast<DWORD>(pixel_shader));
+}
