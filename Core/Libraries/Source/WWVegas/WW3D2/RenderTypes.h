@@ -141,6 +141,19 @@ enum RenderMaterialColorSource
     RenderMaterialColorSource_Color2
 };
 
+struct RenderScreenVertex
+{
+    float x;
+    float y;
+    float z;
+    float w;
+    unsigned int diffuse;
+    float u0;
+    float v0;
+    float u1;
+    float v1;
+};
+
 // Values match legacy cull ordinals so DX8Backend can cast directly.
 enum RenderCull
 {

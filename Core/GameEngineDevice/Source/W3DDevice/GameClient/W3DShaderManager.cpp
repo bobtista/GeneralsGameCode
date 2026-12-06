@@ -78,6 +78,65 @@
 // Turn this on to turn off pixel shaders. jba[4/3/2003]
 #define do_not_DISABLE_PIXEL_SHADERS 1
 
+static inline void W3DShaderManager_FillViewportQuad(RenderScreenVertex (&v)[4], DWORD diffuse, Bool use_second_uv, Real second_uv_radius = 0.0f)
+{
+	Int xpos, ypos, width, height;
+
+	TheTacticalView->getOrigin(&xpos,&ypos);
+	width=TheTacticalView->getWidth();
+	height=TheTacticalView->getHeight();
+
+	//bottom right
+	v[0].x = xpos+width-0.5f;
+	v[0].y = ypos+height-0.5f;
+	v[0].z = 0.0f;
+	v[0].w = 1.0f;
+	v[0].u0 = (Real)(xpos+width)/(Real)TheDisplay->getWidth();
+	v[0].v0 = (Real)(ypos+height)/(Real)TheDisplay->getHeight();
+	v[0].u1 = 0.5f+second_uv_radius;
+	v[0].v1 = 0.5f+second_uv_radius;
+
+	//top right
+	v[1].x = xpos+width-0.5f;
+	v[1].y = ypos-0.5f;
+	v[1].z = 0.0f;
+	v[1].w = 1.0f;
+	v[1].u0 = (Real)(xpos+width)/(Real)TheDisplay->getWidth();
+	v[1].v0 = (Real)(ypos)/(Real)TheDisplay->getHeight();
+	v[1].u1 = 0.5f+second_uv_radius;
+	v[1].v1 = 0.5f-second_uv_radius;
+
+	//bottom left
+	v[2].x = xpos-0.5f;
+	v[2].y = ypos+height-0.5f;
+	v[2].z = 0.0f;
+	v[2].w = 1.0f;
+	v[2].u0 = (Real)(xpos)/(Real)TheDisplay->getWidth();
+	v[2].v0 = (Real)(ypos+height)/(Real)TheDisplay->getHeight();
+	v[2].u1 = 0.5f-second_uv_radius;
+	v[2].v1 = 0.5f+second_uv_radius;
+
+	//top left
+	v[3].x = xpos-0.5f;
+	v[3].y = ypos-0.5f;
+	v[3].z = 0.0f;
+	v[3].w = 1.0f;
+	v[3].u0 = (Real)(xpos)/(Real)TheDisplay->getWidth();
+	v[3].v0 = (Real)(ypos)/(Real)TheDisplay->getHeight();
+	v[3].u1 = 0.5f-second_uv_radius;
+	v[3].v1 = 0.5f-second_uv_radius;
+
+	for (Int i = 0; i < 4; ++i)
+	{
+		v[i].diffuse = diffuse;
+		if (!use_second_uv)
+		{
+			v[i].u1 = 0.0f;
+			v[i].v1 = 0.0f;
+		}
+	}
+}
+
 /** Interface definition for custom shaders we define in our app.  These shaders can perform more complex
 	operations than those allowed in the WW3D2 shader system.
 */
@@ -2803,43 +2862,9 @@ Bool W3DShaderManager::filterSetup(FilterTypes filter, FilterModes mode)
 /*Draws 2 triangles covering the viewport given the current render states*/
 void W3DShaderManager::drawViewport(Int color)
 {
-	LPDIRECT3DDEVICE8 pDev=DX8Wrapper::_Get_D3D_Device8();
-
-	struct _TRANS_LIT_TEX_VERTEX {
-		D3DXVECTOR4 p;
-		DWORD color;   // diffuse color
-		float	u;
-		float	v;
-	} v[4];
-
-	Int xpos, ypos, width, height;
-
-	TheTacticalView->getOrigin(&xpos,&ypos);
-	width=TheTacticalView->getWidth();
-	height=TheTacticalView->getHeight();
-
-	//bottom right
-	v[0].p = D3DXVECTOR4( xpos+width-0.5f, ypos+height-0.5f, 0.0f, 1.0f );
-	v[0].u = (Real)(xpos+width)/(Real)TheDisplay->getWidth();	v[0].v = (Real)(ypos+height)/(Real)TheDisplay->getHeight();
-	//top right
-	v[1].p = D3DXVECTOR4( xpos+width-0.5f, ypos-0.5f, 0.0f, 1.0f );
-	v[1].u = (Real)(xpos+width)/(Real)TheDisplay->getWidth();	v[1].v = (Real)(ypos)/(Real)TheDisplay->getHeight();
-	//bottom left
-	v[2].p = D3DXVECTOR4(  xpos-0.5f, ypos+height-0.5f, 0.0f, 1.0f );
-	v[2].u = (Real)(xpos)/(Real)TheDisplay->getWidth();	v[2].v = (Real)(ypos+height)/(Real)TheDisplay->getHeight();
-	//top left
-	v[3].p = D3DXVECTOR4(  xpos-0.5f,  ypos-0.5f, 0.0f, 1.0f );
-	v[3].u = (Real)(xpos)/(Real)TheDisplay->getWidth();	v[3].v = (Real)(ypos)/(Real)TheDisplay->getHeight();
-	v[0].color = color;
-	v[1].color = color;
-	v[2].color = color;
-	v[3].color = color;
-
-	//draw polygons like this is very inefficient but for only 2 triangles, it's
-	//not worth bothering with index/vertex buffers.
-	pDev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1);
-
-	pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANS_LIT_TEX_VERTEX));
+	RenderScreenVertex v[4];
+	W3DShaderManager_FillViewportQuad(v, color, FALSE);
+	Renderer::Draw_Screen_Quad(v, 4, false);
 }
 
 // W3DShaderManager::startRenderToTexture =======================================================
