@@ -173,6 +173,7 @@ public:
     static void Reset_Device();
     static bool Has_Stencil();
     static WW3DFormat Get_Back_Buffer_Format();
+    static bool Capture_Back_Buffer_Image(unsigned int num, RenderImage & image);
     static bool Get_Device_Identity(RenderDeviceIdentity & identity);
 
     static bool Supports_Texture_Format(WW3DFormat format);
@@ -247,6 +248,10 @@ public:
     static void Set_Specular_Enable(bool enable);
     static void Set_Patch_Segments(float level);
     static void Set_Texture_Factor(unsigned argb);
+
+    static void Show_Hardware_Cursor(bool show);
+    static void Set_Hardware_Cursor_Image(int hotspot_x, int hotspot_y, SurfaceClass * surface);
+    static void Set_Hardware_Cursor_Position(int x, int y);
 
     static void Set_Vertex_Buffer(const VertexBufferClass * vb, unsigned stream = 0);
     static void Set_Vertex_Buffer(const DynamicVBAccessClass & vba);
