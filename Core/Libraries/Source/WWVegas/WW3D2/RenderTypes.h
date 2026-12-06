@@ -65,6 +65,42 @@ enum RenderTextureFilter
     RenderTextureFilter_Anisotropic
 };
 
+enum RenderTextureOp
+{
+    RenderTextureOp_Disable,
+    RenderTextureOp_SelectArg1,
+    RenderTextureOp_SelectArg2,
+    RenderTextureOp_Modulate,
+    RenderTextureOp_Modulate2X,
+    RenderTextureOp_Add,
+    RenderTextureOp_AddSigned,
+    RenderTextureOp_AddSigned2X,
+    RenderTextureOp_Subtract,
+    RenderTextureOp_AddSmooth,
+    RenderTextureOp_BlendTextureAlpha,
+    RenderTextureOp_BlendCurrentAlpha,
+    RenderTextureOp_ModulateAlphaAddColor,
+    RenderTextureOp_BumpEnvMap,
+    RenderTextureOp_BumpEnvMapLuminance,
+    RenderTextureOp_DotProduct3,
+    RenderTextureOp_MultiplyAdd
+};
+
+enum RenderTextureArg
+{
+    RenderTextureArg_Diffuse,
+    RenderTextureArg_Current,
+    RenderTextureArg_Texture,
+    RenderTextureArg_TextureFactor,
+    RenderTextureArg_Complement = 1 << 4,
+    RenderTextureArg_AlphaReplicate = 1 << 5
+};
+
+inline RenderTextureArg operator|(RenderTextureArg lhs, RenderTextureArg rhs)
+{
+    return static_cast<RenderTextureArg>(static_cast<unsigned>(lhs) | static_cast<unsigned>(rhs));
+}
+
 struct RenderMaterialState
 {
     float diffuse[4];
