@@ -307,6 +307,11 @@ public:
     static void Set_Texture_Alpha_Operation(unsigned stage, RenderTextureOp op);
     static void Set_Texture_Color_Argument(unsigned stage, unsigned argument_index, RenderTextureArg arg);
     static void Set_Texture_Alpha_Argument(unsigned stage, unsigned argument_index, RenderTextureArg arg);
+    static void Set_Texture_Address_U(unsigned stage, RenderTextureAddress u);
+    static void Set_Texture_Address_V(unsigned stage, RenderTextureAddress v);
+    static void Set_Texture_Address_Mode(unsigned stage, RenderTextureAddress u, RenderTextureAddress v);
+    static void Set_Texture_Address_Mode(unsigned stage, RenderTextureAddress u, RenderTextureAddress v, RenderTextureAddress w);
+    static void Set_Texture_Border_Color(unsigned stage, unsigned argb);
     static void Set_Texture_Sample_Filter(unsigned stage, RenderTextureFilter min_filter, RenderTextureFilter mag_filter, RenderTextureFilter mip_filter);
     static void Set_Texture_Min_Mag_Filter(unsigned stage, RenderTextureFilter min_filter, RenderTextureFilter mag_filter);
     static void Set_Texture_Mip_Filter(unsigned stage, RenderTextureFilter mip_filter);
@@ -320,6 +325,10 @@ public:
     static void Set_Light(unsigned index, const LightClass & light);
     static void Clear_Light(unsigned index);
     static void Set_Fog(bool enable, const Vector3 & color, float start, float end);
+    static void Set_Point_Sprite_Enable(bool enable);
+    static void Set_Point_Scale_Enable(bool enable);
+    static void Set_Point_Size(float size, float min_size, float max_size);
+    static void Set_Point_Scale(float a, float b, float c);
     static void Set_Fog_Enable(bool enable);
     static bool Get_Fog_Enable();
     static void Set_Fog_Color(unsigned argb);

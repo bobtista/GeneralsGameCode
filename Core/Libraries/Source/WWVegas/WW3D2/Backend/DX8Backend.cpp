@@ -317,6 +317,21 @@ static unsigned int To_D3D_Texture_Arg(RenderTextureArg arg)
     return d3dArg;
 }
 
+static D3DTEXTUREADDRESS To_D3D_Texture_Address(RenderTextureAddress address)
+{
+    switch (address)
+    {
+    case RenderTextureAddress_Wrap:
+        return D3DTADDRESS_WRAP;
+    case RenderTextureAddress_Clamp:
+        return D3DTADDRESS_CLAMP;
+    case RenderTextureAddress_Border:
+        return D3DTADDRESS_BORDER;
+    }
+    WWASSERT(0);
+    return D3DTADDRESS_WRAP;
+}
+
 static D3DTEXTUREFILTERTYPE To_D3D_Texture_Filter(RenderTextureFilter filter)
 {
     switch (filter)
@@ -1523,6 +1538,34 @@ void Renderer::Set_Projected_Texture_Transform_Count(unsigned stage, unsigned co
     DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_TEXTURETRANSFORMFLAGS, flags | D3DTTFF_PROJECTED);
 }
 
+void Renderer::Set_Texture_Address_U(unsigned stage, RenderTextureAddress u)
+{
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSU, To_D3D_Texture_Address(u));
+}
+
+void Renderer::Set_Texture_Address_V(unsigned stage, RenderTextureAddress v)
+{
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSV, To_D3D_Texture_Address(v));
+}
+
+void Renderer::Set_Texture_Address_Mode(unsigned stage, RenderTextureAddress u, RenderTextureAddress v)
+{
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSU, To_D3D_Texture_Address(u));
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSV, To_D3D_Texture_Address(v));
+}
+
+void Renderer::Set_Texture_Address_Mode(unsigned stage, RenderTextureAddress u, RenderTextureAddress v, RenderTextureAddress w)
+{
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSU, To_D3D_Texture_Address(u));
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSV, To_D3D_Texture_Address(v));
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSW, To_D3D_Texture_Address(w));
+}
+
+void Renderer::Set_Texture_Border_Color(unsigned stage, unsigned argb)
+{
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_BORDERCOLOR, argb);
+}
+
 void Renderer::Set_Texture_Sample_Filter(unsigned stage,
                                            RenderTextureFilter min_filter,
                                            RenderTextureFilter mag_filter,
@@ -1610,6 +1653,30 @@ void Renderer::Set_Texture_Alpha_Argument(unsigned stage,
 void Renderer::Set_Cull_Mode(RenderCull mode)
 {
     DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, static_cast<unsigned>(mode));
+}
+
+void Renderer::Set_Point_Sprite_Enable(bool enable)
+{
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_POINTSPRITEENABLE, enable ? TRUE : FALSE);
+}
+
+void Renderer::Set_Point_Scale_Enable(bool enable)
+{
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_POINTSCALEENABLE, enable ? TRUE : FALSE);
+}
+
+void Renderer::Set_Point_Size(float size, float min_size, float max_size)
+{
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_POINTSIZE, FloatAsDword(size));
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_POINTSIZE_MIN, FloatAsDword(min_size));
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_POINTSIZE_MAX, FloatAsDword(max_size));
+}
+
+void Renderer::Set_Point_Scale(float a, float b, float c)
+{
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_POINTSCALE_A, FloatAsDword(a));
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_POINTSCALE_B, FloatAsDword(b));
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_POINTSCALE_C, FloatAsDword(c));
 }
 
 void Renderer::Set_Fog_Enable(bool enable)
