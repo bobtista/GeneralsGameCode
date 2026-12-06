@@ -210,6 +210,20 @@ static D3DBLENDOP To_D3D_Blend_Op(RenderBlendOp op)
     return D3DBLENDOP_ADD;
 }
 
+static D3DSHADEMODE To_D3D_Shade_Mode(RenderShade mode)
+{
+    switch (mode)
+    {
+    case RenderShade_Flat:
+        return D3DSHADE_FLAT;
+    case RenderShade_Gouraud:
+        return D3DSHADE_GOURAUD;
+    case RenderShade_Phong:
+        return D3DSHADE_PHONG;
+    }
+    WWASSERT(0);
+    return D3DSHADE_GOURAUD;
+}
 
 static D3DMATERIALCOLORSOURCE To_D3D_Material_Color_Source(RenderMaterialColorSource source)
 {
@@ -1367,6 +1381,11 @@ void Renderer::Set_Hardware_Cursor_Position(int x, int y)
 void Renderer::Set_Z_Bias(int bias)
 {
     DX8Wrapper::Set_DX8_Render_State(D3DRS_ZBIAS, static_cast<unsigned>(bias));
+}
+
+void Renderer::Set_Shade_Mode(RenderShade mode)
+{
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_SHADEMODE, To_D3D_Shade_Mode(mode));
 }
 
 RenderColorWriteMask Renderer::Get_Color_Write_Mask()

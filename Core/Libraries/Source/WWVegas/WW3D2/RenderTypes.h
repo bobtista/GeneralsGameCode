@@ -197,6 +197,13 @@ struct RenderScreenVertex
     float v1;
 };
 
+enum RenderShade
+{
+    RenderShade_Flat,
+    RenderShade_Gouraud,
+    RenderShade_Phong
+};
+
 // Values match legacy cull ordinals so DX8Backend can cast directly.
 enum RenderCull
 {

@@ -3451,37 +3451,36 @@ void W3DVolumetricShadowManager::renderStencilShadows()
 	m_pDev->SetVertexShader(D3DFVF_XYZRHW | D3DFVF_DIFFUSE);
 
 	// Use alpha blending to draw the transparent shadow
-    m_pDev->SetRenderState( D3DRS_ALPHABLENDENABLE, TRUE );
+    Renderer::Set_Alpha_Blend_Enable(true);
 //  m_pDev->SetRenderState( D3DRS_SRCBLEND,  D3DBLEND_SRCALPHA );
 //  m_pDev->SetRenderState( D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA );
-		m_pDev->SetRenderState( D3DRS_SRCBLEND,  D3DBLEND_DESTCOLOR);
-		m_pDev->SetRenderState( D3DRS_DESTBLEND, D3DBLEND_ZERO );
+		Renderer::Set_Blend_Factors(RenderBlend_DestColor, RenderBlend_Zero);
 
 
 	// Set stencil states
-    m_pDev->SetRenderState( D3DRS_ZENABLE,          TRUE );
-		m_pDev->SetRenderState(D3DRS_ZFUNC, D3DCMP_ALWAYS);
+    Renderer::Set_Depth_Test_Enable(true);
+		Renderer::Set_Depth_Compare(RenderCompare_Always);
 
 	// Only write where stencil val >= 1 (count indicates # of shadows that
 	// overlap that pixel)
-    m_pDev->SetRenderState( D3DRS_STENCILENABLE, TRUE );
-    m_pDev->SetRenderState( D3DRS_STENCILFUNC, D3DCMP_LESSEQUAL );	//reference value is less or equal to stencil
-    m_pDev->SetRenderState( D3DRS_STENCILPASS, D3DSTENCILOP_KEEP );
+    Renderer::Set_Stencil_Enable(true);
+    Renderer::Set_Stencil_Compare(RenderCompare_LessEqual);	//reference value is less or equal to stencil
+    Renderer::Set_Stencil_Pass_Op(RenderStencilOp_Keep);
 	//Upper bits of stencil could be used for storing occluded models which are player colored.  So we mask out those
 	//pixels and only use the lower bits for shadow calculations.
-	m_pDev->SetRenderState( D3DRS_STENCILMASK,     ~TheW3DShadowManager->getStencilShadowMask());
-    m_pDev->SetRenderState( D3DRS_STENCILREF,      0x1 );
+	Renderer::Set_Stencil_Mask(~TheW3DShadowManager->getStencilShadowMask());
+    Renderer::Set_Stencil_Ref(0x1);
 
 
-	m_pDev->SetRenderState(D3DRS_SHADEMODE, D3DSHADE_FLAT);
+	Renderer::Set_Shade_Mode(RenderShade_Flat);
 
 	if (DX8Wrapper::_Is_Triangle_Draw_Enabled())
 		m_pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANSLITVERTEX));
 
-	m_pDev->SetRenderState(D3DRS_SHADEMODE, D3DSHADE_GOURAUD);
-	m_pDev->SetRenderState( D3DRS_ALPHABLENDENABLE, FALSE );
+	Renderer::Set_Shade_Mode(RenderShade_Gouraud);
+	Renderer::Set_Alpha_Blend_Enable(false);
 	// turn off the stencil buffer
-	m_pDev->SetRenderState( D3DRS_STENCILENABLE, FALSE );
+	Renderer::Set_Stencil_Enable(false);
 
 }
 
@@ -3533,36 +3532,36 @@ void W3DVolumetricShadowManager::renderShadows( Bool forceStencilFill )
 		Renderer::Apply_Render_State_Changes();	//force update of view and projection matrices
 
 		// turn off z writing
-		m_pDev->SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
-	  m_pDev->SetRenderState( D3DRS_ZENABLE,          TRUE );
-		m_pDev->SetRenderState(D3DRS_ZWRITEENABLE , FALSE);
-		m_pDev->SetRenderState(D3DRS_ALPHATESTENABLE, FALSE);
-		m_pDev->SetRenderState(D3DRS_FOGENABLE, FALSE);
+		Renderer::Set_Depth_Compare(RenderCompare_LessEqual);
+	  Renderer::Set_Depth_Test_Enable(true);
+		Renderer::Set_Depth_Write_Enable(false);
+		Renderer::Set_Alpha_Test_Enable(false);
+		Renderer::Set_Fog_Enable(false);
 
 
 		// setup the TMU to default
-		m_pDev->SetRenderState(D3DRS_SHADEMODE, D3DSHADE_FLAT);
-		m_pDev->SetRenderState(D3DRS_LIGHTING, FALSE);
-		m_pDev->SetTextureStageState( 0, D3DTSS_COLORARG1, D3DTA_TEXTURE );
-		m_pDev->SetTextureStageState( 0, D3DTSS_COLORARG2, D3DTA_DIFFUSE );
-		m_pDev->SetTextureStageState( 0, D3DTSS_COLOROP,   D3DTOP_SELECTARG2);
-		m_pDev->SetTextureStageState( 0, D3DTSS_ALPHAOP,   D3DTOP_DISABLE );
-		m_pDev->SetTextureStageState( 0, D3DTSS_TEXCOORDINDEX, 0 );
+		Renderer::Set_Shade_Mode(RenderShade_Flat);
+		Renderer::Set_Lighting_Enable(false);
+		Renderer::Set_Texture_Color_Argument(0, 1, RenderTextureArg_Texture);
+		Renderer::Set_Texture_Color_Argument(0, 2, RenderTextureArg_Diffuse);
+		Renderer::Set_Texture_Color_Operation(0, RenderTextureOp_SelectArg2);
+		Renderer::Set_Texture_Alpha_Operation(0, RenderTextureOp_Disable);
+		Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV, 0);
 
-		m_pDev->SetTextureStageState( 1, D3DTSS_COLOROP,   D3DTOP_DISABLE);
-		m_pDev->SetTextureStageState( 1, D3DTSS_ALPHAOP,   D3DTOP_DISABLE );
-		m_pDev->SetTextureStageState( 1, D3DTSS_TEXCOORDINDEX, 1 );
+		Renderer::Set_Texture_Color_Operation(1, RenderTextureOp_Disable);
+		Renderer::Set_Texture_Alpha_Operation(1, RenderTextureOp_Disable);
+		Renderer::Set_Texture_Coord_Source(1, RenderTexcoordSource_MeshUV, 1);
 		m_pDev->SetTexture(0,nullptr);
 		m_pDev->SetTexture(1,nullptr);
 
 		DWORD oldColorWriteEnable=0x12345678;
 
 	#ifdef SV_DEBUG
-		m_pDev->SetRenderState(D3DRS_ALPHABLENDENABLE , TRUE);
-		m_pDev->SetRenderState( D3DRS_STENCILENABLE, FALSE );
+		Renderer::Set_Alpha_Blend_Enable(true);
+		Renderer::Set_Stencil_Enable(false);
 		m_pDev->SetRenderState( D3DRS_SRCBLEND, /*D3DBLEND_DESTCOLOR*/D3DBLEND_ONE );
 		m_pDev->SetRenderState( D3DRS_DESTBLEND, D3DBLEND_ZERO );
-		m_pDev->SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+		Renderer::Set_Depth_Compare(RenderCompare_LessEqual);
 	#else
 		//disable writes to color buffer
 		if (DX8Wrapper::Get_Current_Caps()->Get_DX8_Caps().PrimitiveMiscCaps & D3DPMISCCAPS_COLORWRITEENABLE)
@@ -3572,11 +3571,10 @@ void W3DVolumetricShadowManager::renderShadows( Bool forceStencilFill )
 		else
 		{
 			//device does not support disabling writes to color buffer so fake it through alpha blending
-			m_pDev->SetRenderState( D3DRS_SRCBLEND, D3DBLEND_ZERO );
-			m_pDev->SetRenderState( D3DRS_DESTBLEND, D3DBLEND_ONE );
-			m_pDev->SetRenderState(D3DRS_ALPHABLENDENABLE , TRUE);
+			Renderer::Set_Blend_Factors(RenderBlend_Zero, RenderBlend_One);
+			Renderer::Set_Alpha_Blend_Enable(true);
 		}
-		m_pDev->SetRenderState( D3DRS_STENCILENABLE, TRUE );
+		Renderer::Set_Stencil_Enable(true);
 	#endif
 		//Any pixels with stencil already set to 128 contains a potential occluder.  If this pixels also has any of the player
 		//color stencil bits also set, it means that it's an occluded player color and we need to NOT render shadows here.  We
@@ -3584,19 +3582,19 @@ void W3DVolumetricShadowManager::renderShadows( Bool forceStencilFill )
 		//If the value of just the potential occluder bit is >= than the combined bits, then we know none of the player color
 		//bits were set and it's okay to render shadow.
 		if (TheW3DShadowManager->getStencilShadowMask() == 0x80808080)
-			m_pDev->SetRenderState( D3DRS_STENCILFUNC,     D3DCMP_NOTEQUAL );	//in this mode, MSB indicates occluded player pixels.
+			Renderer::Set_Stencil_Compare(RenderCompare_NotEqual);	//in this mode, MSB indicates occluded player pixels.
 		else
-			m_pDev->SetRenderState( D3DRS_STENCILFUNC,     D3DCMP_GREATEREQUAL );	//in this mode, multiple bits indicate occluded player pixels.
-		m_pDev->SetRenderState( D3DRS_STENCILREF,      0x80808080 );			//isolate MSB, it's used to indicate pixels containing potential occluders.
-		m_pDev->SetRenderState( D3DRS_STENCILMASK,     TheW3DShadowManager->getStencilShadowMask());	//isolate upper bits containing PotentialOccluderBit|PlayerColorBits
-		m_pDev->SetRenderState( D3DRS_STENCILWRITEMASK,0xffffffff );
-		m_pDev->SetRenderState( D3DRS_STENCILZFAIL, D3DSTENCILOP_KEEP );
-		m_pDev->SetRenderState( D3DRS_STENCILFAIL,  D3DSTENCILOP_KEEP );
-		m_pDev->SetRenderState( D3DRS_STENCILPASS,  D3DSTENCILOP_INCR );
+			Renderer::Set_Stencil_Compare(RenderCompare_GreaterEqual);	//in this mode, multiple bits indicate occluded player pixels.
+		Renderer::Set_Stencil_Ref(0x80808080);			//isolate MSB, it's used to indicate pixels containing potential occluders.
+		Renderer::Set_Stencil_Mask(TheW3DShadowManager->getStencilShadowMask());	//isolate upper bits containing PotentialOccluderBit|PlayerColorBits
+		Renderer::Set_Stencil_Write_Mask(0xffffffff);
+		Renderer::Set_Stencil_ZFail_Op(RenderStencilOp_Keep);
+		Renderer::Set_Stencil_Fail_Op(RenderStencilOp_Keep);
+		Renderer::Set_Stencil_Pass_Op(RenderStencilOp_Increment);
 
 		m_pDev->SetVertexShader(SHADOW_DYNAMIC_VOLUME_FVF);
 
-		m_pDev->SetRenderState(D3DRS_CULLMODE,D3DCULL_CW);
+		Renderer::Set_Cull_Mode(RenderCull_CW);
 //		m_pDev->SetRenderState(D3DRS_ZBIAS,1);	///@todo: See if this helps or makes things worse.
 		//m_pDev->SetRenderState(D3DRS_FILLMODE,D3DFILL_WIREFRAME);
 
@@ -3646,14 +3644,14 @@ void W3DVolumetricShadowManager::renderShadows( Bool forceStencilFill )
 		}
 
 		// change the stencil op to decrement
-		m_pDev->SetRenderState( D3DRS_STENCILPASS,  D3DSTENCILOP_DECRSAT);
+		Renderer::Set_Stencil_Pass_Op(RenderStencilOp_DecrementSaturate);
 
 		//
 		// invert normals of shadow volumes so we can decrement in the
 		// stencil buffer and render
 		//
 
-		m_pDev->SetRenderState(D3DRS_CULLMODE,D3DCULL_CCW);
+		Renderer::Set_Cull_Mode(RenderCull_CCW);
 
 		for (nextVb=TheW3DBufferManager->getNextVertexBuffer(nullptr,W3DBufferManager::VBM_FVF_XYZ);nextVb != nullptr; nextVb=TheW3DBufferManager->getNextVertexBuffer(nextVb,W3DBufferManager::VBM_FVF_XYZ))
 		{
@@ -3682,7 +3680,7 @@ void W3DVolumetricShadowManager::renderShadows( Bool forceStencilFill )
 			nextVb->m_renderTaskList=nullptr;
 		}
 
-		m_pDev->SetRenderState(D3DRS_CULLMODE,D3DCULL_CW);
+		Renderer::Set_Cull_Mode(RenderCull_CW);
 //		m_pDev->SetRenderState(D3DRS_ZBIAS,0);	///@todo: See if this helps or makes things worse.
 		//m_pDev->SetRenderState(D3DRS_FILLMODE,D3DFILL_SOLID);
 
@@ -3698,9 +3696,9 @@ void W3DVolumetricShadowManager::renderShadows( Bool forceStencilFill )
 //		if (numRenderedShadows)
 			renderStencilShadows();
 
-		m_pDev->SetRenderState(D3DRS_SHADEMODE, D3DSHADE_GOURAUD);
-		m_pDev->SetRenderState(D3DRS_ALPHABLENDENABLE , FALSE);
-		m_pDev->SetRenderState(D3DRS_LIGHTING, FALSE);
+		Renderer::Set_Shade_Mode(RenderShade_Gouraud);
+		Renderer::Set_Alpha_Blend_Enable(false);
+		Renderer::Set_Lighting_Enable(false);
 
 		Renderer::Invalidate_Cached_Render_States();
 	}
