@@ -918,10 +918,10 @@ Try improving the fit to vertical surfaces like cliffs.
 		W3DShaderManager::setShader(W3DShaderManager::ST_SHROUD_TEXTURE, 1);
 
 		//modulate with shroud texture
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLORARG1, D3DTA_TEXTURE );	//stage 1 texture
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLORARG2, D3DTA_CURRENT );	//previous stage texture
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_COLOROP,   D3DTOP_MODULATE );
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ALPHAOP,   D3DTOP_MODULATE );
+		Renderer::Set_Texture_Color_Argument(1, 1, RenderTextureArg_Texture);	//stage 1 texture
+		Renderer::Set_Texture_Color_Argument(1, 2, RenderTextureArg_Current);	//previous stage texture
+		Renderer::Set_Texture_Color_Operation(1, RenderTextureOp_Modulate);
+		Renderer::Set_Texture_Alpha_Operation(1, RenderTextureOp_Modulate);
 
 		//Shroud shader uses z-compare of EQUAL which wouldn't work on water because it doesn't
 		//write to the zbuffer.  Change to LESSEQUAL.
