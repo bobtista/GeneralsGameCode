@@ -51,6 +51,9 @@
 #if defined(RTS_HAS_LEGACY_MEDIA)
 #include "MilesAudioDevice/MilesAudioManager.h"
 #endif
+#if defined(GENONLINE)
+#include "../GenOnlineInit.h"
+#endif
 #include "SDL3Device/GameClient/SDL3Keyboard.h"
 #include "SDL3Device/GameClient/SDL3Mouse.h"
 #include "Common/BIGFileSystem.h"
@@ -70,6 +73,36 @@
 extern Mouse *TheMouse;
 extern Keyboard *TheKeyboard;
 
+#if defined(GENONLINE)
+// Same rules as Win32GameEngine::shouldKeepRunningInBackground.
+static Bool shouldKeepRunningInBackground()
+{
+	if (TheNetwork != NULL || TheLAN != NULL)
+	{
+		return TRUE;
+	}
+
+	if (TheGameLogic != NULL)
+	{
+		if (TheGameLogic->isInMultiplayerGame())
+		{
+			return TRUE;
+		}
+
+		if (TheGameLogic->isInGame() && !TheGameLogic->isInShellGame())
+		{
+			return FALSE;
+		}
+	}
+
+	if (GenOnlineServicesManager::GetInstance() != NULL)
+	{
+		return TRUE;
+	}
+
+	return FALSE;
+}
+#endif
 
 SDL3GameEngine::SDL3GameEngine() :
 	m_sdlWindow(NULL),
@@ -113,7 +146,16 @@ void SDL3GameEngine::update()
 				TheLAN->update();
 			}
 
+#if defined(GENONLINE)
+			if (GenOnlineServicesManager::GetInstance() != NULL)
+			{
+				GenOnlineServicesManager::GetInstance()->Tick();
+			}
+
+			if (getQuitting() || shouldKeepRunningInBackground())
+#else
 			if (getQuitting() || TheGameLogic->isInInternetGame() || TheGameLogic->isInLanGame())
+#endif
 			{
 				break;
 			}
