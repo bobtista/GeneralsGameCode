@@ -236,6 +236,18 @@
             }
         },
         {
+            "name": "win32-vcpkg-bgfx-sdl3",
+            "inherits": "win32-vcpkg-bgfx",
+            "displayName": "Windows 32bit VCPKG Release (bgfx, SDL3)",
+            "cacheVariables": {
+                "SAGE_USE_SDL3": "ON",
+                "RTS_BUILD_GENERALS": "OFF",
+                "RTS_BUILD_GENERALS_TOOLS": "OFF",
+                "RTS_BUILD_ZEROHOUR_TOOLS": "OFF",
+                "RTS_BUILD_CORE_TOOLS": "OFF"
+            }
+        },
+        {
             "name": "unix",
             "inherits": "default-vcpkg",
             "hidden": false,
@@ -391,6 +403,14 @@
             "configurePreset": "win32-vcpkg-bgfx",
             "displayName": "Build Windows 32bit VCPKG Release (bgfx)",
             "description": "Build Windows 32bit VCPKG Release (bgfx)",
+            "configuration": "Release",
+            "targets": ["z_generals"]
+        },
+        {
+            "name": "win32-vcpkg-bgfx-sdl3",
+            "configurePreset": "win32-vcpkg-bgfx-sdl3",
+            "displayName": "Build Windows 32bit VCPKG Release (bgfx, SDL3)",
+            "description": "Build Windows 32bit VCPKG Release (bgfx, SDL3)",
             "configuration": "Release",
             "targets": ["z_generals"]
         },
@@ -636,6 +656,19 @@
                 {
                     "type": "build",
                     "name": "win32-vcpkg-bgfx"
+                }
+            ]
+        },
+        {
+            "name": "win32-vcpkg-bgfx-sdl3",
+            "steps": [
+                {
+                    "type": "configure",
+                    "name": "win32-vcpkg-bgfx-sdl3"
+                },
+                {
+                    "type": "build",
+                    "name": "win32-vcpkg-bgfx-sdl3"
                 }
             ]
         },

@@ -325,6 +325,10 @@ if(GGC_RENDER_BACKEND STREQUAL "bgfx")
         bimg
     )
 
+    if(SAGE_USE_SDL3)
+        target_link_libraries(corei_ww3d2 INTERFACE sdl3lib)
+    endif()
+
     if(RTS_BUILD_OPTION_PROFILE_TRACY)
         target_compile_definitions(bgfx PUBLIC BGFX_CONFIG_PROFILER=1)
     endif()

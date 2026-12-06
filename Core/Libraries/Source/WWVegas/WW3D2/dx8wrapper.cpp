@@ -1325,6 +1325,10 @@ static bool GenOnlinePlaceWindowForMode(HWND hwnd, bool windowed, int width, int
 #endif
 void DX8Wrapper::Resize_And_Position_Window()
 {
+#if defined(SAGE_USE_SDL3)
+	// TheSuperHackers @bugfix bobtista 04/12/2026 SDL3 owns the window size, position and fullscreen state, and _Hwnd holds the SDL window.
+	return;
+#endif
 #if defined(GENONLINE)
 	// GenOnline @feature arcticdolphin 01/12/2026 The frame follows the display mode, so the mode can change while the game runs.
 	if (GenOnlinePlaceWindowForMode(_Hwnd, IsWindowed, ResolutionWidth, ResolutionHeight))
