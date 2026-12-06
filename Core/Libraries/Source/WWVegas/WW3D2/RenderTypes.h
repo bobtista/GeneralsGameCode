@@ -64,3 +64,19 @@ enum RenderTextureFilter
     RenderTextureFilter_Linear,
     RenderTextureFilter_Anisotropic
 };
+
+struct RenderMaterialState
+{
+    float diffuse[4];
+    float ambient[4];
+    float specular[4];
+    float emissive[4];
+    float power;
+};
+
+enum RenderMaterialColorSource
+{
+    RenderMaterialColorSource_Material,
+    RenderMaterialColorSource_Color1,
+    RenderMaterialColorSource_Color2
+};

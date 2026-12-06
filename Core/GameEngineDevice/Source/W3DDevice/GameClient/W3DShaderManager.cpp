@@ -2305,7 +2305,7 @@ Int RoadShaderPixelShader::set(Int pass)
 
 	Renderer::Set_Depth_Compare(RenderCompare_LessEqual);
 	Renderer::Set_Depth_Write_Enable(false);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_LIGHTING, FALSE);
+	Renderer::Set_Lighting_Enable(false);
 
 	Renderer::Set_Alpha_Blend_Enable(true);	//blend roads into terrain
 	Renderer::Set_Blend_Factors(RenderBlend_SrcAlpha, RenderBlend_InvSrcAlpha);
@@ -2403,7 +2403,7 @@ Int RoadShader2Stage::set(Int pass)
 
 	Renderer::Set_Depth_Compare(RenderCompare_LessEqual);
 	Renderer::Set_Depth_Write_Enable(false);
-	DX8Wrapper::Set_DX8_Render_State(D3DRS_LIGHTING, FALSE);
+	Renderer::Set_Lighting_Enable(false);
 
 	// Modulate the diffuse color with the texture as lighting comes from diffuse.
 	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_COLORARG1, D3DTA_TEXTURE );
