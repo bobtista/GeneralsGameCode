@@ -158,6 +158,13 @@ if(WIN32)
     )
 endif()
 
+if(GGC_RENDER_BACKEND STREQUAL "bgfx")
+    list(APPEND WWLIB_SRC
+        GgcRuntimeFlags.cpp
+        GgcRuntimeFlags.h
+    )
+endif()
+
 add_library(core_wwlib STATIC)
 set_target_properties(core_wwlib PROPERTIES OUTPUT_NAME wwlib)
 
