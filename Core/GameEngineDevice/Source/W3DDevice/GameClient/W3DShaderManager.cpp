@@ -365,8 +365,6 @@ Bool ScreenBWFilter::postRender(FilterModes mode, Coord2D &scrollDelta,Bool &doE
 
 Int ScreenBWFilter::set(FilterModes mode)
 {
-	HRESULT hr;
-
 	if (mode > FM_NULL_MODE)
 	{
 		//rendering a quad with redirected rendering surface tinted by pixel shader
@@ -418,8 +416,8 @@ Int ScreenBWFilter::set(FilterModes mode)
 		Renderer::Set_Depth_Write_Enable(false);
 		Renderer::Apply_Render_State_Changes();	//force update of view and projection matrices
 
-		hr=DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(m_dwBWPixelShader);
-		DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(0,   D3DXVECTOR4(0.3f, 0.59f, 0.11f, 1.0f), 1);
+		Renderer::Set_Pixel_Shader_Raw(m_dwBWPixelShader);
+		Renderer::Set_Pixel_Shader_Constant(0,   D3DXVECTOR4(0.3f, 0.59f, 0.11f, 1.0f), 1);
 
 		D3DXVECTOR4	color(1.0f,1.0f,1.0f,1.0f);	//multiply color
 
@@ -449,8 +447,8 @@ Int ScreenBWFilter::set(FilterModes mode)
 			color.z = 0.0f;
 		}
 
-		DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(1,   color, 1);
-		DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(2,	D3DXVECTOR4(m_curFadeValue, m_curFadeValue, m_curFadeValue, 1.0f), 1);
+		Renderer::Set_Pixel_Shader_Constant(1,   color, 1);
+		Renderer::Set_Pixel_Shader_Constant(2,	D3DXVECTOR4(m_curFadeValue, m_curFadeValue, m_curFadeValue, 1.0f), 1);
 /*		DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(2,   D3DXVECTOR4(150.0f/255.0f, 150.0f/255.0f, 150.0f/255.0f, 0.0f), 1);
 		DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(3,   D3DXVECTOR4((765.0f/450.0f)/3, (765.0f/450.0f)/3, (765.0f/450.0f)/3, 1.0f), 1);
 		DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(4,   D3DXVECTOR4(0.5f, 0.5f, 0.5f, 0), 1);
@@ -466,7 +464,7 @@ Int ScreenBWFilter::set(FilterModes mode)
 void ScreenBWFilter::reset()
 {
 	Renderer::Bind_Texture_Raw(0, nullptr);	//previously rendered frame inside this texture
-	DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(0);	//turn off pixel shader
+	Renderer::Set_Pixel_Shader_Raw(0);	//turn off pixel shader
 	Renderer::Invalidate_Cached_Render_States();
 }
 
@@ -798,8 +796,7 @@ Int ScreenCrossFadeFilter::set(FilterModes mode)
 		Renderer::Set_Texture(1,nullptr);
 		Renderer::Apply_Render_State_Changes();	//force update of view and projection matrices
 
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+		Renderer::Set_Texture_Address_Mode(0, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
 
 		if (mode == FM_VIEW_CROSSFADE_CIRCLE)
 		{
@@ -811,8 +808,7 @@ Int ScreenCrossFadeFilter::set(FilterModes mode)
 			Renderer::Set_Texture_Alpha_Argument(1, 2, RenderTextureArg_Current);
 			Renderer::Set_Texture_Alpha_Operation(1, RenderTextureOp_Modulate);
 			Renderer::Set_Texture_Coord_Source(1, RenderTexcoordSource_MeshUV, 1);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+			Renderer::Set_Texture_Address_Mode(1, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
 			Renderer::Set_Texture_Mip_Filter(1, RenderTextureFilter_None);
 		}
 
@@ -1274,7 +1270,7 @@ Int FlatShroudTextureShader::set(Int stage)
 		height = 1.0f/(height*shroud->getTextureHeight());
 		D3DXMatrixScaling(&scale, width, height, 1);
 		curView = (inv * offset) * scale;
-		DX8Wrapper::_Set_DX8_Transform((D3DTRANSFORMSTATETYPE )(D3DTS_TEXTURE0+stage), curView);
+		Renderer::Set_Texture_Transform(stage, To_Matrix4x4(curView));
 	}
 	m_stageOfSet=stage;
 	return TRUE;
@@ -1335,7 +1331,9 @@ Int MaskTextureShader::set(Int pass)
 	Renderer::Apply_Render_State_Changes();
 
 	D3DXMATRIX curView;
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, curView);
+	Matrix4x4 viewMatrix;
+	Renderer::Get_Transform(RenderTransform_View, viewMatrix);
+	To_D3DMATRIX(curView, viewMatrix);
 
 	Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_CameraSpacePosition);
 	Renderer::Set_Texture_Transform_Count(0, 2);
@@ -1384,7 +1382,7 @@ Int MaskTextureShader::set(Int pass)
 		curView = ((inv * offset) * scale);
 	}
 
-	DX8Wrapper::_Set_DX8_Transform(D3DTS_TEXTURE0, curView);
+	Renderer::Set_Texture_Transform(0, To_Matrix4x4(curView));
 
 	return TRUE;
 }
@@ -1577,8 +1575,7 @@ Int TerrainShader2Stage::set(Int pass)
 	{
 		case 0:
 			Renderer::Bind_Texture_Raw(0, W3DShaderManager::getShaderTexture(0));
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+			Renderer::Set_Texture_Address_Mode(0, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
 
 			// Modulate the diffuse color with the texture as lighting comes from diffuse.
 			Renderer::Set_Texture_Color_Argument(0, 1, RenderTextureArg_Texture);
@@ -1592,8 +1589,7 @@ Int TerrainShader2Stage::set(Int pass)
 			break;
 		case 1:
 			Renderer::Bind_Texture_Raw(0, W3DShaderManager::getShaderTexture(1));
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+			Renderer::Set_Texture_Address_Mode(0, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
 
 			// Modulate the diffuse color with the texture as lighting comes from diffuse.
 			Renderer::Set_Texture_Color_Argument(0, 1, RenderTextureArg_Texture);
@@ -1611,7 +1607,9 @@ Int TerrainShader2Stage::set(Int pass)
 		case 2:
 			// Noise/cloud pass
 			D3DXMATRIX curView;
-			DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, curView);
+			Matrix4x4 viewMatrix;
+			Renderer::Get_Transform(RenderTransform_View, viewMatrix);
+			To_D3DMATRIX(curView, viewMatrix);
 
 			//these states apply to all noise/cloud combination passes
 			Renderer::Set_Texture_Color_Argument(0, 1, RenderTextureArg_Texture);
@@ -1622,8 +1620,7 @@ Int TerrainShader2Stage::set(Int pass)
 			Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_CameraSpacePosition);
 			// Two output coordinates are used.
 			Renderer::Set_Texture_Transform_Count(0, 2);
-			DX8Wrapper::Set_DX8_Texture_Stage_State(0,  D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-			DX8Wrapper::Set_DX8_Texture_Stage_State(0,  D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+			Renderer::Set_Texture_Address_Mode(0, RenderTextureAddress_Wrap, RenderTextureAddress_Wrap);
 
 			//blend into frame buffer
 			Renderer::Set_Alpha_Blend_Enable(true);
@@ -1639,7 +1636,7 @@ Int TerrainShader2Stage::set(Int pass)
 				Renderer::Bind_Texture_Raw(0, W3DShaderManager::getShaderTexture(2));
 
 				updateNoise1(&curView,&inv);	//update curView with texture matrix
-				DX8Wrapper::_Set_DX8_Transform(D3DTS_TEXTURE0, curView);
+				Renderer::Set_Texture_Transform(0, To_Matrix4x4(curView));
 				//clouds always need bilinear filtering
 				Renderer::Set_Texture_Min_Mag_Filter(0, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
 
@@ -1647,7 +1644,7 @@ Int TerrainShader2Stage::set(Int pass)
 				Renderer::Bind_Texture_Raw(1, W3DShaderManager::getShaderTexture(3));
 
 				updateNoise2(&curView,&inv);
-				DX8Wrapper::_Set_DX8_Transform(D3DTS_TEXTURE1, curView);
+				Renderer::Set_Texture_Transform(1, To_Matrix4x4(curView));
 				//noise always needs point/linear filtering.  Why point!?
 				Renderer::Set_Texture_Min_Mag_Filter(1, RenderTextureFilter_Point, RenderTextureFilter_Linear);
 
@@ -1659,8 +1656,7 @@ Int TerrainShader2Stage::set(Int pass)
 				// Two output coordinates are used.
 				Renderer::Set_Texture_Transform_Count(1, 2);
 
-				DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-				DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+				Renderer::Set_Texture_Address_Mode(1, RenderTextureAddress_Wrap, RenderTextureAddress_Wrap);
 			}
 			else
 			{
@@ -1683,7 +1679,7 @@ Int TerrainShader2Stage::set(Int pass)
 
 				Renderer::Set_Texture_Color_Operation(1, RenderTextureOp_Disable);
 				Renderer::Set_Texture_Alpha_Operation(1, RenderTextureOp_Disable);
-				DX8Wrapper::_Set_DX8_Transform(D3DTS_TEXTURE0, curView);
+				Renderer::Set_Texture_Transform(0, To_Matrix4x4(curView));
 			}
 			break;
 	}
@@ -1719,10 +1715,8 @@ Int TerrainShader8Stage::set(Int pass)
 		//force WW3D2 system to set it's states so it won't later overwrite our custom settings.
 		Renderer::Apply_Render_State_Changes();
 
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-		DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+		Renderer::Set_Texture_Address_Mode(0, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
+		Renderer::Set_Texture_Address_Mode(1, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
 
 		if (TheGlobalData && (TheGlobalData->m_bilinearTerrainTex || TheGlobalData->m_trilinearTerrainTex)) {
 			Renderer::Set_Texture_Min_Mag_Filter(0, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
@@ -1928,10 +1922,8 @@ Int TerrainShaderPixelShader::set(Int pass)
 	Renderer::Bind_Texture_Raw(0, W3DShaderManager::getShaderTexture(0));
 	Renderer::Bind_Texture_Raw(1, W3DShaderManager::getShaderTexture(1));
 
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+	Renderer::Set_Texture_Address_Mode(0, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
+	Renderer::Set_Texture_Address_Mode(1, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
 
 	//tell pixel shader which UV set to use for each stage
 	Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV, 0);
@@ -1955,7 +1947,9 @@ Int TerrainShaderPixelShader::set(Int pass)
 	if (W3DShaderManager::getCurrentShader() >= W3DShaderManager::ST_TERRAIN_BASE_NOISE1)
 	{
 		D3DXMATRIX curView;
-		DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, curView);
+		Matrix4x4 viewMatrix;
+		Renderer::Get_Transform(RenderTransform_View, viewMatrix);
+		To_D3DMATRIX(curView, viewMatrix);
 
 		D3DXMATRIX inv;
 		float det;
@@ -1965,27 +1959,25 @@ Int TerrainShaderPixelShader::set(Int pass)
 		// Two output coordinates are used.
 		Renderer::Set_Texture_Transform_Count(2, 2);
 
-		DX8Wrapper::Set_DX8_Texture_Stage_State(2,  D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(2,  D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+		Renderer::Set_Texture_Address_Mode(2, RenderTextureAddress_Wrap, RenderTextureAddress_Wrap);
 
 		if (W3DShaderManager::getCurrentShader() == W3DShaderManager::ST_TERRAIN_BASE_NOISE12)
 		{
 			//full shader
-			DX8Wrapper::Set_DX8_Texture_Stage_State(3,  D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-			DX8Wrapper::Set_DX8_Texture_Stage_State(3,  D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+			Renderer::Set_Texture_Address_Mode(3, RenderTextureAddress_Wrap, RenderTextureAddress_Wrap);
 			Renderer::Bind_Texture_Raw(2, W3DShaderManager::getShaderTexture(2));
 			Renderer::Bind_Texture_Raw(3, W3DShaderManager::getShaderTexture(3));
-			DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(m_dwBaseNoise2PixelShader);
+			Renderer::Set_Pixel_Shader_Raw(m_dwBaseNoise2PixelShader);
 
 			Renderer::Set_Texture_Min_Mag_Filter(2, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
 
 			Renderer::Set_Texture_Min_Mag_Filter(3, RenderTextureFilter_Point, RenderTextureFilter_Linear);
 
 			terrainShader2Stage.updateNoise1(&curView,&inv);	//update curView with texture matrix
-			DX8Wrapper::_Set_DX8_Transform(D3DTS_TEXTURE2, curView);
+			Renderer::Set_Texture_Transform(2, To_Matrix4x4(curView));
 
 			terrainShader2Stage.updateNoise2(&curView,&inv);	//update curView with texture matrix
-			DX8Wrapper::_Set_DX8_Transform(D3DTS_TEXTURE3, curView);
+			Renderer::Set_Texture_Transform(3, To_Matrix4x4(curView));
 
 			Renderer::Set_Texture_Coord_Source(3, RenderTexcoordSource_CameraSpacePosition);
 			// Two output coordinates are used.
@@ -1994,7 +1986,7 @@ Int TerrainShaderPixelShader::set(Int pass)
 		else
 		{
 			//single noise texture shader
-			DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(m_dwBaseNoise1PixelShader);
+			Renderer::Set_Pixel_Shader_Raw(m_dwBaseNoise1PixelShader);
 
 			if (W3DShaderManager::getCurrentShader() == W3DShaderManager::ST_TERRAIN_BASE_NOISE1)
 			{
@@ -2010,13 +2002,13 @@ Int TerrainShaderPixelShader::set(Int pass)
 				terrainShader2Stage.updateNoise2(&curView,&inv);	//update curView with texture matrix
 				Renderer::Set_Texture_Min_Mag_Filter(2, RenderTextureFilter_Point, RenderTextureFilter_Linear);
 			}
-			DX8Wrapper::_Set_DX8_Transform(D3DTS_TEXTURE2, curView);
+			Renderer::Set_Texture_Transform(2, To_Matrix4x4(curView));
 		}
 	}
 	else
 	{
 		//just base texturing
-		DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(m_dwBasePixelShader);
+		Renderer::Set_Pixel_Shader_Raw(m_dwBasePixelShader);
 	}
 
 	return TRUE;
@@ -2027,7 +2019,7 @@ void TerrainShaderPixelShader::reset()
 	Renderer::Bind_Texture_Raw(2, nullptr);	//release reference to any texture
 	Renderer::Bind_Texture_Raw(3, nullptr);	//release reference to any texture
 
-	DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(0);	//turn off pixel shader
+	Renderer::Set_Pixel_Shader_Raw(0);	//turn off pixel shader
 
 	Renderer::Bind_Texture_Raw(0, nullptr);
 	Renderer::Bind_Texture_Raw(1, nullptr);
@@ -2088,10 +2080,9 @@ Int CloudTextureShader::set(Int stage)
 
 	Renderer::Set_Texture_Coord_Source(stage, RenderTexcoordSource_CameraSpacePosition);
 	Renderer::Set_Texture_Transform_Count(stage, 2);
-	DX8Wrapper::_Set_DX8_Transform((D3DTRANSFORMSTATETYPE )(D3DTS_TEXTURE0+stage), curView);
+	Renderer::Set_Texture_Transform(stage, To_Matrix4x4(curView));
 	Renderer::Set_Texture_Min_Mag_Filter(stage, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(stage, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+	Renderer::Set_Texture_Address_Mode(stage, RenderTextureAddress_Wrap, RenderTextureAddress_Wrap);
 
 	Renderer::Set_Texture_Color_Argument(stage, 1, RenderTextureArg_Texture);
 	Renderer::Set_Texture_Color_Argument(stage, 2, RenderTextureArg_Current);
@@ -2209,18 +2200,20 @@ Int RoadShaderPixelShader::set(Int pass)
 	Renderer::Set_Blend_Factors(RenderBlend_SrcAlpha, RenderBlend_InvSrcAlpha);
 
 	D3DXMATRIX curView;
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, curView);
+	Matrix4x4 viewMatrix;
+	Renderer::Get_Transform(RenderTransform_View, viewMatrix);
+	To_D3DMATRIX(curView, viewMatrix);
 
 	D3DXMATRIX inv;
 	float det;
 	D3DXMatrixInverse(&inv, &det, &curView);
 
 	if (TheGlobalData && TheGlobalData->m_trilinearTerrainTex)
-	{	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MIPFILTER, D3DTEXF_LINEAR);
+	{	Renderer::Set_Texture_Mip_Filter(0, RenderTextureFilter_Linear);
 		Renderer::Set_Texture_Mip_Filter(1, RenderTextureFilter_Linear);
 	}
 	else
-	{	DX8Wrapper::Set_DX8_Texture_Stage_State(0, D3DTSS_MIPFILTER, D3DTEXF_POINT);
+	{	Renderer::Set_Texture_Mip_Filter(0, RenderTextureFilter_Point);
 		Renderer::Set_Texture_Mip_Filter(1, RenderTextureFilter_Point);
 	}
 
@@ -2228,26 +2221,24 @@ Int RoadShaderPixelShader::set(Int pass)
 	// Two output coordinates are used.
 	Renderer::Set_Texture_Transform_Count(1, 2);
 
-	DX8Wrapper::Set_DX8_Texture_Stage_State(1,  D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(1,  D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+	Renderer::Set_Texture_Address_Mode(1, RenderTextureAddress_Wrap, RenderTextureAddress_Wrap);
 
-	DX8Wrapper::Set_DX8_Texture_Stage_State(2,  D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(2,  D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+	Renderer::Set_Texture_Address_Mode(2, RenderTextureAddress_Wrap, RenderTextureAddress_Wrap);
 
 	Renderer::Set_Texture(1,W3DShaderManager::getShaderTexture(1));
 	Renderer::Set_Texture(2,W3DShaderManager::getShaderTexture(2));
 
-	DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(m_dwBaseNoise2PixelShader);
+	Renderer::Set_Pixel_Shader_Raw(m_dwBaseNoise2PixelShader);
 
 	Renderer::Set_Texture_Min_Mag_Filter(1, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
 
 	Renderer::Set_Texture_Min_Mag_Filter(2, RenderTextureFilter_Point, RenderTextureFilter_Linear);
 
 	terrainShader2Stage.updateNoise1(&curView,&inv, false);	//get texture projection matrix
-	DX8Wrapper::_Set_DX8_Transform(D3DTS_TEXTURE1, curView);
+	Renderer::Set_Texture_Transform(1, To_Matrix4x4(curView));
 
 	terrainShader2Stage.updateNoise2(&curView,&inv, false);	//get texture projection matrix
-	DX8Wrapper::_Set_DX8_Transform(D3DTS_TEXTURE2, curView);
+	Renderer::Set_Texture_Transform(2, To_Matrix4x4(curView));
 
 	Renderer::Set_Texture_Coord_Source(2, RenderTexcoordSource_CameraSpacePosition);
 	// Two output coordinates are used.
@@ -2259,7 +2250,7 @@ Int RoadShaderPixelShader::set(Int pass)
 void RoadShaderPixelShader::reset()
 {
 
-	DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(0);	//turn off pixel shader
+	Renderer::Set_Pixel_Shader_Raw(0);	//turn off pixel shader
 
 	Renderer::Set_Texture_Transform_Count(0, 0);
 	Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV, 0);
@@ -2322,7 +2313,9 @@ Int RoadShader2Stage::set(Int pass)
 		{
 			//second texture unit will contain a noise pass
 			D3DXMATRIX curView;
-			DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, curView);
+			Matrix4x4 viewMatrix;
+			Renderer::Get_Transform(RenderTransform_View, viewMatrix);
+			To_D3DMATRIX(curView, viewMatrix);
 
 			D3DXMATRIX inv;
 			float det;
@@ -2337,8 +2330,7 @@ Int RoadShader2Stage::set(Int pass)
 			// Two output coordinates are used.
 			Renderer::Set_Texture_Transform_Count(1, 2);
 
-			DX8Wrapper::Set_DX8_Texture_Stage_State(1,  D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-			DX8Wrapper::Set_DX8_Texture_Stage_State(1,  D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+			Renderer::Set_Texture_Address_Mode(1, RenderTextureAddress_Wrap, RenderTextureAddress_Wrap);
 
 			Renderer::Set_Texture_Color_Argument(1, 1, RenderTextureArg_Texture);
 			Renderer::Set_Texture_Color_Argument(1, 2, RenderTextureArg_Current);
@@ -2354,7 +2346,7 @@ Int RoadShader2Stage::set(Int pass)
 				Renderer::Set_Texture_Min_Mag_Filter(1, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
 
 				terrainShader2Stage.updateNoise1(&curView, &inv, false);	//get texture projection matrix
-				DX8Wrapper::_Set_DX8_Transform(D3DTS_TEXTURE1, curView);
+				Renderer::Set_Texture_Transform(1, To_Matrix4x4(curView));
 			}
 			else
 			{
@@ -2373,7 +2365,7 @@ Int RoadShader2Stage::set(Int pass)
 					terrainShader2Stage.updateNoise2(&curView,&inv, false);	//update curView with texture matrix
 					Renderer::Set_Texture_Min_Mag_Filter(1, RenderTextureFilter_Point, RenderTextureFilter_Linear);
 				}
-				DX8Wrapper::_Set_DX8_Transform(D3DTS_TEXTURE1, curView);
+				Renderer::Set_Texture_Transform(1, To_Matrix4x4(curView));
 			}
 		}
 		else
@@ -2387,7 +2379,9 @@ Int RoadShader2Stage::set(Int pass)
 	{
 		//pass 1, apply additional noise pass
 		D3DXMATRIX curView;
-		DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, curView);
+		Matrix4x4 viewMatrix;
+		Renderer::Get_Transform(RenderTransform_View, viewMatrix);
+		To_D3DMATRIX(curView, viewMatrix);
 
 		D3DXMATRIX inv;
 		float det;
@@ -2407,8 +2401,7 @@ Int RoadShader2Stage::set(Int pass)
 		// Two output coordinates are used.
 		Renderer::Set_Texture_Transform_Count(1, 2);
 
-		DX8Wrapper::Set_DX8_Texture_Stage_State(1,  D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(1,  D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+		Renderer::Set_Texture_Address_Mode(1, RenderTextureAddress_Wrap, RenderTextureAddress_Wrap);
 
 		//Copy alpha channel into stage 1 but mask out color channel by replacing with white.
 		Renderer::Set_Texture_Color_Argument(0, 1, RenderTextureArg_Texture);
@@ -2430,7 +2423,7 @@ Int RoadShader2Stage::set(Int pass)
 		//using road texture as a mask.
 		Renderer::Set_Blend_Factors(RenderBlend_Zero, RenderBlend_SrcColor);
 
-		DX8Wrapper::_Set_DX8_Transform(D3DTS_TEXTURE0, curView);
+		Renderer::Set_Texture_Transform(0, To_Matrix4x4(curView));
 	}
 
 	return TRUE;
@@ -3044,7 +3037,9 @@ Int W3DShaderManager::setShroudTex(Int stage)
 		Renderer::Set_Texture_Alpha_Operation(stage, RenderTextureOp_SelectArg2);
 
 		D3DXMATRIX curView;
-		DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, curView);
+		Matrix4x4 viewMatrix;
+		Renderer::Get_Transform(RenderTransform_View, viewMatrix);
+		To_D3DMATRIX(curView, viewMatrix);
 
 		D3DXMATRIX inv;
 		float det;
@@ -3073,7 +3068,7 @@ Int W3DShaderManager::setShroudTex(Int stage)
 		height = 1.0f/(height*shroud->getTextureHeight());
 		D3DXMatrixScaling(&scale, width, height, 1);
 		curView = (inv * offset) * scale;
-		DX8Wrapper::_Set_DX8_Transform((D3DTRANSFORMSTATETYPE )(D3DTS_TEXTURE0+stage), curView);
+		Renderer::Set_Texture_Transform(stage, To_Matrix4x4(curView));
 		return TRUE;
 	}
 	return FALSE;
@@ -3137,8 +3132,7 @@ Int FlatTerrainShader2Stage::set(Int pass)
 	{
 		case 0:
 
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 0, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+			Renderer::Set_Texture_Address_Mode(0, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
 
 			// Modulate the diffuse color with the texture as lighting comes from diffuse.
 			Renderer::Set_Texture_Color_Argument(0, 1, RenderTextureArg_Texture);
@@ -3159,7 +3153,9 @@ Int FlatTerrainShader2Stage::set(Int pass)
 				if ((shroud=TheTerrainRenderObject->getShroud()) != nullptr)
 				{
 					D3DXMATRIX curView;
-					DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, curView);
+					Matrix4x4 viewMatrix;
+					Renderer::Get_Transform(RenderTransform_View, viewMatrix);
+					To_D3DMATRIX(curView, viewMatrix);
 
 					D3DXMATRIX inv;
 					float det;
@@ -3188,7 +3184,7 @@ Int FlatTerrainShader2Stage::set(Int pass)
 					height = 1.0f/(height*shroud->getTextureHeight());
 					D3DXMatrixScaling(&scale, width, height, 1);
 					curView = (inv * offset) * scale;
-					DX8Wrapper::_Set_DX8_Transform((D3DTRANSFORMSTATETYPE )(D3DTS_TEXTURE0), curView);
+					Renderer::Set_Texture_Transform(0, To_Matrix4x4(curView));
 				}
 			}	else {
 				Renderer::Set_Texture_Color_Operation(0, RenderTextureOp_SelectArg2);
@@ -3196,8 +3192,7 @@ Int FlatTerrainShader2Stage::set(Int pass)
 			}
 			Renderer::Set_Texture_Alpha_Operation(0, RenderTextureOp_Disable);
 
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-			DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+			Renderer::Set_Texture_Address_Mode(1, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
 
 			// Modulate the diffuse color with the texture as lighting comes from diffuse.
 			Renderer::Set_Texture_Color_Argument(1, 1, RenderTextureArg_Texture);
@@ -3212,7 +3207,9 @@ Int FlatTerrainShader2Stage::set(Int pass)
 		case 1:
 			// Noise/cloud pass
 			D3DXMATRIX curView;
-			DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, curView);
+			Matrix4x4 viewMatrix;
+			Renderer::Get_Transform(RenderTransform_View, viewMatrix);
+			To_D3DMATRIX(curView, viewMatrix);
 
 			//these states apply to all noise/cloud combination passes
 			Renderer::Set_Texture_Color_Argument(0, 1, RenderTextureArg_Texture);
@@ -3223,8 +3220,7 @@ Int FlatTerrainShader2Stage::set(Int pass)
 			Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_CameraSpacePosition);
 			// Two output coordinates are used.
 			Renderer::Set_Texture_Transform_Count(0, 2);
-			DX8Wrapper::Set_DX8_Texture_Stage_State(0,  D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-			DX8Wrapper::Set_DX8_Texture_Stage_State(0,  D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+			Renderer::Set_Texture_Address_Mode(0, RenderTextureAddress_Wrap, RenderTextureAddress_Wrap);
 
 			//blend into frame buffer
 			Renderer::Set_Alpha_Blend_Enable(true);
@@ -3239,7 +3235,7 @@ Int FlatTerrainShader2Stage::set(Int pass)
 				//setup cloud pass
 
 				terrainShader2Stage.updateNoise1(&curView,&inv);	//update curView with texture matrix
-				DX8Wrapper::_Set_DX8_Transform(D3DTS_TEXTURE0, curView);
+				Renderer::Set_Texture_Transform(0, To_Matrix4x4(curView));
 				//clouds always need bilinear filtering
 				Renderer::Set_Texture_Min_Mag_Filter(0, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
 				Renderer::Bind_Texture_Raw(0, W3DShaderManager::getShaderTexture(2));
@@ -3247,7 +3243,7 @@ Int FlatTerrainShader2Stage::set(Int pass)
 				//setup noise pass
 
 				terrainShader2Stage.updateNoise2(&curView,&inv);
-				DX8Wrapper::_Set_DX8_Transform(D3DTS_TEXTURE1, curView);
+				Renderer::Set_Texture_Transform(1, To_Matrix4x4(curView));
 				//noise always needs point/linear filtering.  Why point!?
 				Renderer::Set_Texture_Min_Mag_Filter(1, RenderTextureFilter_Point, RenderTextureFilter_Linear);
 
@@ -3259,8 +3255,7 @@ Int FlatTerrainShader2Stage::set(Int pass)
 				// Two output coordinates are used.
 				Renderer::Set_Texture_Transform_Count(1, 2);
 
-				DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-				DX8Wrapper::Set_DX8_Texture_Stage_State( 1, D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+				Renderer::Set_Texture_Address_Mode(1, RenderTextureAddress_Wrap, RenderTextureAddress_Wrap);
 				Renderer::Bind_Texture_Raw(1, W3DShaderManager::getShaderTexture(3));
 			}
 			else
@@ -3284,7 +3279,7 @@ Int FlatTerrainShader2Stage::set(Int pass)
 
 				Renderer::Set_Texture_Color_Operation(1, RenderTextureOp_Disable);
 				Renderer::Set_Texture_Alpha_Operation(1, RenderTextureOp_Disable);
-				DX8Wrapper::_Set_DX8_Transform(D3DTS_TEXTURE0, curView);
+				Renderer::Set_Texture_Transform(0, To_Matrix4x4(curView));
 			}
 			break;
 	}
@@ -3384,8 +3379,7 @@ Int FlatTerrainShaderPixelShader::set(Int pass)
 	Int curStage = 1;
 	// setup terrain [3/31/2003]
 
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0,  D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State(0,  D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+	Renderer::Set_Texture_Address_Mode(0, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
 	Renderer::Set_Texture(0, W3DShaderManager::getShaderTexture(2));
 	Renderer::Set_Texture(1, W3DShaderManager::getShaderTexture(2));
 	//force WW3D2 system to set it's states so it won't later overwrite our custom settings.
@@ -3394,8 +3388,7 @@ Int FlatTerrainShaderPixelShader::set(Int pass)
 
 
 
-	DX8Wrapper::Set_DX8_Texture_Stage_State( curStage, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-	DX8Wrapper::Set_DX8_Texture_Stage_State( curStage, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+	Renderer::Set_Texture_Address_Mode(curStage, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
 	//tell pixel shader which UV set to use for each stage
 	Renderer::Set_Texture_Coord_Source(curStage, RenderTexcoordSource_MeshUV, 0);
 	Renderer::Set_Texture_Transform_Count(curStage, 0);
@@ -3423,7 +3416,9 @@ Int FlatTerrainShaderPixelShader::set(Int pass)
 		//is 1/128 the size of full texture. (assuming 128x128 vid-mem texture).
 		{
 			D3DXMATRIX curView;
-			DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, curView);
+			Matrix4x4 viewMatrix;
+			Renderer::Get_Transform(RenderTransform_View, viewMatrix);
+			To_D3DMATRIX(curView, viewMatrix);
 
 			D3DXMATRIX inv;
 			float det;
@@ -3452,10 +3447,9 @@ Int FlatTerrainShaderPixelShader::set(Int pass)
 			height = 1.0f/(height*shroud->getTextureHeight());
 			D3DXMatrixScaling(&scale, width, height, 1);
 			curView = (inv * offset) * scale;
-			DX8Wrapper::_Set_DX8_Transform((D3DTRANSFORMSTATETYPE )(D3DTS_TEXTURE0+curStage), curView);
+			Renderer::Set_Texture_Transform(curStage, To_Matrix4x4(curView));
 		}
-		DX8Wrapper::Set_DX8_Texture_Stage_State( curStage, D3DTSS_ADDRESSU, D3DTADDRESS_CLAMP);
-		DX8Wrapper::Set_DX8_Texture_Stage_State( curStage, D3DTSS_ADDRESSV, D3DTADDRESS_CLAMP);
+		Renderer::Set_Texture_Address_Mode(curStage, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
 		Renderer::Set_Texture_Min_Mag_Filter(curStage, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
 		Renderer::Bind_Texture_Raw(curStage, shroud->getShroudTexture());
 		curStage++;
@@ -3467,7 +3461,9 @@ Int FlatTerrainShaderPixelShader::set(Int pass)
 	if (doNoise1) {
 		// Cloud pass.
 		D3DXMATRIX curView;
-		DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, curView);
+		Matrix4x4 viewMatrix;
+		Renderer::Get_Transform(RenderTransform_View, viewMatrix);
+		To_D3DMATRIX(curView, viewMatrix);
 
 		D3DXMATRIX inv;
 		float det;
@@ -3477,11 +3473,10 @@ Int FlatTerrainShaderPixelShader::set(Int pass)
 		// Two output coordinates are used.
 		Renderer::Set_Texture_Transform_Count(curStage, 2);
 
-		DX8Wrapper::Set_DX8_Texture_Stage_State(curStage,  D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(curStage,  D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+		Renderer::Set_Texture_Address_Mode(curStage, RenderTextureAddress_Wrap, RenderTextureAddress_Wrap);
 		Renderer::Bind_Texture_Raw(curStage, W3DShaderManager::getShaderTexture(2));
 		terrainShader2Stage.updateNoise1(&curView,&inv);	//update curView with texture matrix
-		DX8Wrapper::_Set_DX8_Transform((D3DTRANSFORMSTATETYPE )(D3DTS_TEXTURE0+curStage), curView);
+		Renderer::Set_Texture_Transform(curStage, To_Matrix4x4(curView));
 		Renderer::Set_Texture_Min_Mag_Filter(curStage, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
 
 		curStage++;
@@ -3493,7 +3488,9 @@ Int FlatTerrainShaderPixelShader::set(Int pass)
 	if (doNoise2)
 	{
 		D3DXMATRIX curView;
-		DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, curView);
+		Matrix4x4 viewMatrix;
+		Renderer::Get_Transform(RenderTransform_View, viewMatrix);
+		To_D3DMATRIX(curView, viewMatrix);
 
 		D3DXMATRIX inv;
 		float det;
@@ -3503,24 +3500,23 @@ Int FlatTerrainShaderPixelShader::set(Int pass)
 		// Two output coordinates are used.
 		Renderer::Set_Texture_Transform_Count(curStage, 2);
 
-		DX8Wrapper::Set_DX8_Texture_Stage_State(curStage,  D3DTSS_ADDRESSU, D3DTADDRESS_WRAP);
-		DX8Wrapper::Set_DX8_Texture_Stage_State(curStage,  D3DTSS_ADDRESSV, D3DTADDRESS_WRAP);
+		Renderer::Set_Texture_Address_Mode(curStage, RenderTextureAddress_Wrap, RenderTextureAddress_Wrap);
 		Renderer::Bind_Texture_Raw(curStage, W3DShaderManager::getShaderTexture(3));
 		terrainShader2Stage.updateNoise2(&curView,&inv);	//update curView with texture matrix
-		DX8Wrapper::_Set_DX8_Transform((D3DTRANSFORMSTATETYPE )(D3DTS_TEXTURE0+curStage), curView);
+		Renderer::Set_Texture_Transform(curStage, To_Matrix4x4(curView));
 		Renderer::Set_Texture_Min_Mag_Filter(curStage, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
 
 		curStage++;
 		if (curStage==1) curStage++;
 	}
 	if (curStage<2) {
-		DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(m_dwBase0PixelShader);
+		Renderer::Set_Pixel_Shader_Raw(m_dwBase0PixelShader);
 	}	else if (curStage==2) {
-		DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(m_dwBasePixelShader);
+		Renderer::Set_Pixel_Shader_Raw(m_dwBasePixelShader);
 	}	else if (curStage==3) {
-		DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(m_dwBaseNoise1PixelShader);
+		Renderer::Set_Pixel_Shader_Raw(m_dwBaseNoise1PixelShader);
 	}else if (curStage==4) {
-		DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(m_dwBaseNoise2PixelShader);
+		Renderer::Set_Pixel_Shader_Raw(m_dwBaseNoise2PixelShader);
 	}
 	DX8Wrapper::_Get_D3D_Device8()->SetRenderState(D3DRS_ALPHABLENDENABLE, false);
 	Renderer::Apply_Render_State_Changes();
@@ -3533,7 +3529,7 @@ void FlatTerrainShaderPixelShader::reset()
 	Renderer::Bind_Texture_Raw(2, nullptr);	//release reference to any texture
 	Renderer::Bind_Texture_Raw(3, nullptr);	//release reference to any texture
 
-	DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(0);	//turn off pixel shader
+	Renderer::Set_Pixel_Shader_Raw(0);	//turn off pixel shader
 
 	Renderer::Bind_Texture_Raw(0, nullptr);
 	Renderer::Bind_Texture_Raw(1, nullptr);

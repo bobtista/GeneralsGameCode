@@ -1770,3 +1770,28 @@ void Renderer::Delete_Pixel_Shader(unsigned long pixel_shader)
 {
     DX8Wrapper::_Get_D3D_Device8()->DeletePixelShader(static_cast<DWORD>(pixel_shader));
 }
+
+void Renderer::Set_Vertex_Shader(unsigned long vertex_shader)
+{
+    DX8Wrapper::Set_Vertex_Shader(static_cast<DWORD>(vertex_shader));
+}
+
+void Renderer::Set_Pixel_Shader(unsigned long pixel_shader)
+{
+    DX8Wrapper::Set_Pixel_Shader(static_cast<DWORD>(pixel_shader));
+}
+
+void Renderer::Set_Pixel_Shader_Raw(unsigned long pixel_shader)
+{
+    DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(static_cast<DWORD>(pixel_shader));
+}
+
+void Renderer::Set_Vertex_Shader_Constant(int reg, const void * data, int count)
+{
+    DX8Wrapper::_Get_D3D_Device8()->SetVertexShaderConstant(reg, data, count);
+}
+
+void Renderer::Set_Pixel_Shader_Constant(int reg, const void * data, int count)
+{
+    DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(reg, data, count);
+}
