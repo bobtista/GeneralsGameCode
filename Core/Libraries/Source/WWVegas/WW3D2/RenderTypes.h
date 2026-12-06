@@ -188,6 +188,27 @@ struct RenderDeviceIdentity
     int pixel_shader_minor;
 };
 
+#if defined(GGC_RENDER_BACKEND_BGFX)
+struct RenderSortedMaterialSnapshot
+{
+    float diffuse[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+    float ambient[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
+    float specular[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+    float emissive[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+    float vertex_color_flags[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+    float lighting_enabled[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+    bool valid = false;
+};
+
+enum RenderSortedDrawFlags
+{
+    RenderSortedDraw_None = 0,
+    RenderSortedDraw_PointGroup = 1 << 0,
+    RenderSortedDraw_Streak = 1 << 1,
+    RenderSortedDraw_Mesh = 1 << 2
+};
+#endif
+
 struct RenderSortedBatchState
 {
     const ShaderClass * shader;
@@ -196,6 +217,12 @@ struct RenderSortedBatchState
     const Matrix4x4 * world;
     const Matrix4x4 * view;
     RenderLightState lights;
+#if defined(GGC_RENDER_BACKEND_BGFX)
+    RenderSortedMaterialSnapshot material_snapshot;
+    unsigned int draw_flags;
+    std::uint64_t resolved_state;
+    bool resolved_state_valid;
+#endif
 };
 
 enum RenderMaterialColorSource
@@ -251,4 +278,109 @@ enum RenderMSAAMode
     RenderMSAAMode_2X,
     RenderMSAAMode_4X,
     RenderMSAAMode_8X
+};
+
+struct RenderTextureLimits
+{
+    unsigned int max_width;
+    unsigned int max_height;
+    unsigned int max_volume_extent;
+    unsigned int max_aspect_ratio;
+};
+
+enum RenderProjectedDecal
+{
+    RenderProjectedDecal_None,
+    RenderProjectedDecal_BlobShadow,
+    RenderProjectedDecal_Additive,
+    RenderProjectedDecal_Alpha,
+    RenderProjectedDecal_Multiply
+};
+
+enum RenderShaderKind
+{
+    RenderShaderKind_Pixel,
+    RenderShaderKind_Vertex
+};
+
+struct RenderWorldProjection
+{
+    float offset_x;
+    float offset_y;
+    float scale_x;
+    float scale_y;
+    float bias_u;
+    float bias_v;
+};
+
+struct RenderGroundMaps
+{
+    TextureClass * cloud_texture;
+    RenderWorldProjection cloud_projection;
+    TextureClass * light_map_texture;
+    RenderWorldProjection light_map_projection;
+};
+
+struct RenderRoadDraw
+{
+    RenderGroundMaps maps;
+    bool trilinear_filtering;
+};
+
+enum RenderTerrainFiltering
+{
+    RenderTerrainFiltering_Point,
+    RenderTerrainFiltering_Bilinear,
+    RenderTerrainFiltering_Trilinear
+};
+
+struct RenderTerrainDraw
+{
+    TextureClass * atlas_texture;
+    RenderGroundMaps maps;
+    RenderTerrainFiltering filtering;
+};
+
+// Opaque handle into the backend resource table. An id of 0 is invalid.
+struct RenderResource
+{
+    std::uint64_t id;
+};
+
+inline bool operator==(const RenderResource & a, const RenderResource & b) { return a.id == b.id; }
+inline bool operator!=(const RenderResource & a, const RenderResource & b) { return a.id != b.id; }
+
+static const RenderResource kInvalidRenderResource = { 0 };
+
+// A single mip level of pixel data. The pitch is 0 for compressed formats.
+struct MipSlice
+{
+    const void * data;
+    unsigned int pitch;
+    unsigned int size_bytes;
+    unsigned short width;
+    unsigned short height;
+};
+
+struct TextureDesc
+{
+    unsigned short width;
+    unsigned short height;
+    WW3DFormat format;
+    unsigned char mip_count;
+    bool is_render_target;
+    const MipSlice * mips;
+};
+
+struct VertexLayoutDesc
+{
+    unsigned int fvf;
+    unsigned int stride;
+};
+
+struct BufferDesc
+{
+    unsigned int size_bytes;
+    VertexLayoutDesc layout;
+    bool dynamic;
 };

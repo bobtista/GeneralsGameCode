@@ -1199,6 +1199,8 @@ void DazzleRenderObjClass::Render_Dazzle(CameraClass* camera)
 	Renderer::Set_View_Identity();
 	Renderer::Set_Transform(RenderTransform_Projection,Matrix4x4(true));
 
+	Renderer::Begin_Effect_Overlay();
+
 	if (halo_poly_count) {
 		Renderer::Set_Index_Buffer(ib_access,dazzle_vertex_count);
 		Renderer::Set_Shader(default_halo_shader);
@@ -1219,6 +1221,8 @@ void DazzleRenderObjClass::Render_Dazzle(CameraClass* camera)
 		Renderer::Set_Texture(0,lensflare->Get_Texture());
 		Renderer::Draw_Triangles(0,lensflare_poly_count,0,vertex_count);
 	}
+
+	Renderer::End_Effect_Overlay();
 
 	Renderer::Set_Transform(RenderTransform_Projection,old_projection_transform);
 	Renderer::Set_Transform(RenderTransform_View,old_view_transform);

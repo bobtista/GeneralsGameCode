@@ -45,6 +45,7 @@
 #include "GameClient/Drawable.h"
 #include "GameClient/ParticleSys.h"
 #include "GameClient/Color.h"
+#include "GameClient/Display.h"
 #include "GameClient/View.h"
 #include "W3DDevice/GameClient/HeightMap.h"
 #include "W3DDevice/GameClient/W3DScene.h"
@@ -111,6 +112,9 @@ RTS3DScene::RTS3DScene()
 #else
 	m_shroudMaterialPass = NEW_REF(W3DShroudMaterialPassClass,());
 #endif
+	m_objectShroudMaterialPass = NEW_REF(W3DShroudMaterialPassClass,());
+	m_objectShroudMaterialPass->enableTransparentObjectPass(TRUE);
+	m_objectShroudMaterialPass->Enable_On_Translucent_Meshes(true);
 
 	m_maskMaterialPass = NEW_REF(W3DMaskMaterialPassClass,());
 	m_customPassMode = SCENE_PASS_DEFAULT;
@@ -216,6 +220,7 @@ RTS3DScene::~RTS3DScene()
 	REF_PTR_RELEASE(m_scratchLight);
 
 	REF_PTR_RELEASE(m_shroudMaterialPass);
+	REF_PTR_RELEASE(m_objectShroudMaterialPass);
 
 	REF_PTR_RELEASE(m_maskMaterialPass);
 
@@ -810,6 +815,23 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 				if (ss <= OBJECTSHROUD_CLEAR)
 				{
 					robj->Render(rinfo);
+					if (draw && draw->isKindOf(KINDOF_STRUCTURE) && Renderer::Requires_Delayed_Object_Shroud_Pass())
+					{
+						rinfo.Push_Override_Flags(RenderInfoClass::RINFO_OVERRIDE_ADDITIONAL_PASSES_ONLY);
+						rinfo.Push_Material_Pass(m_objectShroudMaterialPass);
+						robj->Render(rinfo);
+						rinfo.Pop_Material_Pass();
+						rinfo.Pop_Override_Flags();
+					}
+				}
+				else if (Renderer::Requires_Delayed_Object_Shroud_Pass())
+				{
+					robj->Render(rinfo);
+					rinfo.Push_Override_Flags(RenderInfoClass::RINFO_OVERRIDE_ADDITIONAL_PASSES_ONLY);
+					rinfo.Push_Material_Pass(m_objectShroudMaterialPass);
+					robj->Render(rinfo);
+					rinfo.Pop_Material_Pass();
+					rinfo.Pop_Override_Flags();
 				}
 				else
 				{
@@ -1271,7 +1293,7 @@ void renderStenciledPlayerColor( UnsignedInt color, UnsignedInt stencilRef, Bool
 
 	LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
 
-	if (!m_pDev)
+	if (!m_pDev && !Renderer::Has_Shader_Pipeline())
 		return;	//need device to render anything.
 
 	//draw polygons like this is very inefficient but for only 2 triangles, it's
@@ -1324,7 +1346,74 @@ void renderStenciledPlayerColor( UnsignedInt color, UnsignedInt stencilRef, Bool
 	}
 
 	if (Renderer::Is_Triangle_Draw_Enabled())
-		m_pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANSLITVERTEX));
+	{
+		if (Renderer::Has_Shader_Pipeline())
+		{
+			Renderer::Begin_Effect_Overlay();
+
+			Matrix4x4 view,proj;
+			Matrix4x4 identity(true);
+
+			Renderer::Get_Transform(RenderTransform_View,view);
+			Renderer::Get_Transform(RenderTransform_Projection,proj);
+			Renderer::Set_World_Identity();
+			Renderer::Set_View_Identity();
+			Renderer::Set_Transform(RenderTransform_Projection,identity);
+
+			const Real displayHalfWidth = (Real)TheDisplay->getWidth() * 0.5f;
+			const Real displayHalfHeight = (Real)TheDisplay->getHeight() * -0.5f;
+
+			DynamicVBAccessClass vb(BUFFER_TYPE_DYNAMIC_DX8,dynamic_fvf_type,4);
+			{
+				DynamicVBAccessClass::WriteLockClass lock(&vb);
+				VertexFormatXYZNDUV2 *verts=lock.Get_Formatted_Vertex_Array();
+				if (verts != nullptr)
+				{
+					for (Int i=0; i<4; i++)
+					{
+						verts[i].x=(v[i].p.X / displayHalfWidth) - 1.0f;
+						verts[i].y=(v[i].p.Y / displayHalfHeight) + 1.0f;
+						verts[i].z=0.0f;
+						verts[i].nx=0.0f;
+						verts[i].ny=0.0f;
+						verts[i].nz=1.0f;
+						verts[i].diffuse=v[i].color;
+						verts[i].u1=0.0f;
+						verts[i].v1=0.0f;
+						verts[i].u2=0.0f;
+						verts[i].v2=0.0f;
+					}
+				}
+			}
+
+			DynamicIBAccessClass ib(BUFFER_TYPE_DYNAMIC_DX8,6);
+			{
+				DynamicIBAccessClass::WriteLockClass lock(&ib);
+				unsigned short *indices=lock.Get_Index_Array();
+				if (indices != nullptr)
+				{
+					indices[0]=0;
+					indices[1]=1;
+					indices[2]=2;
+					indices[3]=2;
+					indices[4]=1;
+					indices[5]=3;
+				}
+			}
+
+			Renderer::Set_Vertex_Buffer(vb);
+			Renderer::Set_Index_Buffer(ib,0);
+			Renderer::Draw_Triangles(0,2,0,4);
+			Renderer::Set_Transform(RenderTransform_View,view);
+			Renderer::Set_Transform(RenderTransform_Projection,proj);
+
+			Renderer::End_Effect_Overlay();
+		}
+		else
+		{
+			m_pDev->DrawPrimitiveUP(D3DPT_TRIANGLESTRIP, 2, v, sizeof(_TRANSLITVERTEX));
+		}
+	}
 
 	// turn off the stencil buffer
 	Renderer::Set_Stencil_Enable(false);

@@ -133,6 +133,50 @@ static Real theLightYOffset = 0.07f;
 static Int theFlashCount = 0;
 #endif
 
+static RectClass makeAtlasSafeUVRect(const Image *image)
+{
+	const Region2D *uv = image->getUV();
+	RectClass uvRect(uv->lo.x, uv->lo.y, uv->hi.x, uv->hi.y);
+
+	if (!Renderer::Has_Shader_Pipeline())
+	{
+		return uvRect;
+	}
+
+	if (BitIsSet(image->getStatus(), IMAGE_STATUS_RAW_TEXTURE))
+	{
+		return uvRect;
+	}
+
+	const ICoord2D *textureSize = image->getTextureSize();
+	if (textureSize == nullptr || textureSize->x <= 0 || textureSize->y <= 0)
+	{
+		return uvRect;
+	}
+
+	const bool isAtlasSubRect =
+		uvRect.Left > 0.0f || uvRect.Top > 0.0f ||
+		uvRect.Right < 1.0f || uvRect.Bottom < 1.0f;
+	if (!isAtlasSubRect)
+	{
+		return uvRect;
+	}
+
+	const float halfU = 0.5f / static_cast<float>(textureSize->x);
+	const float halfV = 0.5f / static_cast<float>(textureSize->y);
+	if (uvRect.Width() > halfU * 2.0f)
+	{
+		uvRect.Left += halfU;
+		uvRect.Right -= halfU;
+	}
+	if (uvRect.Height() > halfV * 2.0f)
+	{
+		uvRect.Top += halfV;
+		uvRect.Bottom -= halfV;
+	}
+	return uvRect;
+}
+
 //*****************************************************************************************
 //*****************************************************************************************
 //**** Start Statistical Dump *************************************************************
@@ -960,7 +1004,7 @@ void W3DDisplay::init()
 		WW3D::Set_Collision_Box_Display_Mask(0x00);	///<set to 0xff to make collision boxes visible
 		WW3D::Enable_Static_Sort_Lists(true);
 		WW3D::Set_Thumbnail_Enabled(false);
-		WW3D::Set_Screen_UV_Bias( TRUE );  ///< this makes text look good :)
+		WW3D::Set_Screen_UV_Bias( Renderer::Has_Shader_Pipeline() ? FALSE : TRUE );  ///< this makes text look good :)
 
 		setWindowed( TheGlobalData->m_windowed );
 
@@ -3141,8 +3185,6 @@ void W3DDisplay::drawImage( const Image *image, Int startX, Int startY,
 	// but it not derived on the W3DDisplay
 	// !!
 
-	const Region2D *uv = image->getUV();
-
 	TextureClass *tex = nullptr;
 	if (BitIsSet(image->getStatus(), IMAGE_STATUS_RAW_TEXTURE))
 		tex = (TextureClass *)(image->getRawTextureData());
@@ -3153,7 +3195,7 @@ void W3DDisplay::drawImage( const Image *image, Int startX, Int startY,
 	setup2DRenderState(tex, mode, grayscale);
 
 	RectClass screen_rect(startX,startY,endX,endY);
-	RectClass uv_rect(uv->lo.x,uv->lo.y,uv->hi.x,uv->hi.y);
+	RectClass uv_rect = makeAtlasSafeUVRect(image);
 
 #if defined(GENONLINE)
 	const Bool rotated = BitIsSet( image->getStatus(), IMAGE_STATUS_ROTATED_90_CLOCKWISE );

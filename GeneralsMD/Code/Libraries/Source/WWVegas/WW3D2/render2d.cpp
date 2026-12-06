@@ -737,6 +737,7 @@ void Render2DClass::Render()
 		//special case added to draw grayscale non-alpha blended images.
 		Renderer::Set_Shader(ShaderClass::_PresetOpaqueShader);
 		Renderer::Apply_Render_State_Changes();	//force update of all regular W3D states.
+		Renderer::Set_Grayscale_Mode(true);
 		if (Renderer::Supports_Dot3())
 		{
 			//Override W3D states with customizations for grayscale
@@ -769,8 +770,15 @@ void Render2DClass::Render()
 	Renderer::Set_Transform(RenderTransform_View,view);
 	Renderer::Set_Transform(RenderTransform_Projection,proj);
 	if (IsGrayScale)
+	{
 		ShaderClass::Invalidate();	//force both stages to be reset.
+		Renderer::Set_Grayscale_Mode(false);
+	}
 
+	if (Renderer::Has_Shader_Pipeline())
+	{
+		Renderer::Set_Texture(0, nullptr);
+	}
 }
 
 

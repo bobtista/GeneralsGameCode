@@ -1655,6 +1655,11 @@ void Renderer::Set_Cull_Mode(RenderCull mode)
     DX8Wrapper::Set_DX8_Render_State(D3DRS_CULLMODE, static_cast<unsigned>(mode));
 }
 
+RenderCull Renderer::Get_Cull_Mode()
+{
+    return static_cast<RenderCull>(DX8Wrapper::Get_DX8_Render_State(D3DRS_CULLMODE));
+}
+
 void Renderer::Set_Point_Sprite_Enable(bool enable)
 {
     DX8Wrapper::Set_DX8_Render_State(D3DRS_POINTSPRITEENABLE, enable ? TRUE : FALSE);
@@ -1794,4 +1799,321 @@ void Renderer::Set_Vertex_Shader_Constant(int reg, const void * data, int count)
 void Renderer::Set_Pixel_Shader_Constant(int reg, const void * data, int count)
 {
     DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(reg, data, count);
+}
+
+bool Renderer::Has_Shader_Pipeline()
+{
+    return false;
+}
+
+bool Renderer::Supports_Hardware_Transform_And_Lighting()
+{
+    return DX8Wrapper::Get_Current_Caps()->Support_TnL();
+}
+
+bool Renderer::Supports_Instancing()
+{
+    return false;
+}
+
+bool Renderer::Requires_Delayed_Object_Shroud_Pass()
+{
+    return false;
+}
+
+RenderTextureLimits Renderer::Get_Texture_Limits()
+{
+    const D3DCAPS8 & caps = DX8Wrapper::Get_Current_Caps()->Get_DX8_Caps();
+    RenderTextureLimits limits;
+    limits.max_width = caps.MaxTextureWidth;
+    limits.max_height = caps.MaxTextureHeight;
+    limits.max_volume_extent = caps.MaxVolumeExtent;
+    limits.max_aspect_ratio = caps.MaxTextureAspectRatio;
+    return limits;
+}
+
+void Renderer::Draw_Screen_Multiply_Quad(unsigned color, int x, int y, int width, int height)
+{
+}
+
+bool Renderer::Capture_Back_Buffer_RGBA(unsigned int display_width, unsigned int display_height, unsigned int image_size,
+                                        unsigned char * output_pixels, unsigned int output_capacity,
+                                        unsigned int * output_width, unsigned int * output_height)
+{
+    return false;
+}
+
+bool Renderer::Request_Native_Screen_Shot(const char * path)
+{
+    return false;
+}
+
+void Renderer::Begin_Effect_Overlay()
+{
+}
+
+void Renderer::End_Effect_Overlay()
+{
+}
+
+bool Renderer::Begin_Smudge_Distortion(float tactical_width_fraction, float tactical_height_fraction)
+{
+    return false;
+}
+
+void Renderer::End_Smudge_Distortion()
+{
+}
+
+void Renderer::Begin_Water_Overlay()
+{
+}
+
+void Renderer::End_Water_Overlay()
+{
+}
+
+void Renderer::Set_Grayscale_Mode(bool enable)
+{
+}
+
+void Renderer::Copy_Render_Target_To_Texture(TextureClass * dst_texture, TextureClass * src_render_target)
+{
+}
+
+void Renderer::Begin_Sorted_Batch_Pass()
+{
+}
+
+void Renderer::End_Sorted_Batch_Pass()
+{
+}
+
+void Renderer::Set_Mesh_Render_Active(bool active)
+{
+}
+
+void Renderer::Set_Point_Group_Render_Active(bool active)
+{
+}
+
+void Renderer::Set_Streak_Render_Active(bool active)
+{
+}
+
+bool Renderer::Submit_Rigid_Packet(int index_base_offset, unsigned int start_index, unsigned int primitive_count,
+                                   unsigned int min_vertex_index, unsigned int vertex_count, bool triangle_strip)
+{
+    return false;
+}
+
+bool Renderer::Begin_Instanced_Batch(unsigned int max_instances)
+{
+    return false;
+}
+
+void Renderer::Add_Instance(const Matrix3D & world)
+{
+}
+
+void Renderer::Submit_Instanced_Batch(unsigned int start_index, unsigned int polygon_count,
+                                      unsigned int min_vertex_index, unsigned int vertex_count)
+{
+}
+
+void Renderer::Draw_Terrain(const RenderTerrainDraw & terrain, VertexBufferClass * const * vertex_buffers, unsigned int vertex_buffer_count,
+                            unsigned int polygon_count, unsigned int vertex_count)
+{
+}
+
+void Renderer::Draw_Road(const RenderRoadDraw & road, unsigned int start_index, unsigned int polygon_count,
+                         unsigned int min_vertex_index, unsigned int vertex_count)
+{
+}
+
+void Renderer::Set_Projected_Decal_Mode(RenderProjectedDecal mode)
+{
+}
+
+void Renderer::Set_Shadow_Volume_Shader_Active(bool active)
+{
+}
+
+void Renderer::Apply_Stencil_Shadow_Darken(unsigned shadow_color, unsigned stencil_read_mask, unsigned stencil_ref,
+                                           int x, int y, int width, int height)
+{
+}
+
+void Renderer::Set_Texture_Clamp_Mode(unsigned stage, bool clamp_u, bool clamp_v)
+{
+}
+
+void Renderer::Clear_Texture_Transform(unsigned stage)
+{
+}
+
+void Renderer::Set_World_Texture_Projection(unsigned stage, const RenderWorldProjection & projection)
+{
+}
+
+void Renderer::Clear_Texture_Projection(unsigned stage)
+{
+}
+
+void Renderer::Override_Terrain_Blend(bool enable)
+{
+}
+
+void Renderer::Override_Alpha_Blend_Enable(bool enable)
+{
+}
+
+void Renderer::Override_Blend(RenderBlend src, RenderBlend dest)
+{
+}
+
+void Renderer::Override_Alpha_Test(bool enable, unsigned ref, RenderCompare compare)
+{
+}
+
+void Renderer::Override_Texcoord_Index(unsigned stage, unsigned uv_index)
+{
+}
+
+void Renderer::Set_Shroud_Texture_Pass_Active(bool active, unsigned stage)
+{
+}
+
+void Renderer::Set_Shroud_Texture_Params(float offset_x, float offset_y, float scale_x, float scale_y)
+{
+}
+
+void Renderer::Set_Object_Shroud_Texture_Pass_Active(bool active)
+{
+}
+
+void Renderer::Set_Object_Shroud_Alpha_Mask_Texture(TextureBaseClass * texture)
+{
+}
+
+void Renderer::Capture_Shroud_Texture(TextureClass * dst_texture, const void * pixel_data, unsigned dst_width, unsigned dst_height,
+                                      unsigned src_width, unsigned src_height, unsigned src_x, unsigned src_y,
+                                      unsigned dst_x, unsigned dst_y, unsigned pitch, WW3DFormat format, unsigned border_pixel)
+{
+}
+
+void Renderer::Set_Cloud_Shadow_Params(bool enable, float scroll_x, float scroll_y, float stretch, TextureClass * cloud_texture)
+{
+}
+
+void Renderer::Set_Tree_Vertex_Shader_Active(bool active)
+{
+}
+
+void Renderer::Set_Tree_Shader_Constants(const float sway_table[11][4], const float shroud_offset[4], const float shroud_scale[4])
+{
+}
+
+bool Renderer::Load_Legacy_Shader(const char * path, const unsigned int * declaration, unsigned int usage, RenderShaderKind kind, unsigned long * handle)
+{
+    return false;
+}
+
+void Renderer::Invalidate_Cached_Texture(TextureBaseClass * texture)
+{
+}
+
+void Renderer::Release_Cached_Texture(TextureBaseClass * texture)
+{
+}
+
+RenderResource Renderer::Create_Texture(const TextureDesc & desc)
+{
+    return kInvalidRenderResource;
+}
+
+RenderResource Renderer::Register_Texture_Resource(TextureBaseClass * texture)
+{
+    return kInvalidRenderResource;
+}
+
+RenderResource Renderer::Register_Vertex_Buffer_Resource(VertexBufferClass * vb)
+{
+    return kInvalidRenderResource;
+}
+
+RenderResource Renderer::Register_Index_Buffer_Resource(IndexBufferClass * ib)
+{
+    return kInvalidRenderResource;
+}
+
+void Renderer::Destroy_Resource(RenderResource resource)
+{
+}
+
+bool Renderer::Requires_Legacy_Buffer_Resources()
+{
+    return true;
+}
+
+void Renderer::Set_Sorted_Texture_Array_Page(int page)
+{
+}
+
+bool Renderer::Submit_Sorted_Packet(const RenderSortedBatchState & packet, unsigned int start_index, unsigned int polygon_count,
+                                    unsigned int vertex_count, int array_page)
+{
+    return false;
+}
+
+void Renderer::Submit_Sorted_Draw(const DynamicVBAccessClass & dyn_vb, const DynamicIBAccessClass & dyn_ib,
+                                  unsigned int polygon_count, unsigned int vertex_count)
+{
+}
+
+void Renderer::Upload_Vertex_Buffer_Data(const VertexBufferClass * vb, const void * data, unsigned int size_bytes)
+{
+}
+
+void Renderer::Upload_Index_Buffer_Data(const IndexBufferClass * ib, const void * data, unsigned int size_bytes)
+{
+}
+
+void Renderer::Upload_Vertex_Buffer_Sub_Range(const VertexBufferClass * vb, const void * data, unsigned int start_vertex, unsigned int size_bytes)
+{
+}
+
+void Renderer::Upload_Index_Buffer_Sub_Range(const IndexBufferClass * ib, const void * data, unsigned int start_index, unsigned int size_bytes)
+{
+}
+
+void Renderer::Capture_Dynamic_Vertex_Data(const DynamicVBAccessClass * vba, const void * data, unsigned int size_bytes)
+{
+}
+
+void Renderer::Capture_Dynamic_Index_Data(const DynamicIBAccessClass * iba, const void * data, unsigned int size_bytes)
+{
+}
+
+void * Renderer::Begin_Dynamic_Vertex_Write(const DynamicVBAccessClass * vba, unsigned int size_bytes)
+{
+    return nullptr;
+}
+
+void Renderer::End_Dynamic_Vertex_Write(const DynamicVBAccessClass * vba, const void * data, unsigned int size_bytes)
+{
+}
+
+void * Renderer::Begin_Dynamic_Index_Write(const DynamicIBAccessClass * iba, unsigned int size_bytes)
+{
+    return nullptr;
+}
+
+void Renderer::End_Dynamic_Index_Write(const DynamicIBAccessClass * iba, const void * data, unsigned int size_bytes)
+{
+}
+
+bool Renderer::Needs_Closed_Shadow_Volumes()
+{
+    return false;
 }
