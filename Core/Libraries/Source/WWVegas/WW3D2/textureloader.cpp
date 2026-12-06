@@ -58,7 +58,7 @@
 #include "ddsfile.h"
 #include "bitmaphandler.h"
 #include "WWDebug/wwprofile.h"
-#if defined(GENONLINE)
+#if defined(GENONLINE) && !defined(GGC_RENDER_BACKEND_BGFX)
 #include "GenOnlineD3D8To9.h"
 #endif
 #if defined(GGC_RENDER_BACKEND_BGFX)
@@ -1575,7 +1575,7 @@ void TextureLoadTaskClass::Apply_Missing_Texture()
 	WWASSERT(TextureLoader::Is_DX8_Thread());
 	WWASSERT(!D3DTexture);
 
-#if defined(GENONLINE)
+#if defined(GENONLINE) && !defined(GGC_RENDER_BACKEND_BGFX)
 	// GenOnline @feature arcticdolphin 02/12/2026 The release log names the textures that show the missing texture instead.
 	static unsigned failures = 0;
 	if (GenOnlineD3D8To9ShouldLogFailure(++failures))
