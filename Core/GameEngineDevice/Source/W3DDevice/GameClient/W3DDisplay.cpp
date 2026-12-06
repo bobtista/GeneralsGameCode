@@ -687,7 +687,7 @@ Bool W3DDisplay::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt
 	const UnsignedInt oldHeight = getHeight();
 	const UnsignedInt oldBitDepth = getBitDepth();
 	const Bool oldWindowed = getWindowed();
-#if defined(GENONLINE)
+#if defined(GENONLINE) && !defined(GGC_RENDER_BACKEND_BGFX)
 	// GenOnline @feature arcticdolphin 01/12/2026 The fullscreen mode of settings.client.json comes with every mode change, so it can change while running.
 	const bool oldBorderless = DX8Wrapper::Is_GenOnline_Borderless();
 	DX8Wrapper::Set_GenOnline_Borderless(GenOnlineServicesManager::Settings.Render_UseBorderless());
@@ -721,7 +721,7 @@ Bool W3DDisplay::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt
 	}
 
 	//set back to the original mode.
-#if defined(GENONLINE)
+#if defined(GENONLINE) && !defined(GGC_RENDER_BACKEND_BGFX)
 	DX8Wrapper::Set_GenOnline_Borderless(oldBorderless);
 #endif
 	WW3D::Set_Device_Resolution(oldWidth, oldHeight, oldBitDepth, oldWindowed, true);
@@ -981,7 +981,7 @@ void W3DDisplay::init()
 		{
 			SortingRendererClass::SetMinVertexBufferSize(1);
 		}
-#if defined(GENONLINE)
+#if defined(GENONLINE) && !defined(GGC_RENDER_BACKEND_BGFX)
 		// GenOnline @feature arcticdolphin 02/12/2026 Render backend lines go to the release log, so a tester log shows device and texture failures.
 		DX8Wrapper::Set_GenOnline_Log(genOnlineRenderLog);
 		// GenOnline @feature arcticdolphin 22/11/2026 The render settings of settings.client.json pick the Direct3D backend before it starts.
