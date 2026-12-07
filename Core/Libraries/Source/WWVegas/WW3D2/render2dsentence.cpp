@@ -1848,7 +1848,8 @@ FontCharsClass::Store_GDI_Char (WCHAR ch)
 		left_pad = static_cast<int>(std::ceil(-bounds.origin.x));
 	}
 	int glyph_width = static_cast<int>(std::ceil(bounds.size.width)) + left_pad + PixelOverlap + 1;
-	int advance_width = static_cast<int>(std::ceil(advance.width)) + PixelOverlap;
+	// GenOnline @fix bobtista 07/12/2026 The advance is rounded to the nearest pixel, as GDI reports it, so text is as wide as on Windows.
+	int advance_width = static_cast<int>(std::lround(advance.width)) + PixelOverlap;
 	int char_width = max(1, max(glyph_width, advance_width));
 	int bitmap_height = max(1, CharHeight);
 
@@ -1933,7 +1934,8 @@ FontCharsClass::Store_GDI_Char (WCHAR ch)
 	int left_pad = glyph->bitmap_left < 0 ? -glyph->bitmap_left : 0;
 	int glyph_x = x_origin + left_pad + glyph->bitmap_left;
 	int glyph_right = glyph_x + static_cast<int>(bitmap.width);
-	int advance_width = static_cast<int>((glyph->advance.x + 63) >> 6);
+	// GenOnline @fix bobtista 07/12/2026 The advance is rounded to the nearest pixel, as GDI reports it, so text is as wide as on Windows.
+	int advance_width = static_cast<int>((glyph->advance.x + 32) >> 6);
 	int char_width = max(1, max(x_origin + left_pad + advance_width, glyph_right) + PixelOverlap);
 
 	Update_Current_Buffer(char_width);
