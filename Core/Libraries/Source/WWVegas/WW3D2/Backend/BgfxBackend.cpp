@@ -4148,6 +4148,14 @@ static void SubmitSceneComposite()
                          BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
         g_stats.textureBinds++;
     }
+    // GenOnline @fix bobtista 07/12/2026 Vulkan requires every sampler the shader uses to be bound, so SSAO gets the placeholder texture while it is off.
+    else if (bgfx::isValid(g_uniforms.sSsao) && bgfx::isValid(g_device.defaultWhiteTexture)
+             && bgfx::getRendererType() == bgfx::RendererType::Vulkan)
+    {
+        bgfx::setTexture(3, g_uniforms.sSsao, g_device.defaultWhiteTexture,
+                         BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
+        g_stats.textureBinds++;
+    }
     float postFx2[4];
     GetPostFx2Params(postFx2);
     postFx2[3] = static_cast<float>(g_stats.frameIndex & 1023); // film-grain time seed
@@ -9389,7 +9397,8 @@ static bool DisableInactiveShadowUniformSkip()
 {
     static const bool s_disabled =
         GgcFlags::Enabled(GgcFlag_BgfxDisableInactiveShadowUniformSkip);
-    return s_disabled;
+    // GenOnline @fix bobtista 07/12/2026 Vulkan requires every sampler the shader uses to be bound, so the inactive shadow maps get the placeholder texture.
+    return s_disabled || bgfx::getRendererType() == bgfx::RendererType::Vulkan;
 }
 
 static bool UniformCommandCountersEnabled()
