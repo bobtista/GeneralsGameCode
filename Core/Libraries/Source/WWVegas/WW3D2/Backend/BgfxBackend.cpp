@@ -1119,6 +1119,14 @@ public:
         std::fprintf(stderr, "[bgfx] FATAL code=%d at %s:%u: %s\n",
                      static_cast<int>(code), filePath ? filePath : "?", line, str ? str : "?");
         std::fflush(stderr);
+        // GenOnline @fix bobtista 07/12/2026 bgfx is not safe to continue after a fatal error other than a debug check, and the exception reaches the crash reporter where abort does not.
+        if (code != bgfx::Fatal::DebugCheck)
+        {
+#if defined(_WIN32)
+            RaiseException(0xE0B6F000u | static_cast<DWORD>(code), EXCEPTION_NONCONTINUABLE, 0, nullptr);
+#endif
+            std::abort();
+        }
     }
     void traceVargs(const char * filePath, uint16_t line, const char * format, va_list argList) override
     {
