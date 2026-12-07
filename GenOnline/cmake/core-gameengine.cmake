@@ -270,6 +270,10 @@ macro(genonline_core_gameengine_targets)
             find_package(OpenSSL REQUIRED)
             target_link_libraries(corei_gameengine_public INTERFACE OpenSSL::Crypto)
         endif()
+        # The credential store keeps the GO logins in the macOS keychain.
+        if(APPLE)
+            target_link_libraries(corei_gameengine_public INTERFACE "-framework Security" "-framework CoreFoundation")
+        endif()
 
         target_link_libraries(corei_gameengine_public INTERFACE
             CURL::libcurl
