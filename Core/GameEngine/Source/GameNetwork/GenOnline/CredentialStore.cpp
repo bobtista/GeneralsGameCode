@@ -12,6 +12,11 @@
 #undef Byte
 #include <filesystem>
 #endif
+#if !defined(_WIN32)
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 #include <cstdio>
 #include <mutex>
 #include <vector>
@@ -132,14 +137,12 @@ bool Unprotect(const std::string& blob, std::string& plain, unsigned long& error
 	return true;
 }
 #elif !defined(_WIN32)
-// Protect the file with the Linux secret service. Until then
-// nothing is written and the login stays in memory for this session.
+// Linux has no secret store every desktop and Steam game mode provide, so the document stays plain in a file only the user can read.
 bool Protect(const std::string& plain, std::string& blob, unsigned long& error)
 {
-	(void)plain;
-	(void)blob;
+	blob = plain;
 	error = 0;
-	return false;
+	return true;
 }
 
 bool Unprotect(const std::string& blob, std::string& plain, unsigned long& error)
@@ -248,6 +251,24 @@ Json Merged()
 	return doc;
 }
 
+#if !defined(_WIN32)
+FILE* OpenPrivateFile(const std::string& path)
+{
+	const int descriptor = open(path.c_str(), O_WRONLY | O_CREAT | O_TRUNC, S_IRUSR | S_IWUSR);
+	if (descriptor < 0)
+	{
+		return nullptr;
+	}
+	fchmod(descriptor, S_IRUSR | S_IWUSR);
+	FILE* file = fdopen(descriptor, "wb");
+	if (file == nullptr)
+	{
+		close(descriptor);
+	}
+	return file;
+}
+#endif
+
 bool WriteFile(const Json& doc)
 {
 	if (!pathProvider || fileUnreadable)
@@ -277,7 +298,11 @@ bool WriteFile(const Json& doc)
 		return false;
 	const std::string temp = path + ".tmp";
 	bool saved = false;
+#if !defined(_WIN32)
+	if (FILE* file = OpenPrivateFile(temp))
+#else
 	if (FILE* file = fopen(temp.c_str(), "wb"))
+#endif
 	{
 		saved = fwrite(blob.data(), 1, blob.size(), file) == blob.size();
 		if (fclose(file) != 0)
