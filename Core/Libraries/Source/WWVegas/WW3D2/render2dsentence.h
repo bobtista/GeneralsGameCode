@@ -41,6 +41,16 @@
 #include "WWLib/wwstring.h"
 #include "WWLib/win.h"
 
+#if !defined(_WIN32) && !defined(__APPLE__)
+// GenOnline @fix bobtista 24/07/2026 Forward-declare the FreeType handle
+// types (both are pointers) so this public header does not pull in <ft2build.h>.
+// Consumers of the WW3D2 headers (e.g. GameEngineDevice) do not link FreeType's
+// include directory; the real FreeType headers are included in render2dsentence.cpp
+// where the FT_Library / FT_Face objects are actually used.
+typedef struct FT_LibraryRec_ *FT_Library;
+typedef struct FT_FaceRec_    *FT_Face;
+#endif
+
 /*
 ** FontCharsClass
 */
@@ -49,6 +59,11 @@ class	SurfaceClass;
 //
 //	Private data structures
 //
+// GenOnline @bugfix bobtista 07/08/2026 Width is the glyph bitmap width and
+// Advance is the pen advance. They are equal on Windows, where GDI reports one
+// extent, but differ on backends that must widen the bitmap to fit ink that
+// overhangs the advance. Spacing text by Width there made per-glyph pen advances
+// vary within a proportional font whose digits are actually tabular.
 class FontCharsClassCharDataStruct
 {
 	W3DMPO_CODE(FontCharsClassCharDataStruct)
@@ -58,6 +73,7 @@ public:
 #if defined(GENONLINE)
 	short				LeftOffset; // GenOnline @bugfix arcticdolphin 08/11/2026 Columns of left overhang stored before the glyph origin.
 #endif
+	short				Advance;
 	uint8 *			Buffer;
 };
 
@@ -157,6 +173,10 @@ private:
 	HFONT									GDIFont;
 	uint8 *								GDIBitmapBits;
 	HDC									MemDC;
+#if !defined(_WIN32) && !defined(__APPLE__)
+	FT_Library							FTLibrary;
+	FT_Face								FTFace;
+#endif
 	FontCharsClassCharDataStruct *					ASCIICharArray[256];
 	FontCharsClassCharDataStruct **					UnicodeCharArray;
 	uint16								FirstUnicodeChar;
@@ -355,6 +375,5 @@ private:
 
 	uint16 *										LockedPtr;
 	int													LockedStride;
-	TextureClass *							CurTexture;
 	ShaderClass									Shader;
 };

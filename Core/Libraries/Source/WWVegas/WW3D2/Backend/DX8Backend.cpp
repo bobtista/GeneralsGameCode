@@ -1727,7 +1727,7 @@ void Renderer::Set_Triangle_Draw_Enabled(bool enable)
 bool Renderer::Create_Vertex_Shader(const unsigned int * declaration,
                                       const unsigned int * shader,
                                       unsigned int usage,
-                                      unsigned long * handle)
+                                      DWORD * handle)
 {
     if (handle == nullptr) {
         return false;
@@ -1743,12 +1743,12 @@ bool Renderer::Create_Vertex_Shader(const unsigned int * declaration,
         return false;
     }
 
-    *handle = static_cast<unsigned long>(dx_handle);
+    *handle = static_cast<DWORD>(dx_handle);
     return true;
 }
 
 bool Renderer::Create_Pixel_Shader(const unsigned int * shader,
-                                     unsigned long * handle)
+                                     DWORD * handle)
 {
     if (handle == nullptr) {
         return false;
@@ -1762,31 +1762,31 @@ bool Renderer::Create_Pixel_Shader(const unsigned int * shader,
         return false;
     }
 
-    *handle = static_cast<unsigned long>(dx_handle);
+    *handle = static_cast<DWORD>(dx_handle);
     return true;
 }
 
-void Renderer::Delete_Vertex_Shader(unsigned long vertex_shader)
+void Renderer::Delete_Vertex_Shader(DWORD vertex_shader)
 {
     DX8Wrapper::_Get_D3D_Device8()->DeleteVertexShader(static_cast<DWORD>(vertex_shader));
 }
 
-void Renderer::Delete_Pixel_Shader(unsigned long pixel_shader)
+void Renderer::Delete_Pixel_Shader(DWORD pixel_shader)
 {
     DX8Wrapper::_Get_D3D_Device8()->DeletePixelShader(static_cast<DWORD>(pixel_shader));
 }
 
-void Renderer::Set_Vertex_Shader(unsigned long vertex_shader)
+void Renderer::Set_Vertex_Shader(DWORD vertex_shader)
 {
     DX8Wrapper::Set_Vertex_Shader(static_cast<DWORD>(vertex_shader));
 }
 
-void Renderer::Set_Pixel_Shader(unsigned long pixel_shader)
+void Renderer::Set_Pixel_Shader(DWORD pixel_shader)
 {
     DX8Wrapper::Set_Pixel_Shader(static_cast<DWORD>(pixel_shader));
 }
 
-void Renderer::Set_Pixel_Shader_Raw(unsigned long pixel_shader)
+void Renderer::Set_Pixel_Shader_Raw(DWORD pixel_shader)
 {
     DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(static_cast<DWORD>(pixel_shader));
 }
@@ -2014,7 +2014,7 @@ void Renderer::Set_Tree_Shader_Constants(const float sway_table[11][4], const fl
 {
 }
 
-bool Renderer::Load_Legacy_Shader(const char * path, const unsigned int * declaration, unsigned int usage, RenderShaderKind kind, unsigned long * handle)
+bool Renderer::Load_Legacy_Shader(const char * path, const unsigned int * declaration, unsigned int usage, RenderShaderKind kind, DWORD * handle)
 {
     return false;
 }

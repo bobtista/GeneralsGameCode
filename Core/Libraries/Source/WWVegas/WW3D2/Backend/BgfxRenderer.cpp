@@ -1955,42 +1955,42 @@ void Renderer::Set_Tree_Shader_Constants(const float sway_table[11][4], const fl
     BgfxBackend::Set_Tree_Shader_Constants(sway_table, shroud_offset, shroud_scale);
 }
 
-bool Renderer::Create_Vertex_Shader(const unsigned int * declaration, const unsigned int * shader, unsigned int usage, unsigned long * handle)
+bool Renderer::Create_Vertex_Shader(const unsigned int * declaration, const unsigned int * shader, unsigned int usage, DWORD * handle)
 {
     return BgfxBackend::Create_Vertex_Shader(declaration, shader, usage, handle);
 }
 
-bool Renderer::Create_Pixel_Shader(const unsigned int * shader, unsigned long * handle)
+bool Renderer::Create_Pixel_Shader(const unsigned int * shader, DWORD * handle)
 {
     return BgfxBackend::Create_Pixel_Shader(shader, handle);
 }
 
-bool Renderer::Load_Legacy_Shader(const char * path, const unsigned int * declaration, unsigned int usage, RenderShaderKind kind, unsigned long * handle)
+bool Renderer::Load_Legacy_Shader(const char * path, const unsigned int * declaration, unsigned int usage, RenderShaderKind kind, DWORD * handle)
 {
     return BgfxBackend::Load_Legacy_Shader(path, declaration, usage, To_Bgfx_Shader_Kind(kind), handle);
 }
 
-void Renderer::Delete_Vertex_Shader(unsigned long vertex_shader)
+void Renderer::Delete_Vertex_Shader(DWORD vertex_shader)
 {
     BgfxBackend::Delete_Vertex_Shader(vertex_shader);
 }
 
-void Renderer::Delete_Pixel_Shader(unsigned long pixel_shader)
+void Renderer::Delete_Pixel_Shader(DWORD pixel_shader)
 {
     BgfxBackend::Delete_Pixel_Shader(pixel_shader);
 }
 
-void Renderer::Set_Vertex_Shader(unsigned long vertex_shader)
+void Renderer::Set_Vertex_Shader(DWORD vertex_shader)
 {
     BgfxBackend::Set_Vertex_Shader(vertex_shader);
 }
 
-void Renderer::Set_Pixel_Shader(unsigned long pixel_shader)
+void Renderer::Set_Pixel_Shader(DWORD pixel_shader)
 {
     BgfxBackend::Set_Pixel_Shader(pixel_shader);
 }
 
-void Renderer::Set_Pixel_Shader_Raw(unsigned long pixel_shader)
+void Renderer::Set_Pixel_Shader_Raw(DWORD pixel_shader)
 {
     BgfxBackend::Set_Pixel_Shader(pixel_shader);
 }

@@ -417,9 +417,9 @@ static float TextureArgToTssArg(unsigned value)
     }
 }
 
-static unsigned long AllocateLegacyShaderHandle()
+static DWORD AllocateLegacyShaderHandle()
 {
-    static unsigned long nextHandle = 1;
+    static DWORD nextHandle = 1;
     return nextHandle++;
 }
 
@@ -434,7 +434,7 @@ static bool CoalesceDynamicRangeUploadsEnabled()
     return s_enabled != 0;
 }
 
-static std::unordered_map<unsigned long, RenderBackendLegacyPixelShaderMode> g_legacyPixelShaderModes;
+static std::unordered_map<DWORD, RenderBackendLegacyPixelShaderMode> g_legacyPixelShaderModes;
 
 static void ResetFrameStats()
 {
@@ -14655,7 +14655,7 @@ bool BgfxBackend::Load_Legacy_Shader(const char * path,
                                      const unsigned int * declaration,
                                      unsigned int usage,
                                      RenderBackendShaderKind kind,
-                                     unsigned long * handle)
+                                     DWORD * handle)
 {
     (void)path;
     (void)declaration;
@@ -14672,7 +14672,7 @@ bool BgfxBackend::Load_Legacy_Shader(const char * path,
 bool BgfxBackend::Create_Vertex_Shader(const unsigned int * declaration,
                                        const unsigned int * shader,
                                        unsigned int usage,
-                                       unsigned long * handle)
+                                       DWORD * handle)
 {
     (void)declaration;
     (void)shader;
@@ -14686,7 +14686,7 @@ bool BgfxBackend::Create_Vertex_Shader(const unsigned int * declaration,
 }
 
 bool BgfxBackend::Create_Pixel_Shader(const unsigned int * shader,
-                                      unsigned long * handle)
+                                      DWORD * handle)
 {
     (void)shader;
     if (handle == nullptr) {
@@ -14698,7 +14698,7 @@ bool BgfxBackend::Create_Pixel_Shader(const unsigned int * shader,
 }
 
 bool BgfxBackend::Create_Legacy_Pixel_Shader(RenderBackendLegacyPixelShaderMode mode,
-                                             unsigned long * handle)
+                                             DWORD * handle)
 {
     if (handle == nullptr || mode == RB_LEGACY_PIXEL_SHADER_NONE) {
         return false;
@@ -14709,22 +14709,22 @@ bool BgfxBackend::Create_Legacy_Pixel_Shader(RenderBackendLegacyPixelShaderMode 
     return true;
 }
 
-void BgfxBackend::Delete_Vertex_Shader(unsigned long vertex_shader)
+void BgfxBackend::Delete_Vertex_Shader(DWORD vertex_shader)
 {
     (void)vertex_shader;
 }
 
-void BgfxBackend::Delete_Pixel_Shader(unsigned long pixel_shader)
+void BgfxBackend::Delete_Pixel_Shader(DWORD pixel_shader)
 {
     g_legacyPixelShaderModes.erase(pixel_shader);
 }
 
-void BgfxBackend::Set_Vertex_Shader(unsigned long vertex_shader)
+void BgfxBackend::Set_Vertex_Shader(DWORD vertex_shader)
 {
     (void)vertex_shader;
 }
 
-void BgfxBackend::Set_Pixel_Shader(unsigned long pixel_shader)
+void BgfxBackend::Set_Pixel_Shader(DWORD pixel_shader)
 {
     RenderBackendLegacyPixelShaderMode mode = RB_LEGACY_PIXEL_SHADER_NONE;
     auto it = g_legacyPixelShaderModes.find(pixel_shader);

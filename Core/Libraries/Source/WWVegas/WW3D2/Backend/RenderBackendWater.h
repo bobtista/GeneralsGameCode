@@ -24,8 +24,8 @@ class TextureClass;
 
 struct RenderBackendWaterShaders
 {
-    unsigned long water_pixel_shader;
-    unsigned long river_pixel_shader;
+    DWORD water_pixel_shader;
+    DWORD river_pixel_shader;
     TextureClass * white_texture;
 };
 

@@ -458,19 +458,19 @@ public:
                                     const unsigned int * declaration,
                                     unsigned int usage,
                                     RenderBackendShaderKind kind,
-                                    unsigned long * handle);
+                                    DWORD * handle);
     static bool Create_Vertex_Shader(const unsigned int * declaration,
                                       const unsigned int * shader,
                                       unsigned int usage,
-                                      unsigned long * handle);
+                                      DWORD * handle);
     static bool Create_Pixel_Shader(const unsigned int * shader,
-                                     unsigned long * handle);
+                                     DWORD * handle);
     static bool Create_Legacy_Pixel_Shader(RenderBackendLegacyPixelShaderMode mode,
-                                            unsigned long * handle);
-    static void Delete_Vertex_Shader(unsigned long vertex_shader);
-    static void Delete_Pixel_Shader(unsigned long pixel_shader);
-    static void Set_Vertex_Shader(unsigned long vertex_shader);
-    static void Set_Pixel_Shader(unsigned long pixel_shader);
+                                            DWORD * handle);
+    static void Delete_Vertex_Shader(DWORD vertex_shader);
+    static void Delete_Pixel_Shader(DWORD pixel_shader);
+    static void Set_Vertex_Shader(DWORD vertex_shader);
+    static void Set_Pixel_Shader(DWORD pixel_shader);
 
     // -- Resource creation (asset ingress) ---------------------------
     //

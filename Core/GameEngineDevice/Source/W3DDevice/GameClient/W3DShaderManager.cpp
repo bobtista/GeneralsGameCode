@@ -2982,7 +2982,7 @@ HRESULT W3DShaderManager::LoadAndCreateD3DShader(const char* strFilePath, const 
 	if (getChipset() < DC_GENERIC_PIXEL_SHADER_1_1)
 		return E_FAIL;	//don't allow loading any shaders if hardware can't handle it.
 
-	unsigned long pipelineHandle = 0;
+	DWORD pipelineHandle = 0;
 	if (Renderer::Load_Legacy_Shader(strFilePath, reinterpret_cast<const unsigned int *>(pDeclaration), Usage,
 		ShaderType ? RenderShaderKind_Vertex : RenderShaderKind_Pixel, &pipelineHandle))
 	{

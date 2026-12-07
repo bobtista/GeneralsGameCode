@@ -417,14 +417,14 @@ public:
     static void Set_Tree_Vertex_Shader_Active(bool active);
     static void Set_Tree_Shader_Constants(const float sway_table[11][4], const float shroud_offset[4], const float shroud_scale[4]);
 
-    static bool Create_Vertex_Shader(const unsigned int * declaration, const unsigned int * shader, unsigned int usage, unsigned long * handle);
-    static bool Create_Pixel_Shader(const unsigned int * shader, unsigned long * handle);
-    static bool Load_Legacy_Shader(const char * path, const unsigned int * declaration, unsigned int usage, RenderShaderKind kind, unsigned long * handle);
-    static void Delete_Vertex_Shader(unsigned long vertex_shader);
-    static void Delete_Pixel_Shader(unsigned long pixel_shader);
-    static void Set_Vertex_Shader(unsigned long vertex_shader);
-    static void Set_Pixel_Shader(unsigned long pixel_shader);
-    static void Set_Pixel_Shader_Raw(unsigned long pixel_shader);
+    static bool Create_Vertex_Shader(const unsigned int * declaration, const unsigned int * shader, unsigned int usage, DWORD * handle);
+    static bool Create_Pixel_Shader(const unsigned int * shader, DWORD * handle);
+    static bool Load_Legacy_Shader(const char * path, const unsigned int * declaration, unsigned int usage, RenderShaderKind kind, DWORD * handle);
+    static void Delete_Vertex_Shader(DWORD vertex_shader);
+    static void Delete_Pixel_Shader(DWORD pixel_shader);
+    static void Set_Vertex_Shader(DWORD vertex_shader);
+    static void Set_Pixel_Shader(DWORD pixel_shader);
+    static void Set_Pixel_Shader_Raw(DWORD pixel_shader);
     static void Set_Vertex_Shader_Constant(int reg, const void * data, int count);
     static void Set_Pixel_Shader_Constant(int reg, const void * data, int count);
 };

@@ -56,7 +56,7 @@ static void Fill_White_Texture(TextureClass *texture)
 
 void Create_Water_Shaders(RenderBackendWaterShaders & shaders)
 {
-	unsigned long legacyHandle = 0;
+	DWORD legacyHandle = 0;
 	if (BgfxBackend::Create_Legacy_Pixel_Shader(RB_LEGACY_PIXEL_SHADER_RIVER_WATER, &legacyHandle))
 		shaders.river_pixel_shader = legacyHandle;
 	if (BgfxBackend::Create_Legacy_Pixel_Shader(RB_LEGACY_PIXEL_SHADER_TRAPEZOID_WATER, &legacyHandle))
@@ -161,7 +161,7 @@ static void Set_Noise_Stages(const RenderBackendWaterDraw & water)
 	Set_Noise_Texture_Transform(2, water.noise_projection);
 }
 
-static void Set_Pixel_Shader_With_Reflection(unsigned long pixel_shader)
+static void Set_Pixel_Shader_With_Reflection(DWORD pixel_shader)
 {
 	const float reflectionFactor[4] = { REFLECTION_FACTOR, REFLECTION_FACTOR, REFLECTION_FACTOR, 1.0f };
 	BgfxBackend::Set_Pixel_Shader_Constant(0, &reflectionFactor, 1);
