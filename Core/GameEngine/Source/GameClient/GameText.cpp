@@ -947,7 +947,16 @@ Bool GameTextManager::parseCSF( const Char *filename )
 
 			if ( len )
 			{
+#ifdef _WIN32
 				file->read ( m_tbuffer, len*sizeof(WideChar) );
+#else
+				for (Int i = 0; i < len; ++i)
+				{
+					UnsignedShort ch = 0;
+					file->read(&ch, sizeof(ch));
+					m_tbuffer[i] = static_cast<WideChar>(ch);
+				}
+#endif
 			}
 
 			if ( num == 0 )
@@ -962,7 +971,11 @@ Bool GameTextManager::parseCSF( const Char *filename )
 
 					while ( *ptr )
 					{
+#ifdef _WIN32
 						*ptr = ~*ptr;
+#else
+						*ptr = static_cast<WideChar>(static_cast<UnsignedShort>(~static_cast<UnsignedShort>(*ptr)));
+#endif
 						ptr++;
 					}
 				}
