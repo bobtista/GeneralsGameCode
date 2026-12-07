@@ -9,3 +9,10 @@ if(NOT IS_VS6_BUILD AND NOT GGC_RENDER_BACKEND STREQUAL "bgfx")
     # corei_ww3d2 is declared after this file is included, so the link waits for the end of the directory.
     cmake_language(DEFER CALL target_link_libraries corei_ww3d2 INTERFACE genonline_d3d8to9)
 endif()
+
+# The Linux font renderer reads system fonts through FreeType and Fontconfig.
+if(UNIX AND NOT APPLE)
+    find_package(Freetype REQUIRED)
+    find_package(Fontconfig REQUIRED)
+    cmake_language(DEFER CALL target_link_libraries corei_ww3d2 INTERFACE Freetype::Freetype Fontconfig::Fontconfig)
+endif()

@@ -39,7 +39,7 @@
 #include "Common/MultiplayerSettings.h"
 #include "Common/PlayerTemplate.h"
 #if defined(GENONLINE)
-#include "Common/Version.h"
+#include "Common/version.h"
 #else
 #include "Common/version.h"
 #endif
