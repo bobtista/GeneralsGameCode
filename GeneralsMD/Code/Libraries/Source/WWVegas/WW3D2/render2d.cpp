@@ -738,7 +738,11 @@ void Render2DClass::Render()
 		Renderer::Set_Shader(ShaderClass::_PresetOpaqueShader);
 		Renderer::Apply_Render_State_Changes();	//force update of all regular W3D states.
 		Renderer::Set_Grayscale_Mode(true);
-		if (Renderer::Supports_Dot3())
+		// GenOnline @bugfix bobtista 07/12/2026 A shader pipeline converts to grayscale in its shader and cannot emulate the DOT3 stage setup, so the stages keep the opaque shader.
+		if (Renderer::Has_Shader_Pipeline())
+		{
+		}
+		else if (Renderer::Supports_Dot3())
 		{
 			//Override W3D states with customizations for grayscale
 			Renderer::Set_Texture_Factor(0x80A5CA8E);
