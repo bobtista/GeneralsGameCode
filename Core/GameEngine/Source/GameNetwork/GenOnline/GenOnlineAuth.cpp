@@ -408,7 +408,11 @@ std::string GenOnlineAuthInterface::GetCredentialsFilePath()
 #else
 	const std::wstring file = std::filesystem::path(CredentialsFileName()).wstring();
 #endif
+#if !defined(_WIN32)
+	return (std::filesystem::path(root) / file).string();
+#else
 	return std::filesystem::path(root + L"\\" + file).string();
+#endif
 }
 
 
