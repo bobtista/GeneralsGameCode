@@ -62,6 +62,10 @@
 #include <cmath>
 #include <vector>
 #endif
+#if defined(GENONLINE) && !defined(_WIN32)
+#include <string>
+#include <vector>
+#endif
 
 #if !defined(_WIN32) && !defined(__APPLE__)
 #include <ft2build.h>
@@ -132,6 +136,32 @@ CTFontRef Create_Apple_Font(const char *font_name, int point_size, bool is_bold)
 	return bold_font;
 }
 }
+#endif
+
+#if defined(GENONLINE) && !defined(_WIN32)
+// GenOnline @feature bobtista 07/12/2026 The registered GO UI font files, a fixed array so the bytes a FreeType face reads never move.
+struct UIFontDataStruct
+{
+	std::string Face;
+	int Weight = 0;
+	std::vector<unsigned char> Data;
+#if defined(__APPLE__)
+	CTFontDescriptorRef Descriptor = nullptr;
+#endif
+};
+
+static UIFontDataStruct UIFontData[8];
+static int UIFontDataCount = 0;
+
+#if defined(__APPLE__)
+static CTFontRef Create_Apple_Chars_Font(const char *font_name, int point_size, bool is_bold, int ui_font_index)
+{
+	if (ui_font_index >= 0) {
+		return CTFontCreateWithFontDescriptor(UIFontData[ui_font_index].Descriptor, Apple_Font_Pixel_Size(point_size), nullptr);
+	}
+	return Create_Apple_Font(font_name, point_size, is_bold);
+}
+#endif
 #endif
 ////////////////////////////////////////////////////////////////////////////////////
 //
@@ -1793,7 +1823,11 @@ const FontCharsClassCharDataStruct *
 FontCharsClass::Store_GDI_Char (WCHAR ch)
 {
 #if defined(__APPLE__)
+#if defined(GENONLINE)
+	CTFontRef font = Create_Apple_Chars_Font(GDIFontName.Peek_Buffer(), PointSize, IsBold, UIFontDataIndex);
+#else
 	CTFontRef font = Create_Apple_Font(GDIFontName.Peek_Buffer(), PointSize, IsBold);
+#endif
 	if (font == nullptr) {
 		return nullptr;
 	}
@@ -2210,6 +2244,55 @@ Find_UI_Font_Substitute (const char *font_name)
 	return nullptr;
 }
 
+#if !defined(_WIN32)
+bool
+FontCharsClass::Register_UI_Font_Data (const char *face, int weight, const void *data, int size)
+{
+	if (UIFontDataCount >= (int)ARRAY_SIZE (UIFontData) || face == nullptr || data == nullptr || size <= 0) {
+		return false;
+	}
+
+	UIFontDataStruct &entry = UIFontData[UIFontDataCount];
+	entry.Face = face;
+	entry.Weight = weight;
+	const unsigned char *bytes = static_cast<const unsigned char *>(data);
+	entry.Data.assign (bytes, bytes + size);
+#if defined(__APPLE__)
+	CFDataRef font_data = CFDataCreate (kCFAllocatorDefault, entry.Data.data (), (CFIndex)entry.Data.size ());
+	entry.Descriptor = font_data != nullptr ? CTFontManagerCreateFontDescriptorFromData (font_data) : nullptr;
+	if (font_data != nullptr) {
+		CFRelease (font_data);
+	}
+	if (entry.Descriptor == nullptr) {
+		entry.Data.clear ();
+		return false;
+	}
+#endif
+	++UIFontDataCount;
+	return true;
+}
+
+// The registered file a retail face resolves to, the same face and weight the GDI path asks for, or -1.
+static int
+Find_UI_Font_Data (const char *font_name, bool is_bold)
+{
+	const UIFontSubstituteStruct *ui_font = Find_UI_Font_Substitute (font_name);
+	if (ui_font == nullptr) {
+		return -1;
+	}
+
+	const char *face = is_bold ? UIFontBoldFace : ui_font->Face;
+	const int weight = is_bold ? FW_BOLD : ui_font->Weight;
+	for (int index = 0; index < UIFontDataCount; ++index) {
+		if (stricmp (UIFontData[index].Face.c_str (), face) == 0 && UIFontData[index].Weight == weight) {
+			return index;
+		}
+	}
+
+	return -1;
+}
+#endif
+
 
 #endif
 ////////////////////////////////////////////////////////////////////////////////////
@@ -2228,7 +2311,13 @@ FontCharsClass::Create_GDI_Font (const char *font_name)
 	if (PixelOverlap < 0) PixelOverlap = 0;
 	if (PixelOverlap > 4) PixelOverlap = 4;
 
+#if defined(GENONLINE)
+	UIFontDataIndex = Find_UI_Font_Data(font_name, IsBold);
+	IsUIFont = UIFontDataIndex >= 0;
+	CTFontRef font = Create_Apple_Chars_Font(font_name, PointSize, IsBold, UIFontDataIndex);
+#else
 	CTFontRef font = Create_Apple_Font(font_name, PointSize, IsBold);
+#endif
 	if (font == nullptr) {
 		return false;
 	}
@@ -2254,6 +2343,18 @@ FontCharsClass::Create_GDI_Font (const char *font_name)
 		resolved_name = "Arial";
 	}
 
+#if defined(GENONLINE)
+	UIFontDataIndex = Find_UI_Font_Data(font_name, IsBold);
+	if (UIFontDataIndex >= 0) {
+		const std::vector<unsigned char> &ui_font_data = UIFontData[UIFontDataIndex].Data;
+		if (FT_New_Memory_Face(FTLibrary, ui_font_data.data(), static_cast<FT_Long>(ui_font_data.size()), 0, &FTFace) != 0) {
+			FTFace = nullptr;
+			UIFontDataIndex = -1;
+		}
+	}
+	IsUIFont = UIFontDataIndex >= 0;
+	if (!IsUIFont) {
+#endif
 	FcConfig *config = FcInitLoadConfigAndFonts();
 	FcPattern *pattern = config != nullptr
 		? FcNameParse(reinterpret_cast<const FcChar8 *>(resolved_name))
@@ -2297,6 +2398,9 @@ FontCharsClass::Create_GDI_Font (const char *font_name)
 		FTLibrary = nullptr;
 		return false;
 	}
+#if defined(GENONLINE)
+	}
+#endif
 
 	int font_height = max(1, static_cast<int>(FT_MulDiv(PointSize, 96, 72)));
 	if (FT_Set_Pixel_Sizes(FTFace, 0, static_cast<FT_UInt>(font_height)) != 0) {

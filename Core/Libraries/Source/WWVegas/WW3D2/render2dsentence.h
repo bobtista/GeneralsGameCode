@@ -131,6 +131,10 @@ public:
 #if defined(GENONLINE)
 	// GenOnline @feature arcticdolphin 08/11/2026 Retail UI faces resolve to the registered GO UI font while this is on.
 	static void	Set_UI_Font_Substitution( bool enable );
+#if !defined(_WIN32)
+	// GenOnline @feature bobtista 07/12/2026 Off Windows the GO UI font files register here, and CoreText or FreeType creates the substituted faces from their bytes.
+	static bool	Register_UI_Font_Data( const char *face, int weight, const void *data, int size );
+#endif
 	int	Get_Char_Ascent()			{ return CharAscent; }
 	// GenOnline @tweak arcticdolphin 02/12/2026 The accent room above the capitals, so a label can centre on its capitals.
 	int	Get_Char_Internal_Leading()	{ return CharInternalLeading; }
@@ -185,6 +189,9 @@ private:
 #if defined(GENONLINE)
 	bool									IsUIFont; // GenOnline @bugfix arcticdolphin 08/11/2026 Set when a retail face resolved to the GO UI font.
 	int									CharInternalLeading = 0;
+#if !defined(_WIN32)
+	int									UIFontDataIndex = -1;
+#endif
 #endif
 };
 
