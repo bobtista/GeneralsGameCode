@@ -68,7 +68,6 @@ set(WW3D2_SRC
     font3d.h
     formconv.cpp
     formconv.h
-    FramGrab.cpp
     framgrab.h
     hanim.cpp
     hanim.h
@@ -233,6 +232,10 @@ set(WW3D2_SRC
     ww3dtrig.h
 )
 include(${CMAKE_SOURCE_DIR}/GenOnline/cmake/core-ww3d2.cmake)
+
+if(WIN32)
+    list(APPEND WW3D2_SRC FramGrab.cpp)
+endif()
 
 if(GGC_RENDER_BACKEND STREQUAL "bgfx")
     # Sources only the dx8 backend compiles.

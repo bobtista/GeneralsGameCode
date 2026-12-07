@@ -9,13 +9,18 @@ else()
 endif()
 
 target_link_libraries(z_generals PRIVATE
-    comctl32
-    imm32
-    vfw32
-    winmm
     z_gameenginedevice
     zi_always
 )
+
+if(WIN32)
+    target_link_libraries(z_generals PRIVATE
+        comctl32
+        imm32
+        vfw32
+        winmm
+    )
+endif()
 
 # TODO Originally referred to build host and user, replace with git info perhaps?
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/GeneratedVersion.h
