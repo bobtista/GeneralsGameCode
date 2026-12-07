@@ -50,6 +50,9 @@
 
 #include "Common/AddonCompat.h"
 #include "Common/crc.h"
+#if defined(GENONLINE_PORTABLE_EXE_CRC)
+#include "gitinfo.h"
+#endif
 #include "Common/file.h"
 #include "Common/FileSystem.h"
 #include "Common/GameAudio.h"
@@ -1433,6 +1436,11 @@ UnsignedInt GlobalData::generateExeCRC()
 
 	exeCRC.set(GENERALSMD_104_CD_EXE_CRC);
 	DEBUG_LOG(("Fake EXE CRC is 0x%8.8X", exeCRC.get()));
+
+#elif defined(GENONLINE_PORTABLE_EXE_CRC)
+	// GenOnline @feature bobtista 07/12/2026 The commit stands in for the executable bytes, so builds of one commit for different platforms can join each other.
+	exeCRC.computeCRC(GitSHA1, (Int)strlen(GitSHA1));
+	DEBUG_LOG(("Commit EXE CRC is 0x%8.8X", exeCRC.get()));
 
 #else
 	{
