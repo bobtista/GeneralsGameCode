@@ -623,6 +623,7 @@ void GenOnlineAuthInterface::RegisterSession(std::function<void(int statusCode, 
 	request.vol_serial = GetVolumeSerial();
 	request.exe_crc = TheGlobalData->m_exeCRC;
 	request.ini_crc = TheGlobalData->m_iniCRC;
+	NetworkLog(ELogVerbosity::LOG_RELEASE, "[Session] Lobby check CRCs: exe 0x%08X, ini 0x%08X", request.exe_crc, request.ini_crc);
 	request.anticheat_id = GenOnlinePluginHost::GetAnticheatIdentifier();
 	request.data_archives = GameFolderArchiveNames();
 	const std::string strBody = nlohmann::json(request).dump();
