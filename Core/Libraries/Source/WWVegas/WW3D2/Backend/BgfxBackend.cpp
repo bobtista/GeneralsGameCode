@@ -1392,7 +1392,7 @@ bgfx::ProgramHandle CreateShaderProgram(
     return BGFX_INVALID_HANDLE;
 }
 
-bgfx::RendererType::Enum GetConfiguredRendererType()
+static bgfx::RendererType::Enum GetRequestedRendererType()
 {
     // TheSuperHackers @perf bobtista 03/06/2026 GGC_BGFX_RENDERER selects the bgfx renderer at
     // run time on any platform: dx11/d3d11, dx12/d3d12, vulkan, metal, gl. bgfx's DX11 and
@@ -1432,6 +1432,30 @@ bgfx::RendererType::Enum GetConfiguredRendererType()
 #else
     return bgfx::RendererType::Direct3D11;
 #endif
+}
+
+// GenOnline @fix bobtista 07/12/2026 The build embeds shader bytecode for one shader profile only, and a renderer that cannot load it fails every pipeline and crashes.
+bgfx::RendererType::Enum GetConfiguredRendererType()
+{
+    const bgfx::RendererType::Enum requested = GetRequestedRendererType();
+#if defined(GGC_BGFX_RENDERER_METAL)
+    const bgfx::RendererType::Enum compiled = bgfx::RendererType::Metal;
+    const bool supported = requested == bgfx::RendererType::Metal;
+#elif defined(GGC_BGFX_RENDERER_VULKAN)
+    const bgfx::RendererType::Enum compiled = bgfx::RendererType::Vulkan;
+    const bool supported = requested == bgfx::RendererType::Vulkan;
+#else
+    const bgfx::RendererType::Enum compiled = bgfx::RendererType::Direct3D11;
+    const bool supported = requested == bgfx::RendererType::Direct3D11 || requested == bgfx::RendererType::Direct3D12;
+#endif
+    if (!supported)
+    {
+        std::fprintf(stderr, "[BgfxBackend] Renderer %s has no shaders in this build, using %s.\n",
+                     bgfx::getRendererName(requested), bgfx::getRendererName(compiled));
+        std::fflush(stderr);
+        return compiled;
+    }
+    return requested;
 }
 
 void *GetNativeWindowHandle(void *window)
