@@ -292,6 +292,13 @@ macro(genonline_core_gameengine_targets)
             target_compile_definitions(corei_gameengine_public INTERFACE GENONLINE_ALLOW_UNSIGNED_PLUGINS)
         endif()
 
+        # Builds the executable CRC of the lobby check from the git commit instead of the executable bytes, so builds of one
+        # commit for Windows, macOS and Linux can join each other. The macOS and Linux presets turn it on.
+        option(GENONLINE_PORTABLE_EXE_CRC "Build the executable CRC from the git commit instead of the executable file" OFF)
+        if(GENONLINE_PORTABLE_EXE_CRC)
+            target_compile_definitions(corei_gameengine_public INTERFACE GENONLINE_PORTABLE_EXE_CRC)
+        endif()
+
         # The services a build uses when settings.client.json names none, live, test or dev. Empty leaves it to the release
         # tag (a release candidate uses test, anything else live) and a debug build uses dev.
         set(GENONLINE_ENVIRONMENT "" CACHE STRING "Default services of the build: live, test or dev. Empty follows the release tag.")
