@@ -3359,6 +3359,8 @@ void W3DRoadBuffer::drawRoads(CameraClass * camera, TextureClass *cloudTexture, 
 	#endif
 			if (!wireframe && Renderer::Has_Shader_Pipeline())
 			{
+				// GenOnline @bugfix bobtista 07/12/2026 The road texture is bound by the skipped shader manager pass, so the shader pipeline binds it here.
+				Renderer::Set_Texture(0, W3DShaderManager::getShaderTexture(0));
 				Renderer::Draw_Road(road, 0, m_roadTypes[i].getNumIndices()/3, 0,	m_roadTypes[i].getNumVertices());
 				continue;
 			}
