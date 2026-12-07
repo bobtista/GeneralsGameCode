@@ -10,7 +10,7 @@
     {
       "name": "curl",
       "default-features": false,
-      "features": [ "openssl", "websockets", "http2", "http3", "sspi" ]
+      "features": [ "openssl", "websockets", "http2", "http3", { "name": "sspi", "platform": "windows" } ]
     },
     {
       "name": "gamenetworkingsockets",
