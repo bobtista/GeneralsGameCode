@@ -681,6 +681,9 @@ inline DWORD GetModuleFileNameW(HMODULE, wchar_t *filename, DWORD size)
 #ifndef MB_ICONINFORMATION
 #define MB_ICONINFORMATION 0x00000040
 #endif
+#ifndef MB_TOPMOST
+#define MB_TOPMOST         0x00040000
+#endif
 #ifndef MB_SYSTEMMODAL
 #define MB_SYSTEMMODAL     0x00001000
 #endif
@@ -1468,6 +1471,22 @@ static inline BOOL IsDBCSLeadByte(unsigned char)
 #endif
 
 #define GetCurrentDirectoryA GetCurrentDirectory
+
+static inline DWORD GetEnvironmentVariableA(const char *name, char *buffer, DWORD size)
+{
+    const char *value = getenv(name);
+    if (value == nullptr)
+    {
+        return 0;
+    }
+    const size_t length = strlen(value);
+    if (buffer == nullptr || length + 1 > size)
+    {
+        return static_cast<DWORD>(length + 1);
+    }
+    memcpy(buffer, value, length + 1);
+    return static_cast<DWORD>(length);
+}
 #define DeleteFileA DeleteFile
 
 #ifndef MOVEFILE_REPLACE_EXISTING

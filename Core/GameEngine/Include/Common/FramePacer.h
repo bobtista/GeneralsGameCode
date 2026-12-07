@@ -40,6 +40,7 @@ public:
 
 	void update(); ///< Signal that the app/render update is done and wait for the fps limit if applicable.
 	void reset(); ///< Move the frame timing anchor to now and predict the next update time from the target frame rate. Call after a long blocking operation so its duration does not leak into the next frame delta.
+	void enablePerformanceLog(Bool enable); ///< Enable or disable one-second frame timing CSV output.
 
 	void setFramesPerSecondLimit( Int fps ); ///< Set the update fps limit.
 	Int  getFramesPerSecondLimit() const; ///< Get the update fps limit.
@@ -81,6 +82,9 @@ public:
 
 protected:
 
+	void flushPerformanceLogWindow();
+	void updatePerformanceLog();
+
 	FrameRateLimit m_frameRateLimit;
 
 #if defined(GENONLINE)
@@ -94,6 +98,10 @@ protected:
 
 	Real m_updateTime; ///< Last update delta time in seconds
 	Real m_logicFramePhase; ///< How far the current render step reaches into the current logic frame, ranging 0 to 1.
+	Real m_performanceLogElapsedSeconds;
+	Real m_performanceLogWindowSeconds;
+	Real m_performanceLogWindowMinMs;
+	Real m_performanceLogWindowMaxMs;
 
 	Bool m_enableFpsLimit;
 	Bool m_enableLogicTimeScale;
@@ -110,6 +118,9 @@ protected:
 	Int m_savedMaxFPS; ///< The player's own render limit while an online match applies its limit
 	Bool m_isMatchFpsLimitActive;
 #endif
+	Bool m_enablePerformanceLog;
+	UnsignedInt m_performanceLogFrameCount;
+	UnsignedInt m_performanceLogWindowFrames;
 };
 
 extern FramePacer* TheFramePacer;

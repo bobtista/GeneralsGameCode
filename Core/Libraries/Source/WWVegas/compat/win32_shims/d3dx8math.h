@@ -40,6 +40,16 @@ struct D3DXMATRIX : public D3DMATRIX
 {
 	D3DXMATRIX() {}
 	D3DXMATRIX(CONST D3DMATRIX &mat) : D3DMATRIX(mat) {}
+	D3DXMATRIX(FLOAT f11, FLOAT f12, FLOAT f13, FLOAT f14,
+		FLOAT f21, FLOAT f22, FLOAT f23, FLOAT f24,
+		FLOAT f31, FLOAT f32, FLOAT f33, FLOAT f34,
+		FLOAT f41, FLOAT f42, FLOAT f43, FLOAT f44)
+	{
+		_11 = f11; _12 = f12; _13 = f13; _14 = f14;
+		_21 = f21; _22 = f22; _23 = f23; _24 = f24;
+		_31 = f31; _32 = f32; _33 = f33; _34 = f34;
+		_41 = f41; _42 = f42; _43 = f43; _44 = f44;
+	}
 	FLOAT &operator () (unsigned row, unsigned col) { return m[row][col]; }
 	FLOAT operator () (unsigned row, unsigned col) const { return m[row][col]; }
 	operator FLOAT* () { return &_11; }
@@ -85,4 +95,14 @@ inline D3DXMATRIX * D3DXMatrixIdentity(D3DXMATRIX *out)
 inline FLOAT D3DXVec4Dot(CONST D3DXVECTOR4 *a, CONST D3DXVECTOR4 *b)
 {
 	return a->x * b->x + a->y * b->y + a->z * b->z + a->w * b->w;
+}
+
+inline D3DXVECTOR4 * D3DXVec4Transform(D3DXVECTOR4 *out, CONST D3DXVECTOR4 *v, CONST D3DXMATRIX *m)
+{
+	const FLOAT x = v->x, y = v->y, z = v->z, w = v->w;
+	out->x = x * m->m[0][0] + y * m->m[1][0] + z * m->m[2][0] + w * m->m[3][0];
+	out->y = x * m->m[0][1] + y * m->m[1][1] + z * m->m[2][1] + w * m->m[3][1];
+	out->z = x * m->m[0][2] + y * m->m[1][2] + z * m->m[2][2] + w * m->m[3][2];
+	out->w = x * m->m[0][3] + y * m->m[1][3] + z * m->m[2][3] + w * m->m[3][3];
+	return out;
 }
