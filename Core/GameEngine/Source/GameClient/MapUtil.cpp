@@ -682,6 +682,15 @@ Bool MapCache::loadMapsFromDisk( const AsciiString &mapDir, Bool isOfficial, Boo
 		FileInfo fileInfo;
 		AsciiString filepathLower = *filepathIt;
 		filepathLower.toLower();
+#ifndef _WIN32
+		// GenOnline @bugfix bobtista 05/12/2026 Key the cache with single '/' separators like MapCache::findMap, so archive paths that mix or repeat separators still match.
+		{
+			std::string normalized(filepathLower.str());
+			std::replace(normalized.begin(), normalized.end(), '\\', '/');
+			normalized.erase(std::unique(normalized.begin(), normalized.end(), [](char a, char b) { return a == '/' && b == '/'; }), normalized.end());
+			filepathLower.set(normalized.c_str());
+		}
+#endif
 
 		const char *szFilenameLower = getLastPathSeparator(filepathLower.str());
 		if (!szFilenameLower)
@@ -1370,6 +1379,16 @@ Bool isOfficialMap( AsciiString mapName )
 const MapMetaData *MapCache::findMap(AsciiString mapName)
 {
 	mapName.toLower();
+	// GenOnline @bugfix bobtista 11/07/2026 Map names from other platforms can use either separator, so they are converted to the separator the cache keys use.
+	{
+		std::string normalized(mapName.str());
+#ifdef _WIN32
+		std::replace(normalized.begin(), normalized.end(), '/', '\\');
+#else
+		std::replace(normalized.begin(), normalized.end(), '\\', '/');
+#endif
+		mapName.set(normalized.c_str());
+	}
 	MapCache::iterator it = find(mapName);
 	if (it == end())
 		return nullptr;
