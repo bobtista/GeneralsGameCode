@@ -620,14 +620,22 @@ SaveResult GameState::saveGame( AsciiString filename, UnicodeString desc,
 	{
 
 		// close and discard the partial file
-		xferSave.close();
+		try { xferSave.close(); } catch( ... ) {}
 		DeleteFile( tempPath.str() );
 		return SaveResult( SC_ERROR, filename );
 
 	}
 
-	// close the file
-	xferSave.close();
+	// close the file, a failed final write means the temp file is incomplete
+	try
+	{
+		xferSave.close();
+	}
+	catch( ... )
+	{
+		DeleteFile( tempPath.str() );
+		return SaveResult( SC_ERROR, filename );
+	}
 
 #ifdef _WIN32
 	const Bool moved = MoveFileEx( tempPath.str(), filepath.str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH ) != 0;
