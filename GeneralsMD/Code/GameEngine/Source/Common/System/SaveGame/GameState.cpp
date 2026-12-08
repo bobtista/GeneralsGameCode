@@ -583,10 +583,14 @@ SaveResult GameState::saveGame( AsciiString filename, UnicodeString desc,
 	{
 		xferSave.setPurpose( XFER_PURPOSE_CHECKPOINT );
 	}
+	// write to a temp file and move it into place only once complete, so a failed or interrupted
+	// save never leaves a truncated file behind or clobbers the previous good one
+	AsciiString tempPath = filepath;
+	tempPath.concat( ".tmp" );
 	try {
-		xferSave.open( filepath );
+		xferSave.open( tempPath );
 	} catch(...) {
-		DEBUG_LOG(( "Error opening file '%s'", filepath.str() ));
+		DEBUG_LOG(( "Error opening file '%s'", tempPath.str() ));
 		return SaveResult( SC_UNABLE_TO_OPEN_FILE, filename );
 	}
 
@@ -615,14 +619,27 @@ SaveResult GameState::saveGame( AsciiString filename, UnicodeString desc,
 	catch( ... )
 	{
 
-		// close the file and get out of here
+		// close and discard the partial file
 		xferSave.close();
+		DeleteFile( tempPath.str() );
 		return SaveResult( SC_ERROR, filename );
 
 	}
 
 	// close the file
 	xferSave.close();
+
+#ifdef _WIN32
+	const Bool moved = MoveFileEx( tempPath.str(), filepath.str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH ) != 0;
+#else
+	const Bool moved = rename( tempPath.str(), filepath.str() ) == 0;
+#endif
+	if( !moved )
+	{
+		DEBUG_CRASH(( "GameState::saveGame - Unable to move '%s' to '%s'", tempPath.str(), filepath.str() ));
+		DeleteFile( tempPath.str() );
+		return SaveResult( SC_ERROR, filename );
+	}
 
 	return SaveResult( SC_OK, filename );
 
