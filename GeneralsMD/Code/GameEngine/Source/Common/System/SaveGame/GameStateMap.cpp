@@ -71,6 +71,32 @@ GameStateMap::~GameStateMap()
 }
 
 // ------------------------------------------------------------------------------------------------
+/** Concurrent client instances share the save directory, so each one extracts the embedded map to
+	* its own "<name>_i<id>.map" scratch file, the name clearScratchPadMaps treats as ours */
+// ------------------------------------------------------------------------------------------------
+static AsciiString instanceScratchMapName( const AsciiString& path )
+{
+	AsciiString base = path;
+	if( base.endsWithNoCase( ".map" ) )
+		base.truncateBy( 4 );
+
+	// drop a suffix from an earlier instance so names don't grow on every save and load
+	const char *s = base.reverseFind( '_' );
+	if( s != nullptr && s[1] == 'i' && s[2] != 0 )
+	{
+		const char *d = s + 2;
+		while( *d >= '0' && *d <= '9' )
+			++d;
+		if( *d == 0 )
+			base.truncateBy( (Int)strlen( s ) );
+	}
+
+	AsciiString out;
+	out.format( "%s_i%u.map", base.str(), rts::ClientInstance::getInstanceId() );
+	return out;
+}
+
+// ------------------------------------------------------------------------------------------------
 /** Embed the pristine map into the xfer stream */
 // ------------------------------------------------------------------------------------------------
 static void embedPristineMap( AsciiString map, Xfer *xfer )
@@ -406,6 +432,7 @@ void GameStateMap::xfer( Xfer *xfer )
 												 saveGameInfo->saveGameMapName.str()) );
 			throw SC_INVALID_DATA;
 		}
+		saveGameInfo->saveGameMapName = instanceScratchMapName( saveGameInfo->saveGameMapName );
 
 		// set this map as the map to load in the global data
 		TheWritableGlobalData->m_mapName = saveGameInfo->saveGameMapName;
