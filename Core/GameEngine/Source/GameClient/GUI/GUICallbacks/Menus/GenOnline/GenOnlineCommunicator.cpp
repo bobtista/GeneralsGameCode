@@ -3448,10 +3448,12 @@ WindowMsgHandledType GenOnlineBuddyOverlayInput(GameWindow *window, UnsignedInt 
 		return MSG_HANDLED;
 	case GWM_RIGHT_UP:
 	{
-		// A right click on a player opens the same action menu as a left click.
+		// A friend without a row button, such as an offline friend, is only a direct conversation row keyed by the user id of the friend.
 		closeMenu();
 		const Hit *hit = hitAt(mouse->pos.x, mouse->pos.y);
-		if (hit != nullptr && (hit->kind == HIT_ROW || hit->kind == HIT_BUTTON) && hit->user > 0)
+		const Bool playerHit = hit != nullptr && (hit->kind == HIT_ROW || hit->kind == HIT_BUTTON
+			|| (hit->kind == HIT_CONVERSATION && !GenOnlineRealtime::IsGroupConversationKey(hit->user)));
+		if (playerHit && hit->user > 0)
 		{
 			openMenu(hit->user, mouse->pos.x, mouse->pos.y, hit->group);
 		}
