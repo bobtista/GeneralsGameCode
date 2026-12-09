@@ -185,6 +185,10 @@ public:
 private:
 	void ApplyClipPlanes();
 	void ReleaseShadersAndStateBlocks();
+	bool PrepareGammaPass(const D3DSURFACE_DESC &BackBufferDesc);
+	void ApplyGammaPass();
+	void ReleaseGammaPass();
+	unsigned int GammaPassRefCount() const;
 	HRESULT CopySurfaceRect(Direct3DSurface8 *Source, const RECT &SourceRect, Direct3DSurface8 *Destination, const RECT &DestinationRect);
 
 	Direct3D8 *const D3D;
@@ -208,6 +212,16 @@ private:
 	// Store shader handles and state block tokens so they can be destroyed later to mirror D3D8 behavior
 	std::unordered_set<DWORD> PixelShaderHandles, VertexShaderHandles, StateBlockTokens;
 	unsigned int VertexShaderAndDeclarationCount = 0;
+
+	// Present draws the gamma ramp over the back buffer instead of handing it to the hardware.
+	D3DGAMMARAMP GammaRamp = {};
+	bool GammaRampIsIdentity = true;
+	bool GammaRampChanged = false;
+	bool GammaPassUnsupported = false;
+	IDirect3DPixelShader9 *GammaShader = nullptr;
+	IDirect3DTexture9 *GammaRampTexture = nullptr;
+	IDirect3DTexture9 *GammaSceneTexture = nullptr;
+	IDirect3DStateBlock9 *GammaStateBlock = nullptr;
 };
 
 class Direct3DSwapChain8 : public IDirect3DSwapChain8, public AddressLookupTableObject

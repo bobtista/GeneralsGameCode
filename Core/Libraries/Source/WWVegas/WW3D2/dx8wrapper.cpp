@@ -286,6 +286,11 @@ bool DX8Wrapper::Is_GenOnline_Borderless()
 	return GenOnlineD3D8To9IsBorderless();
 }
 
+bool DX8Wrapper::Is_GenOnline_Shader_Gamma()
+{
+	return GenOnlineD3D8To9IsEnabled();
+}
+
 void DX8Wrapper::Apply_GenOnline_VSync()
 {
 	// Windowed D3D8 only waits for the vertical blank with the copy swap, which cannot multisample, so antialiasing keeps the immediate present.

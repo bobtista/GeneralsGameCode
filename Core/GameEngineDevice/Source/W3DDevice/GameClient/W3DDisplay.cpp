@@ -748,8 +748,14 @@ void W3DDisplay::getDisplayModeDescription(Int modeIndex, Int *xres, Int *yres, 
 
 void W3DDisplay::setGamma(Real gamma, Real bright, Real contrast, Bool calibrate)
 {
+#if defined(GENONLINE) && !defined(GGC_RENDER_BACKEND_BGFX)
+	// GenOnline @bugfix arcticdolphin 07/12/2026 The D3D9Ex backend changes only the game picture, so a window takes the brightness too.
+	if (m_windowed && !DX8Wrapper::Is_GenOnline_Shader_Gamma())
+		return;
+#else
 	if (m_windowed)
 		return;	//we don't allow gamma to change in window because it would affect desktop.
+#endif
 
 	Renderer::Set_Gamma(gamma,bright,contrast,calibrate, false);
 }
@@ -813,16 +819,13 @@ Bool W3DDisplay::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt
 		WW3DAssetManager::Get_Instance()->Free_All_FontChars_Glyph_Caches();
 
 #if defined(GENONLINE)
-		// GenOnline @feature arcticdolphin 01/12/2026 The window moved, so the cursor clip follows it, and a fullscreen display takes the gamma again.
+		// GenOnline @feature arcticdolphin 01/12/2026 The window moved, so the cursor clip follows it, and the display takes the gamma again where setGamma allows it.
 		setWindowed(windowed);
 		if (TheMouse != nullptr)
 		{
 			TheMouse->refreshCursorCapture();
 		}
-		if (!windowed)
-		{
-			setGamma(TheGlobalData->m_displayGamma, 0.0f, 1.0f, FALSE);
-		}
+		setGamma(TheGlobalData->m_displayGamma, 0.0f, 1.0f, FALSE);
 #endif
 		return TRUE;
 	}
