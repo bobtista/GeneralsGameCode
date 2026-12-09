@@ -4292,6 +4292,13 @@ void BgfxBackend::Initialize(void * hwnd, int /*width*/, int /*height*/)
     pd.context = nullptr;
     pd.backBuffer = nullptr;
     pd.backBufferDS = nullptr;
+#if defined(SAGE_USE_SDL3) && defined(__linux__)
+    // bgfx reads nwh and ndt as X11 handles unless told otherwise, so a Wayland surface crashes in libX11.
+    if (pd.nwh != nullptr && pd.nwh == SDL_GetPointerProperty(SDL_GetWindowProperties(static_cast<SDL_Window *>(g_device.window)), SDL_PROP_WINDOW_WAYLAND_SURFACE_POINTER, NULL))
+    {
+        pd.type = bgfx::NativeWindowHandleType::Wayland;
+    }
+#endif
     bgfx::setPlatformData(pd);
 
     bgfx::Init initArgs;
