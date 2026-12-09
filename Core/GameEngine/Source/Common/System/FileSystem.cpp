@@ -337,6 +337,17 @@ Bool FileSystem::isLooseFileExcluded(const Char *filename) const
 	return m_excludedPaths.matchesPath(filename);
 }
 
+Bool FileSystem::isGenOnlineMenuFile(const Char *filename) const
+{
+	// A loose file wins over every archive in openFile, so it is never a GO menu file.
+	if (TheLocalFileSystem != nullptr && !isLooseFileExcluded(filename) && TheLocalFileSystem->doesFileExist(filename))
+	{
+		return FALSE;
+	}
+
+	return TheArchiveFileSystem != nullptr && TheArchiveFileSystem->isGenOnlineMenuFile(filename);
+}
+
 #endif
 //============================================================================
 // FileSystem::FileSystem

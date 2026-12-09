@@ -1358,8 +1358,14 @@ Int GameWindowManager::winScaleLayoutFontSize(Int pointSize)
 	return scaled;
 }
 
-Bool GameWindowManager::winUseLegacyLayoutFonts()
+Bool GameWindowManager::winUseLegacyLayoutFonts(Bool genOnlineMenuFile)
 {
+	// GenOnline @bugfix bobtista 09/12/2026 The GO menus are laid out against the screen height, so an addon that forces Classic scaling does not change their fonts.
+	if (genOnlineMenuFile)
+	{
+		return FALSE;
+	}
+
 	return TheGlobalLanguageData != nullptr &&
 		TheGlobalLanguageData->m_resolutionFontSizeMethod == GlobalLanguage::ResolutionFontSizeMethod_Classic;
 }
