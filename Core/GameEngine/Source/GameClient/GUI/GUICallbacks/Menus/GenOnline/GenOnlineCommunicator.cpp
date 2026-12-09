@@ -3363,7 +3363,7 @@ void GenOnlineBuddyOverlayInit(WindowLayout *layout, void *userData)
 			s_tag->winSetEnabledTextColors(WHITE, BLACK);
 			s_tag->winSetHiliteTextColors(WHITE, BLACK);
 			s_tag->winSetDisabledTextColors(WHITE, BLACK);
-			GenOnlineMakeKitSearchField(s_tag, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOClanTagHint", L"Tag"));
+			GenOnlineSetKitFieldHint(s_tag, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GOClanTagHint", L"Tag"));
 			s_tag->winHide(TRUE);
 		}
 		const Rect rect = windowRect();
