@@ -71,7 +71,7 @@ XferSave::~XferSave()
 	{
 
 		DEBUG_CRASH(( "Warning: Xfer file '%s' was left open", m_identifier.str() ));
-		close();
+		try { close(); } catch( ... ) {}	// never throw out of a destructor
 
 	}
 
@@ -146,9 +146,16 @@ void XferSave::close()
 
 	}
 
-	// close the file
-	fclose( m_fileFP );
+	// close the file; fclose also writes out the last buffered bytes, so it can fail (disk full)
+	const Bool flushed = fclose( m_fileFP ) == 0;
 	m_fileFP = nullptr;
+
+	if( !flushed )
+	{
+		DEBUG_LOG(( "XferSave - Error writing '%s' on close", m_identifier.str() ));	// the caller reports the failed save
+		m_identifier.clear();
+		throw XFER_WRITE_ERROR;
+	}
 
 	// erase the filename
 	m_identifier.clear();
