@@ -97,7 +97,8 @@ jobs:
       tools: ${{ matrix.tools }}
       extras: ${{ matrix.extras }}
       ffmpeg: ${{ matrix.ffmpeg || false}}
-      tests: true
+      # The bgfx preset has no test preset.
+      tests: ${{ !matrix.client }}
       benchmarks: ${{ matrix.preset == 'win32' }}
       client: ${{ matrix.client || false }}
     secrets: inherit
