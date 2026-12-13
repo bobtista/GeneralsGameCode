@@ -219,7 +219,6 @@ extern "C" const char * GGC_GetBgfxRenderer();
 extern "C" int  GGC_GetBgfxSrgb();
 extern "C" int  GGC_GetBgfxShadowFullPcf();
 extern "C" int  GGC_GetBgfxStencilShadowsEnabled();
-extern "C" int   GGC_GetBgfxMsaaSamples();
 extern "C" float GGC_GetBgfxRenderScale();
 extern "C" void GGC_GetBgfxDiagnosticFlags(int * logStats, int * noSceneFramebuffer, int * noPostFx);
 extern "C" void GGC_GetBgfxSoftParticleParams(float * params);
@@ -2674,7 +2673,7 @@ static void GetSoftParticleParams(float * params)
 static bool IsBgfxSSAOEnabled();
 
 // TheSuperHackers @feature bobtista 15/06/2026 MSAA sample count for the offscreen
-// scene framebuffer (0/2/4/8). Env GGC_BGFX_MSAA overrides the INI BgfxMSAA.
+// scene framebuffer (0/2/4/8). Env GGC_BGFX_MSAA overrides the Antialiasing option.
 static int GetSceneMsaaSamples()
 {
     int samples = 0;
@@ -2683,12 +2682,17 @@ static int GetSceneMsaaSamples()
     {
         samples = std::atoi(env);
     }
-#ifdef RTS_ZEROHOUR
+    // GenOnline @bugfix bobtista 13/12/2026 The Antialiasing option sets the MSAA mode, so the scene takes its sample count from it.
     if (samples <= 0)
     {
-        samples = GGC_GetBgfxMsaaSamples();
+        switch (m_msaaMode)
+        {
+        case RB_MSAA_2X: samples = 2; break;
+        case RB_MSAA_4X: samples = 4; break;
+        case RB_MSAA_8X: samples = 8; break;
+        default: break;
+        }
     }
-#endif
     if (samples >= 8) { return 8; }
     if (samples >= 4) { return 4; }
     if (samples >= 2) { return 2; }
@@ -6613,7 +6617,16 @@ int BgfxBackend::Get_Max_Texture_Stages()
 
 void BgfxBackend::Set_MSAA_Mode(RenderBackendMSAAMode mode)
 {
+    if (m_msaaMode == mode)
+    {
+        return;
+    }
     m_msaaMode = mode;
+    // GenOnline @bugfix bobtista 13/12/2026 A running device rebuilds the scene framebuffer at the new sample count.
+    if (g_device.initialized)
+    {
+        g_requestSceneFramebufferRebuild = true;
+    }
 }
 
 RenderBackendMSAAMode BgfxBackend::Get_MSAA_Mode()
