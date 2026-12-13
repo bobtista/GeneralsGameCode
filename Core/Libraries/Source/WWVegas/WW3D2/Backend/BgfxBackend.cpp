@@ -2237,6 +2237,7 @@ struct BgfxGammaPass
 {
     bgfx::ProgramHandle program = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle rampSampler = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle params = BGFX_INVALID_HANDLE;
     bgfx::TextureHandle rampTexture = BGFX_INVALID_HANDLE;
     bgfx::TextureHandle frameTexture = BGFX_INVALID_HANDLE;
     bgfx::FrameBufferHandle frameFB = BGFX_INVALID_HANDLE;
@@ -4649,6 +4650,7 @@ void BgfxBackend::Initialize(void * hwnd, int /*width*/, int /*height*/)
         GGC_BGFX_SHADER(vs_scene_composite), sizeof(GGC_BGFX_SHADER(vs_scene_composite)), "vs_scene_composite",
         GGC_BGFX_SHADER(fs_gamma), sizeof(GGC_BGFX_SHADER(fs_gamma)), "fs_gamma");
     g_gamma.rampSampler = bgfx::createUniform("s_gammaRamp", bgfx::UniformType::Sampler);
+    g_gamma.params = bgfx::createUniform("u_gammaParams", bgfx::UniformType::Vec4);
     g_device.sceneDepthProgram = CreateShaderProgram(
         GGC_BGFX_SHADER(vs_scene_depth), sizeof(GGC_BGFX_SHADER(vs_scene_depth)), "vs_scene_depth",
         GGC_BGFX_SHADER(fs_scene_depth), sizeof(GGC_BGFX_SHADER(fs_scene_depth)), "fs_scene_depth");
@@ -4914,8 +4916,13 @@ static void SetSwapchainViewsFrameBuffer(bgfx::FrameBufferHandle fb)
 static bool PrepareGammaPass()
 {
     const bool wanted = g_gamma.active
+        && !GetBgfxDiagnosticFlags().noSceneFramebuffer
+        && bgfx::isValid(g_device.sceneFB)
+        && bgfx::isValid(g_device.sceneColor)
+        && bgfx::isValid(g_device.sceneCompositeProgram)
         && bgfx::isValid(g_gamma.program)
         && bgfx::isValid(g_gamma.rampSampler)
+        && bgfx::isValid(g_gamma.params)
         && bgfx::isValid(g_uniforms.sTex0)
         && bgfx::isValid(g_device.fullscreenClearVB);
     if (!wanted)
@@ -4978,6 +4985,8 @@ static void SubmitGammaPass()
     bgfx::setViewMode(kBgfxGammaView, bgfx::ViewMode::Sequential);
     bgfx::setTexture(0, g_uniforms.sTex0, g_gamma.frameTexture, BGFX_SAMPLER_POINT | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
     bgfx::setTexture(1, g_gamma.rampSampler, g_gamma.rampTexture, BGFX_SAMPLER_POINT | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
+    const float params[4] = { g_device.srgbEnabled ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f };
+    bgfx::setUniform(g_gamma.params, params);
     SetFullscreenPassFlip(RenderTargetOriginIsBottomLeft());
     bgfx::setVertexBuffer(0, g_device.fullscreenClearVB);
     bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_DEPTH_TEST_ALWAYS);
@@ -5040,6 +5049,7 @@ void BgfxBackend::Shutdown()
         DestroyGammaFrame();
         DestroyBgfxHandle(g_gamma.rampTexture);
         DestroyBgfxHandle(g_gamma.rampSampler);
+        DestroyBgfxHandle(g_gamma.params);
         DestroyBgfxHandle(g_gamma.program);
         DestroyBgfxHandle(g_device.bloomBrightProgram);
         DestroyBgfxHandle(g_device.bloomBlurProgram);
