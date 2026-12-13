@@ -1,0 +1,227 @@
+diff --git a/src/renderer_d3d11.cpp b/src/renderer_d3d11.cpp
+index c1e8443f1..d4656c31b 100644
+--- a/src/renderer_d3d11.cpp
++++ b/src/renderer_d3d11.cpp
+@@ -686,6 +686,190 @@ namespace bgfx { namespace d3d11
+ 	int  WINAPI d3d11Annotation_EndEvent();
+ 	void WINAPI d3d11Annotation_SetMarker(DWORD _color, LPCWSTR _name);
+ 
++#if BX_PLATFORM_WINDOWS
++	// On a hybrid laptop the GPU that drives the screen can power down between the flip model presents of the
++	// rendering GPU. The pending cross-adapter wait does not wake it, so a windowed present stalls for about
++	// 500 ms until a graphics kernel timer fires. A small clear on the display GPU every 16 ms keeps it powered,
++	// as the D3D9Ex present path does. GGC_BGFX_NO_HYBRID_KEEPALIVE turns it off.
++	struct HybridDisplayKeepAlive
++	{
++		void start(IDXGIFactory* _factory, ID3D11Device* _renderDevice, HWND _hwnd)
++		{
++			if (NULL != m_thread
++			||  NULL != getenv("GGC_BGFX_NO_HYBRID_KEEPALIVE") )
++			{
++				return;
++			}
++
++			IDXGIAdapter* displayAdapter = findHybridDisplayAdapter(_factory, _renderDevice, _hwnd);
++			if (NULL == displayAdapter)
++			{
++				return;
++			}
++
++			HRESULT hr = D3D11CreateDevice(displayAdapter, D3D_DRIVER_TYPE_UNKNOWN, NULL, 0, NULL, 0, D3D11_SDK_VERSION, &m_device, NULL, &m_context);
++			displayAdapter->Release();
++
++			ID3D11Texture2D* texture = NULL;
++			if (SUCCEEDED(hr) )
++			{
++				D3D11_TEXTURE2D_DESC desc = {};
++				desc.Width            = 64;
++				desc.Height           = 64;
++				desc.MipLevels        = 1;
++				desc.ArraySize        = 1;
++				desc.Format           = DXGI_FORMAT_R8G8B8A8_UNORM;
++				desc.SampleDesc.Count = 1;
++				desc.Usage            = D3D11_USAGE_DEFAULT;
++				desc.BindFlags        = D3D11_BIND_RENDER_TARGET;
++				hr = m_device->CreateTexture2D(&desc, NULL, &texture);
++			}
++
++			if (SUCCEEDED(hr) )
++			{
++				hr = m_device->CreateRenderTargetView(texture, NULL, &m_rtv);
++			}
++
++			if (NULL != texture)
++			{
++				texture->Release();
++			}
++
++			if (SUCCEEDED(hr) )
++			{
++				m_stop = CreateEventW(NULL, TRUE, FALSE, NULL);
++				m_thread = NULL != m_stop ? CreateThread(NULL, 0, threadMain, this, 0, NULL) : NULL;
++			}
++
++			if (NULL == m_thread)
++			{
++				BX_TRACE("Hybrid display keep-alive failed to start, hr 0x%08x.", hr);
++				stop();
++				return;
++			}
++
++			BX_TRACE("Hybrid display keep-alive started.");
++		}
++
++		void stop()
++		{
++			if (NULL != m_thread)
++			{
++				SetEvent(m_stop);
++				WaitForSingleObject(m_thread, INFINITE);
++				CloseHandle(m_thread);
++				m_thread = NULL;
++			}
++
++			if (NULL != m_stop)
++			{
++				CloseHandle(m_stop);
++				m_stop = NULL;
++			}
++
++			if (NULL != m_rtv)
++			{
++				m_rtv->Release();
++				m_rtv = NULL;
++			}
++
++			if (NULL != m_context)
++			{
++				m_context->Release();
++				m_context = NULL;
++			}
++
++			if (NULL != m_device)
++			{
++				m_device->Release();
++				m_device = NULL;
++			}
++		}
++
++		// Returns the adapter whose output shows the window when it is not the rendering adapter, else NULL.
++		static IDXGIAdapter* findHybridDisplayAdapter(IDXGIFactory* _factory, ID3D11Device* _renderDevice, HWND _hwnd)
++		{
++			static const GUID s_iidDxgiDevice = { 0x54ec77fa, 0x1377, 0x44e6, { 0x8c, 0x32, 0x88, 0xfd, 0x5f, 0x44, 0xc8, 0x4c } };
++
++			LUID renderLuid = {};
++			IDXGIDevice* dxgiDevice = NULL;
++			if (FAILED(_renderDevice->QueryInterface(s_iidDxgiDevice, (void**)&dxgiDevice) ) )
++			{
++				return NULL;
++			}
++
++			IDXGIAdapter* renderAdapter = NULL;
++			HRESULT hr = dxgiDevice->GetAdapter(&renderAdapter);
++			dxgiDevice->Release();
++			if (FAILED(hr) )
++			{
++				return NULL;
++			}
++
++			DXGI_ADAPTER_DESC renderDesc;
++			hr = renderAdapter->GetDesc(&renderDesc);
++			renderAdapter->Release();
++			if (FAILED(hr) )
++			{
++				return NULL;
++			}
++			renderLuid = renderDesc.AdapterLuid;
++
++			const HMONITOR monitor = MonitorFromWindow(_hwnd, MONITOR_DEFAULTTONEAREST);
++
++			IDXGIAdapter* adapter = NULL;
++			for (UINT ii = 0; DXGI_ERROR_NOT_FOUND != _factory->EnumAdapters(ii, &adapter); ++ii)
++			{
++				bool showsWindow = false;
++				IDXGIOutput* output = NULL;
++				for (UINT jj = 0; !showsWindow && DXGI_ERROR_NOT_FOUND != adapter->EnumOutputs(jj, &output); ++jj)
++				{
++					DXGI_OUTPUT_DESC outputDesc;
++					showsWindow = SUCCEEDED(output->GetDesc(&outputDesc) ) && outputDesc.Monitor == monitor;
++					output->Release();
++				}
++
++				DXGI_ADAPTER_DESC desc;
++				if (showsWindow
++				&&  SUCCEEDED(adapter->GetDesc(&desc) )
++				&&  (desc.AdapterLuid.LowPart != renderLuid.LowPart || desc.AdapterLuid.HighPart != renderLuid.HighPart) )
++				{
++					return adapter;
++				}
++
++				adapter->Release();
++				if (showsWindow)
++				{
++					break;
++				}
++			}
++
++			return NULL;
++		}
++
++		static DWORD WINAPI threadMain(LPVOID _arg)
++		{
++			HybridDisplayKeepAlive* self = static_cast<HybridDisplayKeepAlive*>(_arg);
++			float color[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
++			while (WAIT_TIMEOUT == WaitForSingleObject(self->m_stop, 16) )
++			{
++				color[0] = 1.0f - color[0];
++				self->m_context->ClearRenderTargetView(self->m_rtv, color);
++				self->m_context->Flush();
++			}
++			return 0;
++		}
++
++		ID3D11Device*           m_device  = NULL;
++		ID3D11DeviceContext*    m_context = NULL;
++		ID3D11RenderTargetView* m_rtv     = NULL;
++		HANDLE                  m_stop    = NULL;
++		HANDLE                  m_thread  = NULL;
++	};
++
++	static HybridDisplayKeepAlive s_hybridDisplayKeepAlive;
++#endif // BX_PLATFORM_WINDOWS
++
+ 	struct RendererContextD3D11 : public RendererContextI
+ 	{
+ 		RendererContextD3D11()
+@@ -1168,6 +1352,10 @@ namespace bgfx { namespace d3d11
+ 						BX_TRACE("Init error: Failed to create swap chain.");
+ 						goto error;
+ 					}
++
++#if BX_PLATFORM_WINDOWS
++					s_hybridDisplayKeepAlive.start(m_dxgi.m_factory, m_device, (HWND)g_platformData.nwh);
++#endif // BX_PLATFORM_WINDOWS
+ 				}
+ 				else
+ 				{
+@@ -1680,6 +1868,9 @@ namespace bgfx { namespace d3d11
+ 			switch (errorState)
+ 			{
+ 			case ErrorState::LoadedDXGI:
++#if BX_PLATFORM_WINDOWS
++				s_hybridDisplayKeepAlive.stop();
++#endif // BX_PLATFORM_WINDOWS
+ 				DX_RELEASE(m_annotation, 1);
+ 				DX_RELEASE_W(m_infoQueue, 0);
+ 				DX_RELEASE(m_msaaRt, 0);
+@@ -1730,6 +1921,10 @@ namespace bgfx { namespace d3d11
+ 
+ 		void shutdown()
+ 		{
++#if BX_PLATFORM_WINDOWS
++			s_hybridDisplayKeepAlive.stop();
++#endif // BX_PLATFORM_WINDOWS
++
+ 			preReset();
+ 
+ 			if (NULL != m_ags)

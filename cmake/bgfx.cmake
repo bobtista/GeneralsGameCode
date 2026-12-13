@@ -54,34 +54,41 @@ FetchContent_Declare(
 
 FetchContent_MakeAvailable(bgfx_cmake)
 
-# Bounds-checks writes into the fixed Metal per-frame uniform buffer.
-# Applied at configure time with git apply, and skipped when already applied.
-set(_ggc_bgfx_patch "${CMAKE_CURRENT_LIST_DIR}/patches/bgfx-metal-uniform-buffer.patch")
-if(GGC_BGFX_RENDERER STREQUAL "metal")
-    set(_ggc_bgfx_patch_failure FATAL_ERROR)
-else()
-    set(_ggc_bgfx_patch_failure WARNING)
-endif()
-if(NOT GIT_FOUND)
-    message(${_ggc_bgfx_patch_failure} "git not found, cannot apply ${_ggc_bgfx_patch}.")
-else()
+# Local bgfx patches, applied at configure time with git apply and skipped when already applied.
+# A patch that fails to apply stops the configure only for the renderer it changes.
+function(ggc_apply_bgfx_patch patch_name required_renderer)
+    set(patch "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/patches/${patch_name}")
+    if(GGC_BGFX_RENDERER STREQUAL required_renderer)
+        set(failure FATAL_ERROR)
+    else()
+        set(failure WARNING)
+    endif()
+    if(NOT GIT_FOUND)
+        message(${failure} "git not found, cannot apply ${patch}.")
+        return()
+    endif()
     execute_process(
-        COMMAND "${GIT_EXECUTABLE}" -C "${bgfx_cmake_SOURCE_DIR}/bgfx" apply --reverse --check --ignore-whitespace "${_ggc_bgfx_patch}"
-        RESULT_VARIABLE _ggc_bgfx_patch_applied
+        COMMAND "${GIT_EXECUTABLE}" -C "${bgfx_cmake_SOURCE_DIR}/bgfx" apply --reverse --check --ignore-whitespace "${patch}"
+        RESULT_VARIABLE applied
         OUTPUT_QUIET
         ERROR_QUIET
     )
-    if(NOT _ggc_bgfx_patch_applied EQUAL 0)
+    if(NOT applied EQUAL 0)
         execute_process(
-            COMMAND "${GIT_EXECUTABLE}" -C "${bgfx_cmake_SOURCE_DIR}/bgfx" apply --ignore-whitespace "${_ggc_bgfx_patch}"
-            RESULT_VARIABLE _ggc_bgfx_patch_result
-            ERROR_VARIABLE _ggc_bgfx_patch_error
+            COMMAND "${GIT_EXECUTABLE}" -C "${bgfx_cmake_SOURCE_DIR}/bgfx" apply --ignore-whitespace "${patch}"
+            RESULT_VARIABLE result
+            ERROR_VARIABLE error
         )
-        if(NOT _ggc_bgfx_patch_result EQUAL 0)
-            message(${_ggc_bgfx_patch_failure} "Failed to apply ${_ggc_bgfx_patch}: ${_ggc_bgfx_patch_error}")
+        if(NOT result EQUAL 0)
+            message(${failure} "Failed to apply ${patch}: ${error}")
         endif()
     endif()
-endif()
+endfunction()
+
+# Bounds-checks writes into the fixed Metal per-frame uniform buffer.
+ggc_apply_bgfx_patch(bgfx-metal-uniform-buffer.patch metal)
+# Keeps the display GPU of a hybrid laptop powered so windowed D3D11 presents do not stall.
+ggc_apply_bgfx_patch(bgfx-d3d11-hybrid-keepalive.patch dx11)
 
 foreach(_t bgfx bx bimg shaderc bimg_decode bimg_encode)
     if(TARGET ${_t})
