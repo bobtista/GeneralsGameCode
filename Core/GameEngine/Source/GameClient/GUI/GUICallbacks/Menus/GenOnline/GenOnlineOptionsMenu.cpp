@@ -633,8 +633,13 @@ struct OptionLater
 static const OptionLater optionsLater[] =
 {
 	{ "CheckPlayerObserverLabel", false },
-	{ "CheckShowPropsLabel", false },
-	{ "CheckExtraAnimationsLabel", false },
+};
+
+// The graphics settings a match reads when it loads, so their description says when they apply.
+static const char *const optionsNextGame[] =
+{
+	"CheckShowProps",
+	"CheckExtraAnimations",
 };
 
 static void optionLaterInit()
@@ -659,6 +664,32 @@ static void optionLaterInit()
 		text.concat(L" ");
 		text.concat(note);
 		GadgetStaticTextSetText(window, text);
+	}
+	const UnicodeString nextGame = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineAppliesNextGame", L"Takes effect in the next game.");
+	const std::wstring nextGameSuffix(nextGame.str());
+	for (const char *name : optionsNextGame)
+	{
+		GameWindow *window = optionControl(name);
+		if (window == nullptr)
+		{
+			continue;
+		}
+		UnicodeString tip = window->winGetInstanceData()->getTooltipText();
+		const std::wstring current(tip.str());
+		if (current.size() >= nextGameSuffix.size() && current.compare(current.size() - nextGameSuffix.size(), nextGameSuffix.size(), nextGameSuffix) == 0)
+		{
+			continue;
+		}
+		if (!current.empty())
+		{
+			if (current.back() != L'.')
+			{
+				tip.concat(L".");
+			}
+			tip.concat(L" ");
+		}
+		tip.concat(nextGame);
+		window->winSetTooltip(tip);
 	}
 }
 
