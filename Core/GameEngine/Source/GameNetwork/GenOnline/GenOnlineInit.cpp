@@ -1556,17 +1556,27 @@ void GenOnlineServicesManager::CaptureScreenshot(bool bResizeForTransmit, std::f
 	{
 		bool bResizeForTransmit;
 		std::function<void(std::vector<unsigned char>)> cbOnDataAvailable;
+		GenOnlineServicesManager* pRequestingManager;
 	};
-	PendingCapture* pPending = new PendingCapture{ bResizeForTransmit, cbOnDataAvailable };
+	PendingCapture* pPending = new PendingCapture{ bResizeForTransmit, cbOnDataAvailable, GenOnlineServicesManager::GetInstance() };
 	const auto onPixels = [](void* context, unsigned int width, unsigned int height, const unsigned char* bgra)
 	{
 		std::unique_ptr<PendingCapture> pending(static_cast<PendingCapture*>(context));
-		if (bgra == nullptr)
+		if (GenOnlineServicesManager::GetInstance() != pending->pRequestingManager)
 		{
-			NetworkLog(ELogVerbosity::LOG_RELEASE, "[Screenshot] The bgfx capture was dropped, so no screenshot is taken");
+			NetworkLog(ELogVerbosity::LOG_RELEASE, "[Screenshot] The bgfx capture arrived after its session ended, so it is discarded");
 			return;
 		}
-		std::vector<uint8_t> pixelData(bgra, bgra + (size_t)width * height * 4);
+		std::vector<uint8_t> pixelData;
+		if (bgra == nullptr)
+		{
+			// The worker turns no pixels into an empty capture, so the probe reports the failure as the D3D path does.
+			NetworkLog(ELogVerbosity::LOG_RELEASE, "[Screenshot] The bgfx capture was dropped, so the probe reports a failed capture");
+		}
+		else
+		{
+			pixelData.assign(bgra, bgra + (size_t)width * height * 4);
+		}
 		StartScreenshotWorker(pending->bResizeForTransmit, std::move(pending->cbOnDataAvailable), (int)width, (int)height, (int)width * 4,
 			GenOnlineMatchUploads::SurfacePixelFormat::BGRX8888, std::move(pixelData));
 	};
@@ -1575,7 +1585,9 @@ void GenOnlineServicesManager::CaptureScreenshot(bool bResizeForTransmit, std::f
 		return;
 	}
 	delete pPending;
-	NetworkLog(ELogVerbosity::LOG_RELEASE, "[Screenshot] The bgfx renderer refused the capture, so no screenshot is taken");
+	NetworkLog(ELogVerbosity::LOG_RELEASE, "[Screenshot] The bgfx renderer refused the capture, so the probe reports a failed capture");
+	StartScreenshotWorker(bResizeForTransmit, cbOnDataAvailable, 0, 0, 0, GenOnlineMatchUploads::SurfacePixelFormat::BGRX8888, std::vector<uint8_t>());
+	return;
 #else
 	IDirect3DDevice8* device = DX8Wrapper::_Get_D3D_Device8();
 	IDirect3DSurface8* backBuffer = nullptr;
