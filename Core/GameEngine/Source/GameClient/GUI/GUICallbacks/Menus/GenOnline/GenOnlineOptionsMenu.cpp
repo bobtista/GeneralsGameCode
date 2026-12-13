@@ -582,8 +582,7 @@ static const OptionText optionTexts[] =
 	{ "SliderTransitionSpeedLabel", L"Menu animation speed", "SliderTransitionSpeed", L"How fast menu windows slide in and out." },
 	{ "ComboBoxFpsLimitLabel", L"Frame rate limit", "ComboBoxFpsLimit", L"The most frames the game draws per second." },
 	{ "CheckAdaptiveQualityLabel", L"Adaptive quality", "CheckAdaptiveQuality", L"Lowers effects for a moment when the frame rate drops." },
-	{ "CheckDynamicLightingLabel", L"Superweapon lighting", "CheckDynamicLighting", L"Nukes and the particle cannon light up nearby units and cast shadows. Not in the original game." },
-	{ "CheckPCannonEnhancedLabel", L"Particle cannon effects", "CheckPCannonEnhanced", L"Lightning, a darker scene and camera shake when a particle cannon fires. Not in the original game." },
+	{ "CheckSuperweaponEffectsLabel", L"Superweapon effects", "CheckSuperweaponEffects", L"Nukes and particle cannons light up nearby units and cast shadows. The particle cannon also adds lightning and camera shake. Not in the original game." },
 	{ "ComboBoxAntiAliasingLabel", L"Antialiasing", "ComboBoxAntiAliasing", L"Smooths the jagged edges of units, buildings and terrain. Higher levels cost more frame rate." },
 	{ "LowResSliderLabel", nullptr, "LowResSlider", L"The detail of the textures. Lower uses less video memory." },
 	{ "ParticleCapSliderLabel", nullptr, "ParticleCapSlider", L"The most smoke, fire and debris particles shown at once. Lower helps the frame rate in big fights." },
@@ -843,11 +842,11 @@ static Bool optionChecked(const std::string &name, Bool fallback)
 	return check != nullptr ? GadgetCheckBoxIsChecked(check) : fallback;
 }
 
-// Only the bgfx renderer draws the blast lighting, so other builds hide its rows.
+// Only the bgfx renderer draws the superweapon effects, so other builds hide their row.
 static void optionLightingShow()
 {
 #if !defined(GGC_RENDER_BACKEND_BGFX)
-	for (const char *name : { "CheckDynamicLightingLabel", "CheckDynamicLighting", "CheckPCannonEnhancedLabel", "CheckPCannonEnhanced" })
+	for (const char *name : { "CheckSuperweaponEffectsLabel", "CheckSuperweaponEffects" })
 	{
 		if (GameWindow *window = optionControl(name))
 		{
@@ -1229,8 +1228,7 @@ static void optionValuesInit(OptionPreferences &pref)
 	optionSliderShow("SliderTransitionSpeed", optionTransitionSpeedPosition(pref.getGameWindowTransitionSpeedMultiplier()), optionSpeedMinimum, optionSpeedMaximum);
 	optionFillValues("ComboBoxFpsLimit", optionFpsValues(), settings.Graphics_GetFPSLimit(), optionFps);
 	optionCheck("CheckAdaptiveQuality", settings.Graphics_AdaptiveQuality());
-	optionCheck("CheckDynamicLighting", settings.Graphics_DynamicLightShadows());
-	optionCheck("CheckPCannonEnhanced", settings.Graphics_PCannonEnhanced());
+	optionCheck("CheckSuperweaponEffects", settings.Graphics_SuperweaponEffects());
 	optionLightingShow();
 	optionCheck("CheckVSync", settings.Graphics_VSync());
 	optionDisplayTipsShow();
@@ -1356,8 +1354,7 @@ static void optionDefaults()
 		optionDisplayModeShow(mode);
 	}
 	optionCheck("CheckAdaptiveQuality", TRUE);
-	optionCheck("CheckDynamicLighting", FALSE);
-	optionCheck("CheckPCannonEnhanced", FALSE);
+	optionCheck("CheckSuperweaponEffects", FALSE);
 	optionCheck("CheckVSync", GenOnlineClientOptions::VSyncDefault);
 	optionDisplayTipsShow();
 	optionSelectValue("ComboBoxJpegQuality", DEFAULT_JPEG_QUALITY);
@@ -1501,8 +1498,7 @@ static void optionSettingsAccept()
 		optionFrameRateApply(optionComboValue("ComboBoxFpsLimit", settings.Graphics_GetFPSLimit()));
 	}
 	settings.Graphics_SetAdaptiveQuality(optionChecked("CheckAdaptiveQuality", settings.Graphics_AdaptiveQuality()));
-	settings.Graphics_SetDynamicLightShadows(optionChecked("CheckDynamicLighting", settings.Graphics_DynamicLightShadows()));
-	settings.Graphics_SetPCannonEnhanced(optionChecked("CheckPCannonEnhanced", settings.Graphics_PCannonEnhanced()));
+	settings.Graphics_SetSuperweaponEffects(optionChecked("CheckSuperweaponEffects", settings.Graphics_SuperweaponEffects()));
 	optionVSyncApply(optionChecked("CheckVSync", settings.Graphics_VSync()));
 	optionAntiAliasingApply();
 	settings.Camera_SetFactors(

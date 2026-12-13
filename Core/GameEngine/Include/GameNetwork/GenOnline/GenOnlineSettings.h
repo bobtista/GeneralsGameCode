@@ -40,8 +40,7 @@ public:
 		m_Observer_NotificationMilestone = milestone;
 	}
 	void Graphics_SetAdaptiveQuality(bool enabled) { m_Render_AdaptiveQuality = enabled; }
-	void Graphics_SetDynamicLightShadows(bool enabled) { m_Render_DynamicLightShadows = enabled; }
-	void Graphics_SetPCannonEnhanced(bool enabled) { m_Render_PCannonEnhanced = enabled; }
+	void Graphics_SetSuperweaponEffects(bool enabled) { m_Render_SuperweaponEffects = enabled; }
 	void Chat_SetLifeSeconds(int seconds) { m_Chat_LifeSeconds = std::max<int>(seconds, 10); }
 	void Social_SetFriendComesOnline(bool menus, bool gameplay) { m_Social_Notification_FriendComesOnline_Menus = menus; m_Social_Notification_FriendComesOnline_Gameplay = gameplay; }
 	void Social_SetFriendGoesOffline(bool menus, bool gameplay) { m_Social_Notification_FriendGoesOffline_Menus = menus; m_Social_Notification_FriendGoesOffline_Gameplay = gameplay; }
@@ -94,9 +93,8 @@ public:
 	bool Render_UseBorderless() const { return m_Render_FullscreenMode != "exclusive"; }
 	void Render_SetBorderless(bool borderless) { m_Render_FullscreenMode = borderless ? "borderless" : "exclusive"; }
 	bool Graphics_AdaptiveQuality() const { return m_Render_AdaptiveQuality; }
-	// The bgfx lighting effects change the look of the original game, so they are off unless the player turns them on.
-	bool Graphics_DynamicLightShadows() const { return m_Render_DynamicLightShadows; }
-	bool Graphics_PCannonEnhanced() const { return m_Render_PCannonEnhanced; }
+	// The bgfx superweapon effects change the look of the original game, so they are off unless the player turns them on.
+	bool Graphics_SuperweaponEffects() const { return m_Render_SuperweaponEffects; }
 	bool Graphics_VSync() const { return m_Render_VSync; }
 	void Graphics_SetVSync(bool vsync) { m_Render_VSync = vsync; }
 	int Graphics_GetFPSLimit() const
@@ -231,8 +229,7 @@ private:
 
 	bool m_Render_LimitFramerate = true;
 	bool m_Render_AdaptiveQuality = true;
-	bool m_Render_DynamicLightShadows = false;
-	bool m_Render_PCannonEnhanced = false;
+	bool m_Render_SuperweaponEffects = false;
 	bool m_Render_VSync = GenOnlineClientOptions::VSyncDefault;
 	int m_Render_FramerateLimit_FPSVal = 60;
 	std::string m_Render_Backend = "d3d9ex";
