@@ -127,11 +127,6 @@ extern "C" void GGC_GetBgfxMaterialFxParams(float * params)
 	params[3] = 1.0f;
 }
 
-extern "C" int GGC_GetBgfxShadowMapEnabled()
-{
-	return 0;
-}
-
 extern "C" float GGC_GetPCannonDimTarget()
 {
 	return 0.72f;
@@ -168,11 +163,6 @@ extern "C" int GGC_GetBgfxSrgb()
 extern "C" int GGC_GetBgfxShadowFullPcf()
 {
 	return 0;
-}
-
-extern "C" int GGC_GetBgfxStencilShadowsEnabled()
-{
-	return 1;
 }
 
 extern "C" void GGC_GetBgfxDiagnosticFlags(int * logStats, int * noSceneFramebuffer, int * noPostFx)

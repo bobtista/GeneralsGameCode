@@ -583,6 +583,7 @@ static const OptionText optionTexts[] =
 	{ "ComboBoxFpsLimitLabel", L"Frame rate limit", "ComboBoxFpsLimit", L"The most frames the game draws per second." },
 	{ "CheckAdaptiveQualityLabel", L"Adaptive quality", "CheckAdaptiveQuality", L"Lowers effects for a moment when the frame rate drops." },
 	{ "CheckSuperweaponEffectsLabel", L"Superweapon effects", "CheckSuperweaponEffects", L"Nukes and particle cannons light up nearby units and cast shadows. The particle cannon also adds lightning and camera shake. Not in the original game." },
+	{ "CheckSunShadowsLabel", L"Sun shadows", "CheckSunShadows", L"Units and buildings cast shadows from the sun in place of the 3D and 2D shadows. Not in the original game." },
 	{ "ComboBoxAntiAliasingLabel", L"Antialiasing", "ComboBoxAntiAliasing", L"Smooths the jagged edges of units, buildings and terrain. Higher levels cost more frame rate." },
 	{ "LowResSliderLabel", nullptr, "LowResSlider", L"The detail of the textures. Lower uses less video memory." },
 	{ "ParticleCapSliderLabel", nullptr, "ParticleCapSlider", L"The most smoke, fire and debris particles shown at once. Lower helps the frame rate in big fights." },
@@ -842,17 +843,52 @@ static Bool optionChecked(const std::string &name, Bool fallback)
 	return check != nullptr ? GadgetCheckBoxIsChecked(check) : fallback;
 }
 
-// Only the bgfx renderer draws the superweapon effects, so other builds hide their row.
+#if !(defined(GGC_RENDER_BACKEND_BGFX) && RTS_ZEROHOUR)
+// The windows under a hidden row move up into its place.
+static void optionRowCollapse(const char *row, const char *rowAbove)
+{
+	GameWindow *rowWindow = optionControl(row);
+	GameWindow *aboveWindow = optionControl(rowAbove);
+	if (rowWindow == nullptr || aboveWindow == nullptr || rowWindow->winGetParent() == nullptr)
+	{
+		return;
+	}
+	Int x = 0;
+	Int rowY = 0;
+	Int aboveY = 0;
+	rowWindow->winGetPosition(&x, &rowY);
+	aboveWindow->winGetPosition(&x, &aboveY);
+	const Int pitch = rowY - aboveY;
+	for (GameWindow *window = rowWindow->winGetParent()->winGetChild(); window != nullptr; window = window->winGetNext())
+	{
+		Int windowX = 0;
+		Int windowY = 0;
+		window->winGetPosition(&windowX, &windowY);
+		if (window != rowWindow && windowY > rowY)
+		{
+			window->winSetPosition(windowX, windowY - pitch);
+		}
+	}
+}
+#endif
+
+// Only the bgfx renderer of Zero Hour draws the superweapon effects and the sun shadows, so other builds hide their rows.
 static void optionLightingShow()
 {
-#if !defined(GGC_RENDER_BACKEND_BGFX)
-	for (const char *name : { "CheckSuperweaponEffectsLabel", "CheckSuperweaponEffects" })
+#if !(defined(GGC_RENDER_BACKEND_BGFX) && RTS_ZEROHOUR)
+	GameWindow *sunShadows = optionControl("CheckSunShadowsLabel");
+	if (sunShadows == nullptr || sunShadows->winIsHidden())
+	{
+		return;
+	}
+	for (const char *name : { "CheckSuperweaponEffectsLabel", "CheckSuperweaponEffects", "CheckSunShadowsLabel", "CheckSunShadows" })
 	{
 		if (GameWindow *window = optionControl(name))
 		{
 			window->winHide(TRUE);
 		}
 	}
+	optionRowCollapse("CheckSunShadowsLabel", "Check2DShadowsLabel");
 #endif
 }
 
@@ -1229,6 +1265,7 @@ static void optionValuesInit(OptionPreferences &pref)
 	optionFillValues("ComboBoxFpsLimit", optionFpsValues(), settings.Graphics_GetFPSLimit(), optionFps);
 	optionCheck("CheckAdaptiveQuality", settings.Graphics_AdaptiveQuality());
 	optionCheck("CheckSuperweaponEffects", settings.Graphics_SuperweaponEffects());
+	optionCheck("CheckSunShadows", settings.Graphics_SunShadows());
 	optionLightingShow();
 	optionCheck("CheckVSync", settings.Graphics_VSync());
 	optionDisplayTipsShow();
@@ -1355,6 +1392,7 @@ static void optionDefaults()
 	}
 	optionCheck("CheckAdaptiveQuality", TRUE);
 	optionCheck("CheckSuperweaponEffects", FALSE);
+	optionCheck("CheckSunShadows", FALSE);
 	optionCheck("CheckVSync", GenOnlineClientOptions::VSyncDefault);
 	optionDisplayTipsShow();
 	optionSelectValue("ComboBoxJpegQuality", DEFAULT_JPEG_QUALITY);
@@ -1499,6 +1537,7 @@ static void optionSettingsAccept()
 	}
 	settings.Graphics_SetAdaptiveQuality(optionChecked("CheckAdaptiveQuality", settings.Graphics_AdaptiveQuality()));
 	settings.Graphics_SetSuperweaponEffects(optionChecked("CheckSuperweaponEffects", settings.Graphics_SuperweaponEffects()));
+	settings.Graphics_SetSunShadows(optionChecked("CheckSunShadows", settings.Graphics_SunShadows()));
 	optionVSyncApply(optionChecked("CheckVSync", settings.Graphics_VSync()));
 	optionAntiAliasingApply();
 	settings.Camera_SetFactors(
