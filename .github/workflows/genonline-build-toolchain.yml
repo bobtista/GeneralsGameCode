@@ -264,7 +264,9 @@ jobs:
 
           if ("${{ inputs.preset }}" -like "win32*") {
             $configToUse = if ("${{ inputs.preset }}" -match "debug") { "Debug" } else { "Release" }
-            $files = Get-ChildItem -Path "$buildDir\Core\$configToUse","$buildDir\${{ inputs.game }}\$configToUse" -File |
+            # Presets that build only the game exe produce no Core output folder.
+            $dirs = @("$buildDir\Core\$configToUse", "$buildDir\${{ inputs.game }}\$configToUse") | Where-Object { Test-Path $_ }
+            $files = Get-ChildItem -Path $dirs -File |
               Where-Object { $_.Extension -in @(".exe", ".dll", ".pdb") } -Verbose
           } else {
             $files = Get-ChildItem -Path "$buildDir\Core","$buildDir\${{ inputs.game }}" -File |
