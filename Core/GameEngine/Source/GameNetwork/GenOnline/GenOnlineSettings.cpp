@@ -40,6 +40,8 @@
 #define SETTINGS_KEY_RENDER_FRAMERATE_LIMIT_FPS_VAL "fps_limit"
 #define SETTINGS_KEY_RENDER_ADAPTIVE_QUALITY "adaptive_quality"
 #define SETTINGS_KEY_RENDER_VSYNC "vsync"
+#define SETTINGS_KEY_RENDER_DYNAMIC_LIGHT_SHADOWS "dynamic_light_shadows"
+#define SETTINGS_KEY_RENDER_PCANNON_ENHANCED "pcannon_enhanced"
 #define SETTINGS_KEY_RENDER_BACKEND "backend"
 #define SETTINGS_KEY_RENDER_FULLSCREEN_MODE "fullscreen_mode"
 
@@ -172,6 +174,8 @@ static const std::vector<GenOnlineClientFile::KnownKey>& ClientFileKeys()
 		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_FRAMERATE_LIMIT_FPS_VAL, ValueType::Number },
 		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_ADAPTIVE_QUALITY, ValueType::Boolean },
 		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_VSYNC, ValueType::Boolean },
+		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_DYNAMIC_LIGHT_SHADOWS, ValueType::Boolean },
+		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_PCANNON_ENHANCED, ValueType::Boolean },
 		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_BACKEND, ValueType::String },
 		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_FULLSCREEN_MODE, ValueType::String },
 		{ SETTINGS_KEY_CHAT, ValueType::Object },
@@ -397,6 +401,16 @@ void GenOnlineSettings::Load(void)
 				if (renderSettings.contains(SETTINGS_KEY_RENDER_VSYNC) && renderSettings[SETTINGS_KEY_RENDER_VSYNC].is_boolean())
 				{
 					m_Render_VSync = renderSettings[SETTINGS_KEY_RENDER_VSYNC].get<bool>();
+				}
+
+				if (renderSettings.contains(SETTINGS_KEY_RENDER_DYNAMIC_LIGHT_SHADOWS) && renderSettings[SETTINGS_KEY_RENDER_DYNAMIC_LIGHT_SHADOWS].is_boolean())
+				{
+					m_Render_DynamicLightShadows = renderSettings[SETTINGS_KEY_RENDER_DYNAMIC_LIGHT_SHADOWS].get<bool>();
+				}
+
+				if (renderSettings.contains(SETTINGS_KEY_RENDER_PCANNON_ENHANCED) && renderSettings[SETTINGS_KEY_RENDER_PCANNON_ENHANCED].is_boolean())
+				{
+					m_Render_PCannonEnhanced = renderSettings[SETTINGS_KEY_RENDER_PCANNON_ENHANCED].get<bool>();
 				}
 
 				// an unknown backend or fullscreen mode falls back to the default, the save then writes it
@@ -705,6 +719,8 @@ void GenOnlineSettings::Load(void)
 		m_Render_LimitFramerate = true;
 		m_Render_FramerateLimit_FPSVal = 60;
 		m_Render_AdaptiveQuality = true;
+		m_Render_DynamicLightShadows = false;
+		m_Render_PCannonEnhanced = false;
 		m_Render_VSync = GenOnlineClientOptions::VSyncDefault;
 		m_Render_Backend = "d3d9ex";
 		m_Render_FullscreenMode = "borderless";
@@ -935,6 +951,8 @@ bool GenOnlineSettings::Save()
 					{SETTINGS_KEY_RENDER_FRAMERATE_LIMIT_FPS_VAL, m_Render_FramerateLimit_FPSVal},
 					{SETTINGS_KEY_RENDER_ADAPTIVE_QUALITY, m_Render_AdaptiveQuality},
 					{SETTINGS_KEY_RENDER_VSYNC, m_Render_VSync},
+					{SETTINGS_KEY_RENDER_DYNAMIC_LIGHT_SHADOWS, m_Render_DynamicLightShadows},
+					{SETTINGS_KEY_RENDER_PCANNON_ENHANCED, m_Render_PCannonEnhanced},
 					{SETTINGS_KEY_RENDER_BACKEND, m_Render_Backend},
 					{SETTINGS_KEY_RENDER_FULLSCREEN_MODE, m_Render_FullscreenMode},
 				}
@@ -1167,4 +1185,24 @@ void GenOnlineSettings::Maps_PruneFavourites(const std::set<std::string>& existi
 	{
 		Save();
 	}
+}
+
+// TheSuperHackers @feature bobtista 12/12/2026 The bgfx lighting effects follow the Graphics options. Only bgfx renders them,
+// so other builds report them off.
+extern "C" int GGC_GetBgfxDynamicLightShadowsEnabled()
+{
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	return GenOnlineServicesManager::Settings.Graphics_DynamicLightShadows() ? 1 : 0;
+#else
+	return 0;
+#endif
+}
+
+extern "C" int GGC_GetPCannonEnhancedEnabled()
+{
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	return (GenOnlineServicesManager::Settings.Graphics_DynamicLightShadows() && GenOnlineServicesManager::Settings.Graphics_PCannonEnhanced()) ? 1 : 0;
+#else
+	return 0;
+#endif
 }

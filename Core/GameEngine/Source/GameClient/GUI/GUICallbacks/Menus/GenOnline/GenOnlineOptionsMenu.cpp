@@ -582,6 +582,8 @@ static const OptionText optionTexts[] =
 	{ "SliderTransitionSpeedLabel", L"Menu animation speed", "SliderTransitionSpeed", L"How fast menu windows slide in and out." },
 	{ "ComboBoxFpsLimitLabel", L"Frame rate limit", "ComboBoxFpsLimit", L"The most frames the game draws per second." },
 	{ "CheckAdaptiveQualityLabel", L"Adaptive quality", "CheckAdaptiveQuality", L"Lowers effects for a moment when the frame rate drops." },
+	{ "CheckDynamicLightingLabel", L"Blast lighting", "CheckDynamicLighting", L"Nuke blasts and the particle cannon beam light up the units and buildings around them and cast shadows. Changes the look of the original game." },
+	{ "CheckPCannonEnhancedLabel", L"Cannon effects", "CheckPCannonEnhanced", L"Lightning flashes, a darker scene around the beam and a light camera shake while a particle cannon fires. Needs Blast lighting." },
 	{ "ComboBoxAntiAliasingLabel", L"Antialiasing", "ComboBoxAntiAliasing", L"Smooths the jagged edges of units, buildings and terrain. Higher levels cost more frame rate." },
 	{ "LowResSliderLabel", nullptr, "LowResSlider", L"The detail of the textures. Lower uses less video memory." },
 	{ "ParticleCapSliderLabel", nullptr, "ParticleCapSlider", L"The most smoke, fire and debris particles shown at once. Lower helps the frame rate in big fights." },
@@ -808,6 +810,20 @@ static Bool optionChecked(const std::string &name, Bool fallback)
 {
 	GameWindow *check = optionControl(name);
 	return check != nullptr ? GadgetCheckBoxIsChecked(check) : fallback;
+}
+
+// Only the bgfx renderer draws the blast lighting, so other builds hide its rows.
+static void optionLightingShow()
+{
+#if !defined(GGC_RENDER_BACKEND_BGFX)
+	for (const char *name : { "CheckDynamicLightingLabel", "CheckDynamicLighting", "CheckPCannonEnhancedLabel", "CheckPCannonEnhanced" })
+	{
+		if (GameWindow *window = optionControl(name))
+		{
+			window->winHide(TRUE);
+		}
+	}
+#endif
 }
 
 // A slider shows a value clamped to its range. The value from the file is kept unless the player moves the slider.
@@ -1182,6 +1198,9 @@ static void optionValuesInit(OptionPreferences &pref)
 	optionSliderShow("SliderTransitionSpeed", optionTransitionSpeedPosition(pref.getGameWindowTransitionSpeedMultiplier()), optionSpeedMinimum, optionSpeedMaximum);
 	optionFillValues("ComboBoxFpsLimit", optionFpsValues(), settings.Graphics_GetFPSLimit(), optionFps);
 	optionCheck("CheckAdaptiveQuality", settings.Graphics_AdaptiveQuality());
+	optionCheck("CheckDynamicLighting", settings.Graphics_DynamicLightShadows());
+	optionCheck("CheckPCannonEnhanced", settings.Graphics_PCannonEnhanced());
+	optionLightingShow();
 	optionCheck("CheckVSync", settings.Graphics_VSync());
 	optionDisplayTipsShow();
 	optionFillValues("ComboBoxJpegQuality", GenOnlineOptionValues::JpegQualities(), pref.getJpegQuality(), optionNumber);
@@ -1306,6 +1325,8 @@ static void optionDefaults()
 		optionDisplayModeShow(mode);
 	}
 	optionCheck("CheckAdaptiveQuality", TRUE);
+	optionCheck("CheckDynamicLighting", FALSE);
+	optionCheck("CheckPCannonEnhanced", FALSE);
 	optionCheck("CheckVSync", GenOnlineClientOptions::VSyncDefault);
 	optionDisplayTipsShow();
 	optionSelectValue("ComboBoxJpegQuality", DEFAULT_JPEG_QUALITY);
@@ -1449,6 +1470,8 @@ static void optionSettingsAccept()
 		optionFrameRateApply(optionComboValue("ComboBoxFpsLimit", settings.Graphics_GetFPSLimit()));
 	}
 	settings.Graphics_SetAdaptiveQuality(optionChecked("CheckAdaptiveQuality", settings.Graphics_AdaptiveQuality()));
+	settings.Graphics_SetDynamicLightShadows(optionChecked("CheckDynamicLighting", settings.Graphics_DynamicLightShadows()));
+	settings.Graphics_SetPCannonEnhanced(optionChecked("CheckPCannonEnhanced", settings.Graphics_PCannonEnhanced()));
 	optionVSyncApply(optionChecked("CheckVSync", settings.Graphics_VSync()));
 	optionAntiAliasingApply();
 	settings.Camera_SetFactors(
