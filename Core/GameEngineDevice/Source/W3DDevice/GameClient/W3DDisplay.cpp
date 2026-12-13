@@ -1244,6 +1244,10 @@ void W3DDisplay::init()
 			TheWritableGlobalData->m_yResolution = monitor.rcMonitor.bottom - monitor.rcMonitor.top;
 		}
 #endif
+#if defined(GENONLINE) && defined(GGC_RENDER_BACKEND_BGFX)
+		// GenOnline @bugfix bobtista 13/12/2026 The vsync setting is in place before the bgfx device starts, which takes it in its init flags.
+		WW3D::Set_Ext_Swap_Interval(GenOnlineServicesManager::Settings.Graphics_VSync() ? 1 : 0);
+#endif
 #if defined(SAGE_USE_SDL3)
 		// TheSuperHackers @bugfix bobtista 04/12/2026 The bgfx backend takes the SDL window. ApplicationHWnd is the native window on Windows and null when headless.
 		extern SDL_Window *TheSDL3Window;
@@ -1430,13 +1434,6 @@ void W3DDisplay::init()
 				TheWritableGlobalData->m_textureFilteringMode = WW3D::Get_Texture_Filter();
 				WW3D::Set_Anisotropy_Level(TheWritableGlobalData->m_textureAnisotropyLevel);
 				TheWritableGlobalData->m_textureAnisotropyLevel = WW3D::Get_Anisotropy_Level();
-			}
-#endif
-#if defined(GGC_RENDER_BACKEND_BGFX)
-			// GenOnline @bugfix bobtista 13/12/2026 The bgfx device starts without vsync, so the vsync option is applied once it runs.
-			if (renderDeviceError == WW3D_ERROR_OK)
-			{
-				WW3D::Set_Ext_Swap_Interval(GenOnlineServicesManager::Settings.Graphics_VSync() ? 1 : 0);
 			}
 #endif
 

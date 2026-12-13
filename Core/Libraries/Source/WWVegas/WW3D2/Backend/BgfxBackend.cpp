@@ -4337,6 +4337,11 @@ void BgfxBackend::Initialize(void * hwnd, int /*width*/, int /*height*/)
     {
         initArgs.resolution.reset |= BGFX_RESET_SRGB_BACKBUFFER;
     }
+    // GenOnline @bugfix bobtista 13/12/2026 A swap interval set before init starts the device with vsync, as a reset right after init breaks the scene.
+    if (g_device.vsyncEnabled)
+    {
+        initArgs.resolution.reset |= BGFX_RESET_VSYNC;
+    }
     // TheSuperHackers @bugfix bobtista 05/06/2026 Depth-clamp OFF by default. It set
     // DX11 DepthClipEnable=FALSE, disabling near-plane clipping, which ballooned
     // near-plane-straddling sorted geometry into a fullscreen tint and forced a
@@ -5465,6 +5470,8 @@ void BgfxBackend::Set_Swap_Interval(int swap)
     if (g_device.initialized)
     {
         bgfx::reset(LbSwapWidth(), LbSwapHeight(), ComputeBgfxResetFlags());
+        // GenOnline @bugfix bobtista 13/12/2026 The scene framebuffer is rebuilt after the reset, as the resize path does.
+        g_requestSceneFramebufferRebuild = true;
     }
 }
 
