@@ -8631,19 +8631,17 @@ static bool ShouldLogBgfxStencilShadows()
         || GgcFlags::Enabled(GgcFlag_ShadowPathDiag);
 }
 
-static bool BgfxPreMeshStencilShadows()
+static bool BgfxStencilShadowsInEngineView()
 {
     // bgfx view order is global, not call-order based. Submitting the legacy
-    // stencil volumes into the engine view preserves the W3D call order used
-    // by the bgfx path: terrain/projected decals first, stencil darken next,
-    // opaque meshes later. That keeps volume shadows on terrain without
-    // multiplying the lighting on units/buildings/effects.
+    // stencil volumes into the engine view keeps the W3D call order, so the
+    // volumes and their darken pass follow the opaque meshes as on D3D.
     return !GgcFlags::Enabled(GgcFlag_BgfxLegacyPostMeshStencilShadows);
 }
 
 static bgfx::ViewId BgfxShadowVolumeSubmitView()
 {
-    return BgfxPreMeshStencilShadows() ? kBgfxEngineView : kBgfxShadowVolumeView;
+    return BgfxStencilShadowsInEngineView() ? kBgfxEngineView : kBgfxShadowVolumeView;
 }
 
 static uint64_t BgfxShadowVolumeDepthState()
