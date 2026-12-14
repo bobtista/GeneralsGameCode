@@ -11013,7 +11013,8 @@ void BgfxBackend::Submit_Sorted_Draw(const DynamicVBAccessClass & dyn_vb,
     {
         g_draw.zBias[0] = static_cast<float>(g_draw.zBiasUnits) * kZBiasPerUnit;
         TraceLegacyZBiasTranslation();
-        const bool applySubmittedNormalBias = ShouldApplySubmittedNormalBias(GetEffectiveDrawState());
+        // GenOnline @performance bobtista 13/12/2026 The decal and texture name checks only matter while the vertex normal bias is active.
+        const bool applySubmittedNormalBias = g_draw.activeVertexNormalBias && ShouldApplySubmittedNormalBias(GetEffectiveDrawState());
         const bool normalBiasFromGeometry =
             g_draw.normalBias[0] != 0.0f
             || (g_draw.activeVertexNormalBias && applySubmittedNormalBias)
@@ -14233,7 +14234,8 @@ void SubmitEngineDraw(unsigned short start_index,
     {
         g_draw.zBias[0] = static_cast<float>(g_draw.zBiasUnits) * kZBiasPerUnit;
         TraceLegacyZBiasTranslation();
-        const bool applySubmittedNormalBias = ShouldApplySubmittedNormalBias(routeState);
+        // GenOnline @performance bobtista 13/12/2026 The decal and texture name checks only matter while the vertex normal bias is active.
+        const bool applySubmittedNormalBias = g_draw.activeVertexNormalBias && ShouldApplySubmittedNormalBias(routeState);
         const bool normalBiasFromGeometry =
             !is2D
             && (g_draw.normalBias[0] != 0.0f
