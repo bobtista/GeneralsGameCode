@@ -8031,9 +8031,21 @@ void BgfxBackend::Upload_Vertex_Buffer_Sub_Range(const VertexBufferClass * vb,
         // is not freed before bgfx::frame() - the RefCount-leak / one-frame use-after-free case.
         DeferDestroyStaticVertexResource(*entry);
     }
+    // GenOnline @bugfix bobtista 13/12/2026 A newly created dynamic buffer starts undefined, so it gets the whole CPU copy and not only the locked range.
+    const auto cached = g_caches.vb.find(vb);
+    const bool reusesBuffer = cached != g_caches.vb.end()
+        && bgfx::isValid(cached->second.handle)
+        && cached->second.stride == stride
+        && cached->second.num_verts >= static_cast<uint32_t>(vb->Get_Vertex_Count());
     bgfx::DynamicVertexBufferHandle h = EnsureDynamicVertexBuffer(vb);
     if (!bgfx::isValid(h))
     {
+        return;
+    }
+    if (!reusesBuffer && vb->Has_CPU_Buffer_Data() && vb->Get_CPU_Buffer_Size() >= buffer_bytes)
+    {
+        g_caches.pendingVbRangeUploads.erase(vb);
+        bgfx::update(h, 0, bgfx::copy(vb->Peek_CPU_Buffer_Data(), buffer_bytes));
         return;
     }
     const uint32_t byte_offset = start_vertex * stride;
