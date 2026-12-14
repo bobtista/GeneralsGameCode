@@ -351,6 +351,10 @@ int MeshClass::Get_Num_Polys() const
 }
 
 
+#if defined(GGC_RENDER_BACKEND_BGFX)
+extern "C" int GGC_GetBgfxSunShadowCullBox(float * center3, float * radius);
+#endif
+
 void MeshClass::Render(RenderInfoClass & rinfo)
 {
 	WWPROFILE("Mesh::Render");
@@ -384,8 +388,47 @@ void MeshClass::Render(RenderInfoClass & rinfo)
 
 		const FrustumClass & frustum=rinfo.Camera.Get_Frustum();
 
+#if defined(GGC_RENDER_BACKEND_BGFX)
+		bool meshInView = Model->Get_Flag(MeshGeometryClass::SKIN) ||
+				CollisionMath::Overlap_Test(frustum,Get_Bounding_Box())!=CollisionMath::OUTSIDE;
+		// GenOnline @bugfix bobtista 13/12/2026 Off camera meshes inside the sun shadow cull sphere still render so their shadows reach the visible ground.
+		if (!meshInView)
+		{
+			float sc[3];
+			float sr = 0.0f;
+			if (GGC_GetBgfxSunShadowCullBox(sc, &sr) != 0 && sr > 0.0f)
+			{
+				const AABoxClass & bb = Get_Bounding_Box();
+				const float adx = bb.Center.X - sc[0];
+				const float ady = bb.Center.Y - sc[1];
+				const float adz = bb.Center.Z - sc[2];
+				const float dx = (adx < 0.0f ? -adx : adx) - bb.Extent.X;
+				const float dy = (ady < 0.0f ? -ady : ady) - bb.Extent.Y;
+				const float dz = (adz < 0.0f ? -adz : adz) - bb.Extent.Z;
+				float distSq = 0.0f;
+				if (dx > 0.0f)
+				{
+					distSq += dx * dx;
+				}
+				if (dy > 0.0f)
+				{
+					distSq += dy * dy;
+				}
+				if (dz > 0.0f)
+				{
+					distSq += dz * dz;
+				}
+				if (distSq <= sr * sr)
+				{
+					meshInView = true;
+				}
+			}
+		}
+		if ( meshInView )
+#else
 		if (	Model->Get_Flag(MeshGeometryClass::SKIN) ||
 				CollisionMath::Overlap_Test(frustum,Get_Bounding_Box())!=CollisionMath::OUTSIDE )
+#endif
 		{
 			bool rendered_something = false;
 
