@@ -587,6 +587,7 @@ static const OptionText optionTexts[] =
 	{ "CheckFxaaLabel", L"FXAA", "CheckFxaa", L"Smooths jagged edges with a screen filter. It also softens fine texture detail. Not in the original game." },
 	{ "CheckSharpenLabel", L"Sharpen", "CheckSharpen", L"Sharpens the picture and slightly raises color and contrast. Not in the original game." },
 	{ "ComboBoxAntiAliasingLabel", L"Antialiasing", "ComboBoxAntiAliasing", L"Smooths the jagged edges of units, buildings and terrain. Higher levels cost more frame rate." },
+	{ "ComboBoxTextureFilterLabel", L"Texture filtering", "ComboBoxTextureFilter", L"How textures are smoothed. Anisotropic keeps surfaces seen at an angle sharp." },
 	{ "LowResSliderLabel", nullptr, "LowResSlider", L"The detail of the textures. Lower uses less video memory." },
 	{ "ParticleCapSliderLabel", nullptr, "ParticleCapSlider", L"The most smoke, fire and debris particles shown at once. Lower helps the frame rate in big fights." },
 	{ "CheckVSyncLabel", L"VSync", "CheckVSync", L"Waits for the monitor refresh before each frame, which stops screen tearing but can add input delay. Windowed with antialiasing keeps it off." },
@@ -806,6 +807,46 @@ static void optionFillValues(const char *name, const std::vector<int> &base, int
 	}
 	networkFillCombo(combo, entries, GenOnlineOptionValues::IndexOf(values, saved));
 	optionLists[name] = values;
+}
+
+// A texture filtering entry holds the filter mode times this scale plus the anisotropy level, or 0 for no level.
+static const int optionTextureFilterScale = 100;
+
+// bgfx has no anisotropy level, an anisotropic sampler takes the device maximum, so its menu offers one anisotropic entry.
+static std::vector<int> optionTextureFilterValues()
+{
+	const int anisotropic = TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC * optionTextureFilterScale;
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	return { TextureFilterClass::TEXTURE_FILTER_BILINEAR * optionTextureFilterScale, TextureFilterClass::TEXTURE_FILTER_TRILINEAR * optionTextureFilterScale, anisotropic };
+#else
+	return { TextureFilterClass::TEXTURE_FILTER_BILINEAR * optionTextureFilterScale, TextureFilterClass::TEXTURE_FILTER_TRILINEAR * optionTextureFilterScale,
+		anisotropic + TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_2X, anisotropic + TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_4X,
+		anisotropic + TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_8X, anisotropic + TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_16X };
+#endif
+}
+
+static int optionTextureFilterSaved(const OptionPreferences &pref)
+{
+	const int mode = pref.getTextureFilterMode();
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	return mode * optionTextureFilterScale;
+#else
+	const int level = mode == TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC ? static_cast<int>(pref.getTextureAnisotropyLevel()) : 0;
+	return mode * optionTextureFilterScale + level;
+#endif
+}
+
+static std::wstring optionTextureFilterName(int value)
+{
+	const int level = value % optionTextureFilterScale;
+	switch (value / optionTextureFilterScale)
+	{
+	case TextureFilterClass::TEXTURE_FILTER_NONE: return L"None";
+	case TextureFilterClass::TEXTURE_FILTER_POINT: return L"Point";
+	case TextureFilterClass::TEXTURE_FILTER_BILINEAR: return L"Bilinear";
+	case TextureFilterClass::TEXTURE_FILTER_TRILINEAR: return L"Trilinear";
+	default: return level > 0 ? L"Anisotropic " + std::to_wstring(level) + L"x" : std::wstring(L"Anisotropic");
+	}
 }
 
 static int optionComboValue(const char *name, int fallback)
@@ -1279,6 +1320,7 @@ static void optionValuesInit(OptionPreferences &pref)
 	optionAspectRatioInit();
 	optionSliderShow("SliderTransitionSpeed", optionTransitionSpeedPosition(pref.getGameWindowTransitionSpeedMultiplier()), optionSpeedMinimum, optionSpeedMaximum);
 	optionFillValues("ComboBoxFpsLimit", optionFpsValues(), settings.Graphics_GetFPSLimit(), optionFps);
+	optionFillValues("ComboBoxTextureFilter", optionTextureFilterValues(), optionTextureFilterSaved(pref), optionTextureFilterName);
 	optionCheck("CheckAdaptiveQuality", settings.Graphics_AdaptiveQuality());
 	optionCheck("CheckSuperweaponEffects", settings.Graphics_SuperweaponEffects());
 	optionCheck("CheckSunShadows", settings.Graphics_SunShadows());
@@ -1417,6 +1459,7 @@ static void optionDefaults()
 	optionCheck("CheckVSync", GenOnlineClientOptions::VSyncDefault);
 	optionDisplayTipsShow();
 	optionSelectValue("ComboBoxJpegQuality", DEFAULT_JPEG_QUALITY);
+	optionSelectValue("ComboBoxTextureFilter", TextureFilterClass::TEXTURE_FILTER_BILINEAR * optionTextureFilterScale);
 	for (const OptionPrefCheck &check : optionPrefChecks)
 	{
 		optionCheck(check.window, check.defaultValue);
@@ -1499,6 +1542,32 @@ static void optionVSyncApply(Bool vsync)
 	}
 }
 
+// The filter tables apply at every texture bind, so the new filtering shows at once on both renderers.
+static void optionTextureFilterApply(OptionPreferences &pref, int value)
+{
+	const int mode = value / optionTextureFilterScale;
+	int level = value % optionTextureFilterScale;
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	if (mode == TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC)
+	{
+		level = TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_16X;
+	}
+#endif
+	if (mode < TextureFilterClass::TEXTURE_FILTER_NONE || mode >= TextureFilterClass::TEXTURE_FILTER_COUNT)
+	{
+		return;
+	}
+	optionSetKey(pref, "TextureFilter", TextureFilterClass::TextureFilterModeString[mode]);
+	if (level > 0)
+	{
+		optionSetKey(pref, "AnisotropyLevel", std::to_string(level));
+		TheWritableGlobalData->m_textureAnisotropyLevel = level;
+		WW3D::Set_Anisotropy_Level(level);
+	}
+	TheWritableGlobalData->m_textureFilteringMode = mode;
+	WW3D::Set_Texture_Filter(mode);
+}
+
 // The Options.ini values are written to the preferences, saveOptions of the menu applies them and the file is written after it.
 static void optionPrefsAccept(OptionPreferences &pref)
 {
@@ -1510,6 +1579,10 @@ static void optionPrefsAccept(OptionPreferences &pref)
 	if (optionControl("ComboBoxJpegQuality") != nullptr)
 	{
 		optionSetKey(pref, "JpegQuality", std::to_string(optionComboValue("ComboBoxJpegQuality", pref.getJpegQuality())));
+	}
+	if (optionControl("ComboBoxTextureFilter") != nullptr)
+	{
+		optionTextureFilterApply(pref, optionComboValue("ComboBoxTextureFilter", optionTextureFilterSaved(pref)));
 	}
 	for (const OptionPrefCheck &check : optionPrefChecks)
 	{
