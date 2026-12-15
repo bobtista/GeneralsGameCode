@@ -319,6 +319,10 @@ windows:
                                                           - {component: row_check, name: CheckExtraAnimations, tooltip: "TOOLTIP:ExtraAnimations"}
                                                           - {component: row_label, name: CheckNoDynamicLODLabel, text: "GUI:NoDynamicLOD"}
                                                           - {component: row_check, name: CheckNoDynamicLOD, tooltip: "TOOLTIP:NoDynamicLOD"}
+                                                          - {component: row_label, name: CheckFxaaLabel}
+                                                          - {component: row_check, name: CheckFxaa}
+                                                          - {component: row_label, name: CheckSharpenLabel}
+                                                          - {component: row_check, name: CheckSharpen}
                                                           - ~
                                                           - ~
                                   - component: group

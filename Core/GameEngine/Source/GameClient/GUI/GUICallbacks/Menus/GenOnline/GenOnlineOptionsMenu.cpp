@@ -584,6 +584,8 @@ static const OptionText optionTexts[] =
 	{ "CheckAdaptiveQualityLabel", L"Adaptive quality", "CheckAdaptiveQuality", L"Lowers effects for a moment when the frame rate drops." },
 	{ "CheckSuperweaponEffectsLabel", L"Superweapon effects", "CheckSuperweaponEffects", L"Nukes and particle cannons light up nearby units and cast shadows. The particle cannon also adds lightning and camera shake. Not in the original game." },
 	{ "CheckSunShadowsLabel", L"Sun shadows", "CheckSunShadows", L"Units and buildings cast shadows from the sun in place of the 3D and 2D shadows. Not in the original game." },
+	{ "CheckFxaaLabel", L"FXAA", "CheckFxaa", L"Smooths jagged edges with a screen filter. It also softens fine texture detail. Not in the original game." },
+	{ "CheckSharpenLabel", L"Sharpen", "CheckSharpen", L"Sharpens the picture and slightly raises color and contrast. Not in the original game." },
 	{ "ComboBoxAntiAliasingLabel", L"Antialiasing", "ComboBoxAntiAliasing", L"Smooths the jagged edges of units, buildings and terrain. Higher levels cost more frame rate." },
 	{ "LowResSliderLabel", nullptr, "LowResSlider", L"The detail of the textures. Lower uses less video memory." },
 	{ "ParticleCapSliderLabel", nullptr, "ParticleCapSlider", L"The most smoke, fire and debris particles shown at once. Lower helps the frame rate in big fights." },
@@ -889,6 +891,20 @@ static void optionLightingShow()
 		}
 	}
 	optionRowCollapse("CheckSunShadowsLabel", "Check2DShadowsLabel");
+#endif
+}
+
+// Only the bgfx renderer of Zero Hour has the FXAA and sharpen passes, so other builds hide their rows.
+static void optionPostEffectsShow()
+{
+#if !(defined(GGC_RENDER_BACKEND_BGFX) && RTS_ZEROHOUR)
+	for (const char *name : { "CheckFxaaLabel", "CheckFxaa", "CheckSharpenLabel", "CheckSharpen" })
+	{
+		if (GameWindow *window = optionControl(name))
+		{
+			window->winHide(TRUE);
+		}
+	}
 #endif
 }
 
@@ -1267,6 +1283,9 @@ static void optionValuesInit(OptionPreferences &pref)
 	optionCheck("CheckSuperweaponEffects", settings.Graphics_SuperweaponEffects());
 	optionCheck("CheckSunShadows", settings.Graphics_SunShadows());
 	optionLightingShow();
+	optionCheck("CheckFxaa", settings.Graphics_Fxaa());
+	optionCheck("CheckSharpen", settings.Graphics_Sharpen());
+	optionPostEffectsShow();
 	optionCheck("CheckVSync", settings.Graphics_VSync());
 	optionDisplayTipsShow();
 	optionFillValues("ComboBoxJpegQuality", GenOnlineOptionValues::JpegQualities(), pref.getJpegQuality(), optionNumber);
@@ -1393,6 +1412,8 @@ static void optionDefaults()
 	optionCheck("CheckAdaptiveQuality", TRUE);
 	optionCheck("CheckSuperweaponEffects", FALSE);
 	optionCheck("CheckSunShadows", FALSE);
+	optionCheck("CheckFxaa", FALSE);
+	optionCheck("CheckSharpen", FALSE);
 	optionCheck("CheckVSync", GenOnlineClientOptions::VSyncDefault);
 	optionDisplayTipsShow();
 	optionSelectValue("ComboBoxJpegQuality", DEFAULT_JPEG_QUALITY);
@@ -1538,6 +1559,8 @@ static void optionSettingsAccept()
 	settings.Graphics_SetAdaptiveQuality(optionChecked("CheckAdaptiveQuality", settings.Graphics_AdaptiveQuality()));
 	settings.Graphics_SetSuperweaponEffects(optionChecked("CheckSuperweaponEffects", settings.Graphics_SuperweaponEffects()));
 	settings.Graphics_SetSunShadows(optionChecked("CheckSunShadows", settings.Graphics_SunShadows()));
+	settings.Graphics_SetFxaa(optionChecked("CheckFxaa", settings.Graphics_Fxaa()));
+	settings.Graphics_SetSharpen(optionChecked("CheckSharpen", settings.Graphics_Sharpen()));
 	optionVSyncApply(optionChecked("CheckVSync", settings.Graphics_VSync()));
 	optionAntiAliasingApply();
 	settings.Camera_SetFactors(
