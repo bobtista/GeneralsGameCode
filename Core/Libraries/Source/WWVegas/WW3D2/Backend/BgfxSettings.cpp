@@ -21,8 +21,6 @@
 
 #include "WWLib/GgcRuntimeFlags.h"
 
-#ifdef RTS_ZEROHOUR
-
 extern "C" void GGC_GetBgfxWipeParams(float * params)
 {
 	if (!params)
@@ -192,5 +190,3 @@ extern "C" void GGC_GetBgfxSoftParticleParams(float * params)
 	params[2] = 0.0f;
 	params[3] = 0.0f;
 }
-
-#endif

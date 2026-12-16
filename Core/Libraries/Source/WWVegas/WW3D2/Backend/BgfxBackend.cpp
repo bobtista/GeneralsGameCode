@@ -207,7 +207,6 @@ extern bool DX8Wrapper_IsWindowed;
 
 #include "Backend/BgfxBackendState.h"
 
-#ifdef RTS_ZEROHOUR
 extern "C" void GGC_GetBgfxPostProcessParams(float * params);
 extern "C" void GGC_GetBgfxWipeParams(float * params);
 extern "C" void GGC_GetBgfxColorGradeParams(float * params);
@@ -246,7 +245,6 @@ extern "C" int  GGC_GetBgfxDynamicLightShadowsEnabled();
 // (Data/INI/Bgfx.ini PCannonEnhanced=Yes); the GGC_PCANNON_ENHANCED env flag still overrides.
 extern "C" int  GGC_GetPCannonEnhancedEnabled();
 extern "C" float GGC_GetPCannonDimTarget();
-#endif
 
 // Render-state globals. Defined here (external linkage), declared `extern`
 // in BgfxBackendState.h so BgfxBackendTextures.cpp can reference them.
