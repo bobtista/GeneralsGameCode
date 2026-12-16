@@ -7616,16 +7616,30 @@ void DeferDestroyStaticIndexResource(BgfxResourceEntry & entry)
 // TheSuperHackers @perf bobtista 02/06/2026 FNV-1a 64-bit content hash used to detect
 // byte-identical re-uploads of static-eligible buffers so the GPU buffer recreate can be
 // skipped. size_bytes seeds the hash so a size change can never collide with a content match.
+// GenOnline @performance bobtista 16/12/2026 The hash runs two 32-bit lanes over a word per step because a 64-bit multiply per byte is a library call on 32-bit x86.
 static uint64_t HashBufferContent(const void * data, unsigned int size_bytes)
 {
-    uint64_t hash = 1469598103934665603ULL ^ static_cast<uint64_t>(size_bytes);
+    uint32_t lane1 = 2166136261u ^ size_bytes;
+    uint32_t lane2 = 0x9747b28cu ^ (size_bytes * 2654435761u);
     const unsigned char * bytes = static_cast<const unsigned char *>(data);
-    for (unsigned int i = 0; i < size_bytes; ++i)
+    unsigned int i = 0;
+    for (; i + 4 <= size_bytes; i += 4)
     {
-        hash ^= static_cast<uint64_t>(bytes[i]);
-        hash *= 1099511628211ULL;
+        uint32_t word;
+        std::memcpy(&word, bytes + i, sizeof(word));
+        lane1 = (lane1 ^ word) * 16777619u;
+        lane1 ^= lane1 >> 13;
+        lane2 = (lane2 ^ word) * 0x5bd1e995u;
+        lane2 ^= lane2 >> 15;
     }
-    return hash;
+    for (; i < size_bytes; ++i)
+    {
+        lane1 = (lane1 ^ bytes[i]) * 16777619u;
+        lane1 ^= lane1 >> 13;
+        lane2 = (lane2 ^ bytes[i]) * 0x5bd1e995u;
+        lane2 ^= lane2 >> 15;
+    }
+    return (static_cast<uint64_t>(lane1) << 32) | lane2;
 }
 
 bool TryCaptureStaticVertexBuffer(const VertexBufferClass * vb,
