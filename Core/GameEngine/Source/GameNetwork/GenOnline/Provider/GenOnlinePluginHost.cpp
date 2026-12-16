@@ -679,7 +679,7 @@ void GenOnlinePluginHost::LoadPlugin(const std::vector<GenOnlinePluginRoles::Plu
 	}
 
 	const std::string pluginsFolder = to_utf8(exeDirectory + L"plugins");
-	const std::string pluginPathUtf8 = GenOnlinePluginPlatform::JoinPath(pluginsFolder, pluginName + "\\" + pluginName + ".dll");
+	const std::string pluginPathUtf8 = GenOnlinePluginPlatform::JoinPath(pluginsFolder, pluginName + "\\" + GenOnlinePluginPlatform::ModuleFileName(pluginName));
 
 	NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] Attempting to load plugin from %s", pluginPathUtf8.c_str());
 
@@ -728,18 +728,18 @@ void GenOnlinePluginHost::LoadPlugin(const std::vector<GenOnlinePluginRoles::Plu
 		return;
 	}
 
-	// This check runs after DllMain of the module and of its imports, so it detects a swapped module only after its code ran.
-	if (!GenOnlinePluginPlatform::IsModuleBackedByFile(hModule, s_pluginFiles.GetMainFile()))
-	{
-		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] ERROR: The loaded module is not the hashed file %s", pluginPathUtf8.c_str());
-		FailPluginLoad(hModule);
-		return;
-	}
-
 	GenOnlinePluginGetApiFn fnGetApi = reinterpret_cast<GenOnlinePluginGetApiFn>(GenOnlinePluginPlatform::GetSymbol(hModule, GENONLINE_PLUGIN_GET_API_EXPORT_NAME));
 	if (fnGetApi == nullptr)
 	{
 		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] ERROR: %s does not export %s, it is not a GenOnline plugin API %u plugin", pluginPathUtf8.c_str(), GENONLINE_PLUGIN_GET_API_EXPORT_NAME, GENONLINE_PLUGIN_API_VERSION);
+		FailPluginLoad(hModule);
+		return;
+	}
+
+	// This check runs after DllMain of the module and of its imports, so it detects a swapped module only after its code ran.
+	if (!GenOnlinePluginPlatform::IsModuleBackedByFile(hModule, s_pluginFiles.GetMainFile()))
+	{
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] ERROR: The loaded module is not the hashed file %s", pluginPathUtf8.c_str());
 		FailPluginLoad(hModule);
 		return;
 	}

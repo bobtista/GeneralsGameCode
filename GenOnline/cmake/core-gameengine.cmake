@@ -273,8 +273,18 @@ list(APPEND GAMEENGINE_SRC
 
 genonline_platform_sources(GenOnlinePluginPlatform GAMEENGINE_SRC
     ADAPTER Win32 Source/GameNetwork/GenOnline/Provider/GenOnlinePluginPlatformWin32.cpp
+    ADAPTER Dlopen Source/GameNetwork/GenOnline/Provider/GenOnlinePluginPlatformDlopen.cpp
     ADAPTER Null Source/GameNetwork/GenOnline/Provider/GenOnlinePluginPlatformNull.cpp
 )
+
+genonline_platform_adapter(GenOnlinePluginPlatform GENONLINE_PLUGIN_PLATFORM_ADAPTER)
+if(GENONLINE_PLUGIN_PLATFORM_ADAPTER STREQUAL "Dlopen")
+    list(APPEND GAMEENGINE_SRC Include/GameNetwork/GenOnline/Provider/GenOnlinePluginDlopenSystem.h)
+    genonline_platform_sources(GenOnlinePluginDlopenSystem GAMEENGINE_SRC
+        ADAPTER Dyld Source/GameNetwork/GenOnline/Provider/GenOnlinePluginDlopenSystemDyld.cpp
+        ADAPTER Null Source/GameNetwork/GenOnline/Provider/GenOnlinePluginDlopenSystemNull.cpp
+    )
+endif()
 
 genonline_platform_sources(GenOnlineCRuntimeFailureHandlers GAMEENGINE_SRC
     ADAPTER Win32 Source/GameNetwork/GenOnline/GenOnlineCRuntimeFailureHandlersWin32.cpp
@@ -316,6 +326,7 @@ macro(genonline_core_gameengine_targets)
             sentry::sentry
             GenOnline::PluginApi
             $<$<PLATFORM_ID:Windows>:bcrypt>
+            ${CMAKE_DL_LIBS}
             monocypher
             stb
         )

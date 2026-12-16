@@ -190,6 +190,11 @@ std::string JoinPath(const std::string& folder, const std::string& relativePath)
 	return path;
 }
 
+std::string ModuleFileName(const std::string& pluginName)
+{
+	return pluginName + ".dll";
+}
+
 Handle OpenLockedFile(const std::string& path, std::string& outError)
 {
 	HANDLE hFile = CreateFileW(ToWide(path).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);

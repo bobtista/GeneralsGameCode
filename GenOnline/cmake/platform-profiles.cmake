@@ -33,13 +33,19 @@ function(genonline_platform_use port adapter)
     set_property(GLOBAL PROPERTY "GENONLINE_PLATFORM_${port}" "${adapter}")
 endfunction()
 
-# Appends the sources of the adapter that the profile names for the port to out_var.
-# genonline_platform_sources(<port> <out_var> ADAPTER <name> <source>... [ADAPTER <name> <source>...])
-function(genonline_platform_sources port out_var)
+function(genonline_platform_adapter port out_var)
     get_property(chosen GLOBAL PROPERTY "GENONLINE_PLATFORM_${port}")
     if(NOT chosen)
         set(chosen Null)
     endif()
+
+    set(${out_var} "${chosen}" PARENT_SCOPE)
+endfunction()
+
+# Appends the sources of the adapter that the profile names for the port to out_var.
+# genonline_platform_sources(<port> <out_var> ADAPTER <name> <source>... [ADAPTER <name> <source>...])
+function(genonline_platform_sources port out_var)
+    genonline_platform_adapter(${port} chosen)
 
     set(adapters "")
     set(sources "")

@@ -60,6 +60,9 @@ struct FolderEntry
 // Paths are UTF-8. JoinPath appends a relative path with backslashes to folder in the native form.
 std::string JoinPath(const std::string& folder, const std::string& relativePath);
 
+// The file name of the main module of a plugin, which the plugin folder and its manifest name.
+std::string ModuleFileName(const std::string& pluginName);
+
 // Opens a regular file for reading and denies writes, renames and deletes to every other handle.
 // A folder or a link is refused.
 Handle OpenLockedFile(const std::string& path, std::string& outError);
@@ -98,6 +101,7 @@ void* GetSymbol(Module module, const char* name);
 
 void UnloadModule(Module module);
 
-// True when the loaded module comes from the locked file. The check runs after the module code ran.
+// True when the loaded module comes from the locked file. The check runs after the module code ran, on a module that
+// exports the plugin entry point.
 bool IsModuleBackedByFile(Module module, Handle lockedFile);
 } // namespace GenOnlinePluginPlatform
