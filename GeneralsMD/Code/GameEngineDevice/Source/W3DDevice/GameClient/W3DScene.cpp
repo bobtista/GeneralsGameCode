@@ -83,6 +83,7 @@ extern void DoParticles(RenderInfoClass & rinfo);
 // casters whose shadow actually reaches the camera view. (MeshClass::Render uses the companion
 // GGC_GetBgfxSunShadowCullBox so those kept meshes are not re-dropped by the per-mesh cull.)
 extern "C" int GGC_GetBgfxSunShadowCullBox(float * center3, float * radius);
+extern "C" void GGC_BgfxSetShadowCasterPass(int active);
 #endif
 
 // No texturing, no zbuffer reading/writing, primary gradient, no
@@ -1240,6 +1241,7 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 		float shCullR = 0.0f;
 		if (GGC_GetBgfxSunShadowCullBox(shCullC, &shCullR) != 0 && shCullR > 0.0f)
 		{
+			GGC_BgfxSetShadowCasterPass(1);
 			RefRenderObjListIterator castIt(&RenderList);
 			for (castIt.First(); !castIt.Is_Done(); castIt.Next())
 			{
@@ -1271,6 +1273,7 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 				}
 				crobj->Render(rinfo);
 			}
+			GGC_BgfxSetShadowCasterPass(0);
 		}
 	}
 #endif

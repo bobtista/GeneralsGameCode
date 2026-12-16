@@ -353,6 +353,8 @@ int MeshClass::Get_Num_Polys() const
 
 #if defined(GGC_RENDER_BACKEND_BGFX)
 extern "C" int GGC_GetBgfxSunShadowCullBox(float * center3, float * radius);
+extern "C" int GGC_BgfxShadowCasterOnlyEnabled();
+extern "C" int GGC_BgfxShadowCasterPassActive();
 #endif
 
 void MeshClass::Render(RenderInfoClass & rinfo)
@@ -391,6 +393,8 @@ void MeshClass::Render(RenderInfoClass & rinfo)
 #if defined(GGC_RENDER_BACKEND_BGFX)
 		bool meshInView = Model->Get_Flag(MeshGeometryClass::SKIN) ||
 				CollisionMath::Overlap_Test(frustum,Get_Bounding_Box())!=CollisionMath::OUTSIDE;
+		// GenOnline @performance bobtista 16/12/2026 A mesh kept only for the sun shadow map is queued caster only so it skips the color view.
+		bool shadowCasterOnly = GGC_BgfxShadowCasterPassActive() != 0 && GGC_BgfxShadowCasterOnlyEnabled() != 0;
 		// GenOnline @bugfix bobtista 13/12/2026 Off camera meshes inside the sun shadow cull sphere still render so their shadows reach the visible ground.
 		if (!meshInView)
 		{
@@ -421,6 +425,7 @@ void MeshClass::Render(RenderInfoClass & rinfo)
 				if (distSq <= sr * sr)
 				{
 					meshInView = true;
+					shadowCasterOnly = GGC_BgfxShadowCasterOnlyEnabled() != 0;
 				}
 			}
 		}
@@ -486,7 +491,11 @@ void MeshClass::Render(RenderInfoClass & rinfo)
 				DX8PolygonRendererListIterator it(&(Model->PolygonRendererList));
 				while (!it.Is_Done()) {
 					DX8PolygonRendererClass* polygon_renderer=it.Peek_Obj();
+#if defined(GGC_RENDER_BACKEND_BGFX)
+					polygon_renderer->Get_Texture_Category()->Add_Render_Task(polygon_renderer,this,shadowCasterOnly);
+#else
 					polygon_renderer->Get_Texture_Category()->Add_Render_Task(polygon_renderer,this);
+#endif
 					it.Next();
 				}
 
@@ -498,7 +507,12 @@ void MeshClass::Render(RenderInfoClass & rinfo)
 			** If the rendering context specifies procedural material passes, register them
 			** for rendering
 			*/
+#if defined(GGC_RENDER_BACKEND_BGFX)
+			const int additionalPassCount = shadowCasterOnly ? 0 : rinfo.Additional_Pass_Count();
+			for (int i=0; i<additionalPassCount; i++) {
+#else
 			for (int i=0; i<rinfo.Additional_Pass_Count(); i++) {
+#endif
 
 				MaterialPassClass * matpass = rinfo.Peek_Additional_Pass(i);
 
@@ -529,8 +543,13 @@ void MeshClass::Render(RenderInfoClass & rinfo)
 			/*
 			** If we have a decal mesh, link it into the mesh rendering system
 			*/
+#if defined(GGC_RENDER_BACKEND_BGFX)
+			if (	(DecalMesh != nullptr) && !shadowCasterOnly &&
+					((rinfo.Current_Override_Flags() & RenderInfoClass::RINFO_OVERRIDE_ADDITIONAL_PASSES_ONLY) == 0))
+#else
 			if (	(DecalMesh != nullptr) &&
 					((rinfo.Current_Override_Flags() & RenderInfoClass::RINFO_OVERRIDE_ADDITIONAL_PASSES_ONLY) == 0))
+#endif
 			{
 				const SphereClass & ws_sphere = Get_Bounding_Sphere();
 				Vector3 cam_space_sphere_center;
