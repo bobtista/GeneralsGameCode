@@ -60,8 +60,6 @@ constexpr uint32_t kLinkedAccountApiMinSize = static_cast<uint32_t>(sizeof(GenOn
 constexpr uint32_t kAnticheatApiMinSize = static_cast<uint32_t>(offsetof(GenOnlinePluginAnticheatApi, MessageArrived) + sizeof(void*));
 constexpr uint32_t kTransportApiMinSize = static_cast<uint32_t>(offsetof(GenOnlinePluginTransportApi, DisconnectAll) + sizeof(void*));
 
-constexpr const char* s_pluginPublicKeys[] = { GenOnlinePluginKeys::kPluginsCurrent, GenOnlinePluginKeys::kPluginsNext };
-
 // The plugin names that this build loads, each with the lowest manifest version that it accepts, so an older
 // signed plugin cannot replace a newer one. A name that the list does not hold is refused. A new plugin gets an
 // entry with its folder name, which is also the name in its manifest, and the version of its first signed release.
@@ -663,22 +661,23 @@ void GenOnlinePluginHost::LoadPlugin(const std::vector<GenOnlinePluginRoles::Plu
 
 	// The signed manifest names the SHA256 of every plugin file. The files and their folders stay locked until the plugin unloads.
 	// A build with a plugin key refuses every plugin that fails the check, debug builds included.
+	const std::span<const char* const> pluginPublicKeys = GenOnlinePluginKeys::GetPublicKeys();
 	std::string trustError;
 	bool bTrusted = false;
-	if (!GenOnlinePluginTrust::HasPublicKeys(s_pluginPublicKeys))
+	if (!GenOnlinePluginTrust::HasPublicKeys(pluginPublicKeys))
 	{
 		trustError = "this build has no plugin signing keys";
 	}
 	else
 	{
-		bTrusted = GenOnlinePluginTrust::VerifyPluginFolder(pluginsFolder, pluginName, GENONLINE_PLUGIN_API_VERSION, s_pluginPublicKeys, s_allowedPlugins, s_pluginFiles, trustError);
+		bTrusted = GenOnlinePluginTrust::VerifyPluginFolder(pluginsFolder, pluginName, GENONLINE_PLUGIN_API_VERSION, pluginPublicKeys, s_allowedPlugins, s_pluginFiles, trustError);
 	}
 
 	if (bTrusted)
 	{
 		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] Plugin %s %s has a valid signed manifest", pluginName.c_str(), s_pluginFiles.GetVersion().c_str());
 	}
-	else if (!GenOnlinePluginTrust::MayLoadUnverifiedPlugin(s_pluginPublicKeys, kAllowUnsignedPlugins))
+	else if (!GenOnlinePluginTrust::MayLoadUnverifiedPlugin(pluginPublicKeys, kAllowUnsignedPlugins))
 	{
 		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] ERROR: Refusing plugin %s, %s", pluginName.c_str(), trustError.c_str());
 		FailPluginLoad(nullptr);

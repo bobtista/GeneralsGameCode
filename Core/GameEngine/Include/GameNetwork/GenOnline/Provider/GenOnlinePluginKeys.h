@@ -20,9 +20,14 @@
 
 #pragma once
 
-// Each slot holds one minisign public key for the purpose plugins. A maintainer creates a key with
-// minisign -G and pastes the second line of the public key file that it writes, the base64 line that
-// starts with RW, between the quotes. The first line of that file names the key id, which goes into the
+#include <span>
+
+// The adapter chooses the publisher whose plugin manifests the build trusts. Team holds the keys of the Generals
+// Online team, BuildParameter takes the keys that the build pipeline passes, for a pipeline that signs its own
+// plugins, and Null holds no key. A port that no profile names uses the Null adapter.
+// Each adapter has two slots, and each slot holds one minisign public key for the purpose plugins. A maintainer
+// creates a key with minisign -G and pastes the second line of the public key file that it writes, the base64 line
+// that starts with RW, between the quotes. The first line of that file names the key id, which goes into the
 // comment above the slot. The secret key never enters the repository.
 // The current key signs the manifests that ship now. The next key is the key that replaces it, so a
 // release that carries both accepts manifests from either key during the change.
@@ -31,9 +36,6 @@
 // every build refuses a plugin that fails the check, debug builds included.
 namespace GenOnlinePluginKeys
 {
-// Key id: 3715FA3A98849F81
-inline constexpr const char* kPluginsCurrent = "RWSBn4SYOvoVN/7IyKeITXnFjqN1CJ8wCBmQdNaG34qEh9Tk4gj+ieJF";
-
-// Key id: E1CDD5B1BBA7B9F7
-inline constexpr const char* kPluginsNext = "RWT3uae7sdXN4X2w/Eb+CjWDVK5kxTsf2movvJj5tX/yVAUi1MkgDTOw";
+// The public keys that the plugin manifests of this build may be signed with.
+std::span<const char* const> GetPublicKeys();
 } // namespace GenOnlinePluginKeys
