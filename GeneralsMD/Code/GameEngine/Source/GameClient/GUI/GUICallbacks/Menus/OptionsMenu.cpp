@@ -481,7 +481,12 @@ static void saveOptions()
 
 	//-------------------------------------------------------------------------------------------------
 	// LOD
+#if defined(GENONLINE)
+	// GenOnline @bugfix bobtista 16/12/2026 A match locks the detail selector, so detail changes made there still apply as the custom level.
+	if (comboBoxDetail && (comboBoxDetail->winGetEnabled() || index == STATIC_GAME_LOD_CUSTOM))
+#else
 	if (comboBoxDetail && comboBoxDetail->winGetEnabled())
+#endif
 	{
 		GadgetComboBoxGetSelectedPos( comboBoxDetail, &index );
 		const Bool levelChanged = TheGameLODManager->setStaticLODLevel((StaticGameLODLevel)index);
