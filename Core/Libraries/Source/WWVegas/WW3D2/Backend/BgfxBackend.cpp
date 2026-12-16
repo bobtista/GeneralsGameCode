@@ -9217,6 +9217,7 @@ enum
     kTexNameCoplight = 8,
     kTexNameEmblem = 16,
     kTexNameLightbeam = 32,
+    kTexNameStratSlab = 64,
     kTexNameComputed = 0x80000000u
 };
 
@@ -9237,7 +9238,8 @@ static unsigned GetTextureNameBits(TextureBaseClass * tex)
             | (IsRotorBlurTextureName(n) ? kTexNameRotor : 0)
             | (ContainsCaseInsensitive(n, "coplight") ? kTexNameCoplight : 0)
             | (IsCommandCenterEmblemTextureName(n) ? kTexNameEmblem : 0)
-            | (ContainsCaseInsensitive(n, "lightbeam") ? kTexNameLightbeam : 0);
+            | (ContainsCaseInsensitive(n, "lightbeam") ? kTexNameLightbeam : 0)
+            | (ContainsCaseInsensitive(n, "atstratslab") ? kTexNameStratSlab : 0);
         if (tex != nullptr)
         {
             tex->Set_Name_Flags(bits);
@@ -9854,17 +9856,7 @@ static bool ShouldBindSortedParticleBaseMip(unsigned stage)
 
 static bool IsStrategyCenterSlabTexture(TextureBaseClass *texture)
 {
-    static TextureBaseClass *s_lastTexture = nullptr;
-    static bool s_lastResult = false;
-    if (texture == s_lastTexture)
-    {
-        return s_lastResult;
-    }
-
-    s_lastTexture = texture;
-    const char *name = TextureDebugName(texture);
-    s_lastResult = ContainsCaseInsensitive(name, "atstratslab");
-    return s_lastResult;
+    return (GetTextureNameBits(texture) & kTexNameStratSlab) != 0;
 }
 
 static bgfx::TextureHandle GetCurrentStageTextureHandle(unsigned stage)
