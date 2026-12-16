@@ -1,6 +1,8 @@
 # Generals Online platform profiles, included before the Core and game directories.
 # A profile names the adapter of each port for one platform and starts from the adapters of its parent profile.
 # A port that no profile names uses its Null adapter.
+# A build names another adapter of a port with the cache variable GENONLINE_PLATFORM_ADAPTER_<port>, for example the
+# plugin keys of another publisher. Empty keeps the adapter of the profile.
 
 set(GENONLINE_PLATFORM_PROFILE_DIR "${CMAKE_CURRENT_LIST_DIR}/platform-profiles")
 
@@ -33,8 +35,12 @@ function(genonline_platform_use port adapter)
     set_property(GLOBAL PROPERTY "GENONLINE_PLATFORM_${port}" "${adapter}")
 endfunction()
 
+# Sets out_var to the adapter that the build names for the port, else the one the profile names, else Null.
 function(genonline_platform_adapter port out_var)
-    get_property(chosen GLOBAL PROPERTY "GENONLINE_PLATFORM_${port}")
+    set(chosen "${GENONLINE_PLATFORM_ADAPTER_${port}}")
+    if(NOT chosen)
+        get_property(chosen GLOBAL PROPERTY "GENONLINE_PLATFORM_${port}")
+    endif()
     if(NOT chosen)
         set(chosen Null)
     endif()
@@ -42,7 +48,7 @@ function(genonline_platform_adapter port out_var)
     set(${out_var} "${chosen}" PARENT_SCOPE)
 endfunction()
 
-# Appends the sources of the adapter that the profile names for the port to out_var.
+# Appends the sources of the adapter that the build or the profile names for the port to out_var.
 # genonline_platform_sources(<port> <out_var> ADAPTER <name> <source>... [ADAPTER <name> <source>...])
 function(genonline_platform_sources port out_var)
     genonline_platform_adapter(${port} chosen)
@@ -65,7 +71,7 @@ function(genonline_platform_sources port out_var)
 
     if(NOT chosen IN_LIST adapters)
         list(JOIN adapters ", " adapters_text)
-        message(FATAL_ERROR "The ${GENONLINE_PLATFORM} profile names the adapter ${chosen} for ${port}, which has the adapters: ${adapters_text}.")
+        message(FATAL_ERROR "The ${GENONLINE_PLATFORM} build names the adapter ${chosen} for ${port}, which has the adapters: ${adapters_text}.")
     endif()
 
     message(STATUS "Generals Online platform ${GENONLINE_PLATFORM}: ${port}=${chosen}")
