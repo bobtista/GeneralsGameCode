@@ -74,9 +74,10 @@
 
 #if defined(GGC_RENDER_BACKEND_BGFX)
 extern "C" int GGC_GetBgfxSunShadowCullBox(float * center3, float * radius);
+extern "C" int GGC_GetBgfxSunShadowReach(const float * center3, float radius, float * reachCenter3, float * reachRadius);
 
 // GenOnline @bugfix bobtista 16/12/2026 An off camera prop inside the sun shadow cull sphere stays visible so its shadow reaches the visible ground.
-static Bool isInSunShadowCull(const SphereClass &bounds)
+static Bool isInSunShadowCull(const SphereClass &bounds, const CameraClass *camera)
 {
 	float center[3] = { 0.0f, 0.0f, 0.0f };
 	float radius = 0.0f;
@@ -88,7 +89,19 @@ static Bool isInSunShadowCull(const SphereClass &bounds)
 	const float dy = bounds.Center.Y - center[1];
 	const float dz = bounds.Center.Z - center[2];
 	const float reach = radius + bounds.Radius;
-	return dx * dx + dy * dy + dz * dz <= reach * reach;
+	if (dx * dx + dy * dy + dz * dz > reach * reach)
+	{
+		return false;
+	}
+	// GenOnline @performance bobtista 16/12/2026 A prop whose shadow cannot reach the camera view casts nothing visible.
+	const float casterCenter[3] = { bounds.Center.X, bounds.Center.Y, bounds.Center.Z };
+	float reachCenter[3];
+	float reachRadius = 0.0f;
+	if (GGC_GetBgfxSunShadowReach(casterCenter, bounds.Radius, reachCenter, &reachRadius) == 0)
+	{
+		return true;
+	}
+	return !camera->Cull_Sphere(SphereClass(Vector3(reachCenter[0], reachCenter[1], reachCenter[2]), reachRadius));
 }
 #endif
 
@@ -107,7 +120,7 @@ void W3DPropBuffer::cull(CameraClass * camera)
 #if defined(GGC_RENDER_BACKEND_BGFX)
 		if (!visible)
 		{
-			visible = isInSunShadowCull(m_props[curProp].bounds);
+			visible = isInSunShadowCull(m_props[curProp].bounds, camera);
 		}
 #endif
 		m_props[curProp].visible=visible;

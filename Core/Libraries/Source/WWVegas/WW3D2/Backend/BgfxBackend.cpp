@@ -2965,6 +2965,7 @@ static float s_sunShadowCullRadius = 0.0f;
 // to test whether its shadow actually reaches the camera view (a tight keep that avoids submitting
 // every nearby object as a caster).
 static float s_sunShadowCullDir[3] = { 0.0f, 0.0f, 0.0f };
+static int   s_sunShadowReachActive = 0;
 
 // TheSuperHackers @bugfix bobtista 18/06/2026 Stable scene sun direction (toward the light), locked
 // in the first time a draw presents a clearly sun-like primary light (pointing well above the
@@ -3237,6 +3238,15 @@ static void SetupSunShadowView()
     s_sunShadowCullDir[0] = sx;
     s_sunShadowCullDir[1] = sy;
     s_sunShadowCullDir[2] = sz;
+    // GenOnline @performance bobtista 16/12/2026 The reach cull only bounds sun shadows, so it stays off while dynamic lights may cast point shadows.
+    static const bool s_noReachCull = GgcFlags::Enabled(GgcFlag_NoSunShadowReachCull);
+    s_sunShadowReachActive = (!s_noReachCull && sz >= 0.05f) ? 1 : 0;
+#ifdef RTS_ZEROHOUR
+    if (GGC_GetBgfxDynamicLightShadowsEnabled() != 0)
+    {
+        s_sunShadowReachActive = 0;
+    }
+#endif
     s_sunShadowCullActive = 1;
 
     static bool s_loggedShadow = false;
@@ -3659,6 +3669,24 @@ extern "C" int GGC_GetBgfxSunShadowDir(float * dir3)
         dir3[2] = s_sunShadowCullDir[2];
     }
     return s_sunShadowCullActive;
+}
+
+// GenOnline @performance bobtista 16/12/2026 Fills a sphere that holds every point at or above the ground that a caster inside the given sphere can shadow, padded for the PCF footprint and the receiver normal offset.
+extern "C" int GGC_GetBgfxSunShadowReach(const float * center3, float radius, float * reachCenter3, float * reachRadius)
+{
+    if (s_sunShadowCullActive == 0 || s_sunShadowReachActive == 0)
+    {
+        return 0;
+    }
+    const float kReachMargin = 16.0f;
+    const float r = radius + kReachMargin;
+    const float drop = center3[2] + r;
+    const float half = (drop > 0.0f) ? 0.5f * drop / s_sunShadowCullDir[2] : 0.0f;
+    reachCenter3[0] = center3[0] - s_sunShadowCullDir[0] * half;
+    reachCenter3[1] = center3[1] - s_sunShadowCullDir[1] * half;
+    reachCenter3[2] = center3[2] - s_sunShadowCullDir[2] * half;
+    *reachRadius = r + half;
+    return 1;
 }
 
 
