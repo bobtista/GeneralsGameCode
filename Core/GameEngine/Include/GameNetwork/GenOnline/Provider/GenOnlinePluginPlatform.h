@@ -63,6 +63,10 @@ std::string JoinPath(const std::string& folder, const std::string& relativePath)
 // The file name of the main module of a plugin, which the plugin folder and its manifest name.
 std::string ModuleFileName(const std::string& pluginName);
 
+// The folder of the running game executable in the native form, without a trailing separator. The plugins folder
+// lies in it.
+bool GetExecutableFolder(std::string& outFolder);
+
 // Opens a regular file for reading and denies writes, renames and deletes to every other handle.
 // A folder or a link is refused.
 Handle OpenLockedFile(const std::string& path, std::string& outError);

@@ -54,6 +54,12 @@ std::string ModuleFileName(const std::string& pluginName)
 	return pluginName;
 }
 
+bool GetExecutableFolder(std::string& outFolder)
+{
+	outFolder.clear();
+	return false;
+}
+
 Handle OpenLockedFile(const std::string& path, std::string& outError)
 {
 	outError = std::string(kUnsupported) + ", cannot open " + path;

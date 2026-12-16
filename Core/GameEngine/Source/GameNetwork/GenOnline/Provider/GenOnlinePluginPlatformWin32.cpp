@@ -195,6 +195,24 @@ std::string ModuleFileName(const std::string& pluginName)
 	return pluginName + ".dll";
 }
 
+bool GetExecutableFolder(std::string& outFolder)
+{
+	std::wstring executablePath;
+	if (!GetModulePath(nullptr, executablePath))
+	{
+		return false;
+	}
+
+	const size_t separator = executablePath.find_last_of(L"\\/");
+	if (separator == std::wstring::npos)
+	{
+		return false;
+	}
+
+	outFolder = ToUtf8(executablePath.substr(0, separator));
+	return !outFolder.empty();
+}
+
 Handle OpenLockedFile(const std::string& path, std::string& outError)
 {
 	HANDLE hFile = CreateFileW(ToWide(path).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_SEQUENTIAL_SCAN | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);

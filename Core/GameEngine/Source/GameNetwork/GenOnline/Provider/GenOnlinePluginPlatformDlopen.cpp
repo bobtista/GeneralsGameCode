@@ -201,6 +201,24 @@ std::string ModuleFileName(const std::string& pluginName)
 	return pluginName + GenOnlinePluginDlopenSystem::ModuleSuffix();
 }
 
+bool GetExecutableFolder(std::string& outFolder)
+{
+	std::string executablePath;
+	if (!GenOnlinePluginDlopenSystem::GetExecutablePath(executablePath))
+	{
+		return false;
+	}
+
+	const size_t separator = executablePath.find_last_of('/');
+	if (separator == std::string::npos)
+	{
+		return false;
+	}
+
+	outFolder = executablePath.substr(0, separator);
+	return true;
+}
+
 Handle OpenLockedFile(const std::string& path, std::string& outError)
 {
 	return OpenEntry(path, O_NONBLOCK, S_IFREG, " is a link or not a regular file", outError);

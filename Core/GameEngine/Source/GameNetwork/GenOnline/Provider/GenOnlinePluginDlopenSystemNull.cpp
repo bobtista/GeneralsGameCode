@@ -39,6 +39,12 @@ bool GetDescriptorPath(int descriptor, std::string& outPath)
 	return false;
 }
 
+bool GetExecutablePath(std::string& outPath)
+{
+	outPath.clear();
+	return false;
+}
+
 bool HasCaseSensitiveNames(int folderDescriptor)
 {
 	(void)folderDescriptor;

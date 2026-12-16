@@ -153,28 +153,6 @@ bool IsValidPluginName(const std::string& pluginName)
 	return true;
 }
 
-std::wstring GetExecutableDirectory()
-{
-	std::vector<wchar_t> buffer(MAX_PATH);
-	for (;;)
-	{
-		const DWORD length = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
-		if (length == 0)
-		{
-			return std::wstring();
-		}
-
-		if (length < buffer.size())
-		{
-			std::wstring path(buffer.data(), length);
-			const size_t separator = path.find_last_of(L"\\/");
-			return separator == std::wstring::npos ? std::wstring() : path.substr(0, separator + 1);
-		}
-
-		buffer.resize(buffer.size() * 2);
-	}
-}
-
 // The provider name goes into service routes and SetPeerTransports, so it must have the syntax of a plugin transport name.
 bool IsValidProvider(const char* szProvider)
 {
@@ -670,15 +648,15 @@ void GenOnlinePluginHost::LoadPlugin(const std::vector<GenOnlinePluginRoles::Plu
 		return;
 	}
 
-	const std::wstring exeDirectory = GetExecutableDirectory();
-	if (exeDirectory.empty())
+	std::string exeDirectory;
+	if (!GenOnlinePluginPlatform::GetExecutableFolder(exeDirectory))
 	{
 		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] ERROR: Cannot determine the game executable directory");
 		MarkPluginLoadFailed();
 		return;
 	}
 
-	const std::string pluginsFolder = to_utf8(exeDirectory + L"plugins");
+	const std::string pluginsFolder = GenOnlinePluginPlatform::JoinPath(exeDirectory, "plugins");
 	const std::string pluginPathUtf8 = GenOnlinePluginPlatform::JoinPath(pluginsFolder, pluginName + "\\" + GenOnlinePluginPlatform::ModuleFileName(pluginName));
 
 	NetworkLog(ELogVerbosity::LOG_RELEASE, "[Plugin] Attempting to load plugin from %s", pluginPathUtf8.c_str());
