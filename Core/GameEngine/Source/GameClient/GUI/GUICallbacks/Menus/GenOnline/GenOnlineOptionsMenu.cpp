@@ -1421,7 +1421,7 @@ static void optionShowPreset(Int level)
 static void optionSetDetailCustom()
 {
 	GameWindow *detail = optionControl("ComboBoxDetail");
-	if (detail == nullptr || !detail->winGetEnabled())
+	if (detail == nullptr)
 	{
 		return;
 	}
