@@ -2409,6 +2409,13 @@ static bool BgfxProbeFlag(const char *name)
     static const bool s_noTexBind = GgcFlags::Enabled(GgcFlag_ProbeNoTexBind);
     static const bool s_noMaterialUniform = GgcFlags::Enabled(GgcFlag_ProbeNoMatUniform);
     static const bool s_noLightUniform = GgcFlags::Enabled(GgcFlag_ProbeNoLightUniform);
+    // GenOnline @performance bobtista 16/12/2026 This runs several times per draw and no probe is set in a normal run.
+    static const bool s_anyProbe = s_nullSubmit || s_freezeState || s_noSorted
+        || s_noTexBind || s_noMaterialUniform || s_noLightUniform;
+    if (!s_anyProbe)
+    {
+        return false;
+    }
 
     if (std::strcmp(name, "GGC_PROBE_NULL_SUBMIT") == 0)
     {
@@ -9201,6 +9208,48 @@ static bool IsRotorBlurTextureName(const char *name)
         || ContainsCaseInsensitive(name, "avcomancheag_p");
 }
 
+// GenOnline @performance bobtista 16/12/2026 The stage 0 texture changes on most draws, so the name scan results live on the texture.
+enum
+{
+    kTexNameSnk01 = 1,
+    kTexNameSnk0 = 2,
+    kTexNameRotor = 4,
+    kTexNameCoplight = 8,
+    kTexNameEmblem = 16,
+    kTexNameLightbeam = 32,
+    kTexNameComputed = 0x80000000u
+};
+
+static unsigned GetTextureNameBits(TextureBaseClass * tex)
+{
+    static unsigned s_nullBits = 0;
+    if (tex == nullptr && s_nullBits != 0)
+    {
+        return s_nullBits;
+    }
+    unsigned bits = (tex != nullptr) ? tex->Get_Name_Flags() : 0;
+    if ((bits & kTexNameComputed) == 0)
+    {
+        const char * n = TextureDebugName(tex);
+        bits = kTexNameComputed
+            | (ContainsCaseInsensitive(n, "ubsnkatak_01") ? kTexNameSnk01 : 0)
+            | (ContainsCaseInsensitive(n, "ubsnkatak_0") ? kTexNameSnk0 : 0)
+            | (IsRotorBlurTextureName(n) ? kTexNameRotor : 0)
+            | (ContainsCaseInsensitive(n, "coplight") ? kTexNameCoplight : 0)
+            | (IsCommandCenterEmblemTextureName(n) ? kTexNameEmblem : 0)
+            | (ContainsCaseInsensitive(n, "lightbeam") ? kTexNameLightbeam : 0);
+        if (tex != nullptr)
+        {
+            tex->Set_Name_Flags(bits);
+        }
+        else
+        {
+            s_nullBits = bits;
+        }
+    }
+    return bits;
+}
+
 static const SortedTexNameFlags & GetSortedTexNameFlags()
 {
     static const TextureBaseClass * s_cachedTex = nullptr;
@@ -9209,13 +9258,13 @@ static const SortedTexNameFlags & GetSortedTexNameFlags()
     TextureBaseClass * tex = g_draw.sourceTextures[0];
     if (!s_valid || tex != s_cachedTex)
     {
-        const char * n = TextureDebugName(tex);
-        s_flags.snk01    = ContainsCaseInsensitive(n, "ubsnkatak_01");
-        s_flags.snk0     = ContainsCaseInsensitive(n, "ubsnkatak_0");
-        s_flags.rotor    = IsRotorBlurTextureName(n);
-        s_flags.coplight = ContainsCaseInsensitive(n, "coplight");
-        s_flags.commandCenterEmblem = IsCommandCenterEmblemTextureName(n);
-        s_flags.lightbeam = ContainsCaseInsensitive(n, "lightbeam");
+        const unsigned bits = GetTextureNameBits(tex);
+        s_flags.snk01    = (bits & kTexNameSnk01) != 0;
+        s_flags.snk0     = (bits & kTexNameSnk0) != 0;
+        s_flags.rotor    = (bits & kTexNameRotor) != 0;
+        s_flags.coplight = (bits & kTexNameCoplight) != 0;
+        s_flags.commandCenterEmblem = (bits & kTexNameEmblem) != 0;
+        s_flags.lightbeam = (bits & kTexNameLightbeam) != 0;
         s_cachedTex = tex;
         s_valid = true;
     }

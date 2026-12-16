@@ -270,6 +270,7 @@ TextureBaseClass::TextureBaseClass
 	m_backendHandle(kInvalidRenderResource),
 	IsRenderTarget(rendertarget),
 	IsMissingTexture(false),
+	NameFlags(0),
 #endif
 	Initialized(false),
    Name(""),
@@ -519,6 +520,9 @@ bool TextureBaseClass::Is_Missing_Texture()
 void TextureBaseClass::Set_Texture_Name(const char * name)
 {
 	Name=name;
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	NameFlags=0;
+#endif
 }
 
 
