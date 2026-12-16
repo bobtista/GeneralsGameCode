@@ -93,6 +93,7 @@ static bool GenOnlineD3D8To9IsBorderless() { return GenOnlineBgfxBorderless; }
 static IDirect3D8 * WINAPI GenOnlineD3D8To9Create(UINT sdkVersion) { return nullptr; }
 static bool GenOnlineD3D8To9SetComposed(bool composed) { return false; }
 static bool GenOnlineD3D8To9IsComposed() { return false; }
+static bool GenOnlineD3D8To9IsFlipModel() { return false; }
 static void GenOnlineD3D8To9SetLog(DX8Wrapper::GenOnlineLogFunction log) {}
 static bool GenOnlineD3D8To9ShouldLogFailure(unsigned int count) { return count <= 32 || count % 256 == 0; }
 #else
