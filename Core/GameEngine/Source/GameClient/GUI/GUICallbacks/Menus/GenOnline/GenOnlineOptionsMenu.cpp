@@ -935,6 +935,20 @@ static void optionLightingShow()
 #endif
 }
 
+// Sun shadows replace the 3D and 2D shadows, so their toggles are disabled while it is on and keep their values.
+static void optionShadowChecksEnable()
+{
+	GameWindow *sunShadows = optionControl("CheckSunShadows");
+	const Bool sunShadowsOn = sunShadows != nullptr && !sunShadows->winIsHidden() && GadgetCheckBoxIsChecked(sunShadows);
+	for (const char *name : { "Check3DShadowsLabel", "Check3DShadows", "Check2DShadowsLabel", "Check2DShadows" })
+	{
+		if (GameWindow *window = optionControl(name))
+		{
+			window->winEnable(!sunShadowsOn);
+		}
+	}
+}
+
 // Only the bgfx renderer of Zero Hour has the FXAA and sharpen passes, so other builds hide their rows.
 static void optionPostEffectsShow()
 {
@@ -1325,6 +1339,7 @@ static void optionValuesInit(OptionPreferences &pref)
 	optionCheck("CheckSuperweaponEffects", settings.Graphics_SuperweaponEffects());
 	optionCheck("CheckSunShadows", settings.Graphics_SunShadows());
 	optionLightingShow();
+	optionShadowChecksEnable();
 	optionCheck("CheckFxaa", settings.Graphics_Fxaa());
 	optionCheck("CheckSharpen", settings.Graphics_Sharpen());
 	optionPostEffectsShow();
@@ -1454,6 +1469,7 @@ static void optionDefaults()
 	optionCheck("CheckAdaptiveQuality", TRUE);
 	optionCheck("CheckSuperweaponEffects", FALSE);
 	optionCheck("CheckSunShadows", FALSE);
+	optionShadowChecksEnable();
 	optionCheck("CheckFxaa", FALSE);
 	optionCheck("CheckSharpen", FALSE);
 	optionCheck("CheckVSync", GenOnlineClientOptions::VSyncDefault);
@@ -1989,6 +2005,11 @@ Bool GenOnlineOptionsMenuButtonSelected( GameWindow *control )
 	if (isNetworkControl(control, "OptionsMenu.wnd:CheckVSync"))
 	{
 		optionDisplayTipsShow();
+		return TRUE;
+	}
+	if (isNetworkControl(control, "OptionsMenu.wnd:CheckSunShadows"))
+	{
+		optionShadowChecksEnable();
 		return TRUE;
 	}
 	if (optionIsOneOf(control, optionGraphicsChecks, sizeof(optionGraphicsChecks) / sizeof(optionGraphicsChecks[0])))
