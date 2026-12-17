@@ -31,6 +31,10 @@ if(GENONLINE_WEB_NODE)
         "SHELL:--pre-js \"${CMAKE_SOURCE_DIR}/GenOnline/web/node-pre.js\"")
 else()
     # The game loop and the load screens block, so the game runs in a worker and draws to the canvas from there.
-    add_link_options(-sPROXY_TO_PTHREAD -sOFFSCREENCANVAS_SUPPORT=1 "-sOFFSCREENCANVASES_TO_PTHREAD=#canvas"
+    add_compile_definitions(GENONLINE_WEB_BROWSER)
+    foreach(_genonline_web_file index.html import-worker.js)
+        configure_file("${CMAKE_SOURCE_DIR}/GenOnline/web/${_genonline_web_file}" "${CMAKE_BINARY_DIR}/GeneralsMD/${_genonline_web_file}" COPYONLY)
+    endforeach()
+    add_link_options(-sWASMFS -sPROXY_TO_PTHREAD -sOFFSCREENCANVAS_SUPPORT=1 "-sOFFSCREENCANVASES_TO_PTHREAD=#canvas"
         -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sEXIT_RUNTIME=1 -Wl,--wrap=_exit)
 endif()

@@ -144,6 +144,9 @@ namespace
 			return std::wstring();
 		}
 		const std::filesystem::path executable = std::filesystem::canonical(buffer, error);
+#elif defined(__EMSCRIPTEN__)
+		// The web build has no executable file, so the game folder is the working folder.
+		const std::filesystem::path executable = std::filesystem::current_path(error) / "genonline";
 #else
 		const std::filesystem::path executable = std::filesystem::canonical("/proc/self/exe", error);
 #endif

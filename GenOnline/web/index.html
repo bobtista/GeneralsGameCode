@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Generals Online</title>
+<style>
+body { margin: 0; background: #000; color: #ddd; font: 14px sans-serif; }
+#setup { padding: 24px; }
+#setup label { display: block; margin: 12px 0; }
+canvas { display: block; margin: 0 auto; }
+</style>
+</head>
+<body>
+<div id="setup">
+<p>Choose your Zero Hour and Generals game folders once. The browser keeps a copy in its own storage.</p>
+<label>Zero Hour folder <input type="file" id="zerohour" webkitdirectory></label>
+<label>Generals folder <input type="file" id="generals" webkitdirectory></label>
+<button id="import">Import</button> <button id="play">Play</button>
+<p id="status"></p>
+</div>
+<canvas id="canvas" width="1024" height="768"></canvas>
+<script>
+const status = document.getElementById('status');
+
+function filesOf(input) {
+	return Array.from(input.files, (file) => ({ path: file.webkitRelativePath.split('/').slice(1).join('/'), file }));
+}
+
+function importFolder(input, target, keep) {
+	return new Promise((resolve, reject) => {
+		const worker = new Worker('import-worker.js');
+		worker.onmessage = (event) => {
+			if (event.data.finished || event.data.error) {
+				worker.terminate();
+				event.data.error ? reject(new Error(event.data.error)) : resolve();
+			} else {
+				status.textContent = target.join('/') + ': ' + event.data.progress + ' of ' + event.data.total;
+			}
+		};
+		worker.onerror = (event) => {
+			worker.terminate();
+			reject(new Error(event.message));
+		};
+		worker.postMessage({ target, keep, files: filesOf(input) });
+	});
+}
+
+const buttons = [document.getElementById('import'), document.getElementById('play')];
+
+document.getElementById('import').onclick = async () => {
+	buttons.forEach((button) => button.disabled = true);
+	try {
+		await importFolder(document.getElementById('zerohour'), ['game'], 'ZH_Generals');
+		await importFolder(document.getElementById('generals'), ['game', 'ZH_Generals'], null);
+		status.textContent = 'Import finished.';
+		buttons.forEach((button) => button.disabled = false);
+	} catch (error) {
+		status.textContent = 'Import failed: ' + error.message + '. Import again before you play.';
+		document.getElementById('import').disabled = false;
+	}
+};
+
+document.getElementById('play').onclick = () => {
+	document.getElementById('setup').style.display = 'none';
+	window.Module = {
+		canvas: document.getElementById('canvas'),
+		arguments: new URLSearchParams(location.search).getAll('arg'),
+		onExit: (code) => { status.textContent = 'The game exited with code ' + code + '.'; document.getElementById('setup').style.display = ''; },
+	};
+	const script = document.createElement('script');
+	script.src = 'genonline_zerohour.js';
+	document.body.appendChild(script);
+};
+</script>
+</body>
+</html>
