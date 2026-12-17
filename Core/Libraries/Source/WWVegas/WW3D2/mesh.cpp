@@ -355,6 +355,20 @@ int MeshClass::Get_Num_Polys() const
 extern "C" int GGC_GetBgfxSunShadowCullBox(float * center3, float * radius);
 extern "C" int GGC_BgfxShadowCasterOnlyEnabled();
 extern "C" int GGC_BgfxShadowCasterPassActive();
+extern "C" int GGC_GetBgfxSunShadowReach(const float * center3, float radius, float * reachCenter3, float * reachRadius);
+
+// GenOnline @performance bobtista 16/12/2026 A mesh whose shadow cannot reach the camera view casts nothing visible.
+static bool sunShadowReachesView(const AABoxClass & box, const CameraClass & camera)
+{
+	const float casterCenter[3] = { box.Center.X, box.Center.Y, box.Center.Z };
+	float reachCenter[3];
+	float reachRadius = 0.0f;
+	if (GGC_GetBgfxSunShadowReach(casterCenter, box.Extent.Length(), reachCenter, &reachRadius) == 0)
+	{
+		return true;
+	}
+	return !camera.Cull_Sphere(SphereClass(Vector3(reachCenter[0], reachCenter[1], reachCenter[2]), reachRadius));
+}
 #endif
 
 void MeshClass::Render(RenderInfoClass & rinfo)
@@ -422,7 +436,7 @@ void MeshClass::Render(RenderInfoClass & rinfo)
 				{
 					distSq += dz * dz;
 				}
-				if (distSq <= sr * sr)
+				if (distSq <= sr * sr && sunShadowReachesView(bb, rinfo.Camera))
 				{
 					meshInView = true;
 					shadowCasterOnly = GGC_BgfxShadowCasterOnlyEnabled() != 0;

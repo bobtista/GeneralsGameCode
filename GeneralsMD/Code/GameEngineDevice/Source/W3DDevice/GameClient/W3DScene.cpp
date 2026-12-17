@@ -84,6 +84,7 @@ extern void DoParticles(RenderInfoClass & rinfo);
 // GGC_GetBgfxSunShadowCullBox so those kept meshes are not re-dropped by the per-mesh cull.)
 extern "C" int GGC_GetBgfxSunShadowCullBox(float * center3, float * radius);
 extern "C" void GGC_BgfxSetShadowCasterPass(int active);
+extern "C" int GGC_GetBgfxSunShadowReach(const float * center3, float radius, float * reachCenter3, float * reachRadius);
 #endif
 
 // No texturing, no zbuffer reading/writing, primary gradient, no
@@ -1268,6 +1269,15 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 				const float sdz = cbs.Center.Z - shCullC[2];
 				const float sreach = shCullR + cbs.Radius;
 				if ((sdx * sdx + sdy * sdy + sdz * sdz) > sreach * sreach)
+				{
+					continue;
+				}
+				// GenOnline @performance bobtista 16/12/2026 An object whose shadow cannot reach the camera view casts nothing visible.
+				const float casterCenter[3] = { cbs.Center.X, cbs.Center.Y, cbs.Center.Z };
+				float reachCenter[3];
+				float reachRadius = 0.0f;
+				if (GGC_GetBgfxSunShadowReach(casterCenter, cbs.Radius, reachCenter, &reachRadius) != 0
+					&& rinfo.Camera.Cull_Sphere(SphereClass(Vector3(reachCenter[0], reachCenter[1], reachCenter[2]), reachRadius)))
 				{
 					continue;
 				}
