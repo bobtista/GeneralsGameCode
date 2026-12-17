@@ -325,6 +325,14 @@
             }
         },
         {
+            "name": "web-node",
+            "inherits": "web",
+            "displayName": "Web for Node VCPKG Release (headless replays)",
+            "cacheVariables": {
+                "GENONLINE_WEB_NODE": "ON"
+            }
+        },
+        {
             "name": "unix",
             "inherits": "default-vcpkg",
             "hidden": false,
@@ -514,6 +522,14 @@
             "configurePreset": "web",
             "displayName": "Build Web VCPKG Release (bgfx WebGL2, SDL3)",
             "description": "Build Web VCPKG Release (bgfx WebGL2, SDL3)",
+            "configuration": "Release",
+            "targets": ["z_generals"]
+        },
+        {
+            "name": "web-node",
+            "configurePreset": "web-node",
+            "displayName": "Build Web for Node VCPKG Release (headless replays)",
+            "description": "Build Web for Node VCPKG Release (headless replays)",
             "configuration": "Release",
             "targets": ["z_generals"]
         },
