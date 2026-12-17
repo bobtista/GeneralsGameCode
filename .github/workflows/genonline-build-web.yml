@@ -1,0 +1,113 @@
+name: Build Web
+
+# WARNING: Do not declare permissions in this reusable workflow.
+# Declare the required permissions in each calling job:
+#   contents: read, required for all builds.
+
+on:
+  workflow_call:
+    inputs:
+      preset:
+        required: true
+        type: string
+        description: "CMake preset (web, web-node)"
+
+jobs:
+  build:
+    name: ${{ inputs.preset }}
+    runs-on: ubuntu-24.04
+    # A cold vcpkg binary cache builds all dependencies from source.
+    timeout-minutes: 180
+
+    env:
+      VCPKG_DISABLE_METRICS: "1"
+      # The web presets use emsdk 7.0.5 pinned to its tag commit.
+      EMSDK_VERSION: "7.0.5"
+      EMSDK_COMMIT: "5ae2b4675db7bf3f066f9b2c74f6e45837e2c0dd"
+
+    steps:
+      # The build reads its release tag with git describe, so it needs the history and the tags.
+      - name: Checkout Code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          filter: tree:0
+
+      # vcpkg builds the host tools of the cross-compiled ports, such as the ICU data tools and protoc.
+      - name: Install Build Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ninja-build autoconf autoconf-archive automake libtool pkg-config bison flex
+
+      - name: Set Up Cache Folders
+        run: |
+          echo "EMSDK=$RUNNER_TEMP/emsdk" >> "$GITHUB_ENV"
+          echo "VCPKG_ROOT=$RUNNER_TEMP/vcpkg" >> "$GITHUB_ENV"
+          echo "VCPKG_DEFAULT_BINARY_CACHE=$RUNNER_TEMP/vcpkg-archives" >> "$GITHUB_ENV"
+          mkdir -p "$RUNNER_TEMP/vcpkg-archives"
+
+      # emsdk checks the hash of each release archive it downloads.
+      - name: Set Up Emscripten
+        run: |
+          git clone --filter=blob:none https://github.com/emscripten-core/emsdk "$EMSDK"
+          git -C "$EMSDK" checkout --quiet "$EMSDK_COMMIT"
+          "$EMSDK/emsdk" install "$EMSDK_VERSION"
+          "$EMSDK/emsdk" activate "$EMSDK_VERSION"
+
+      # The manifest's builtin-baseline names the vcpkg commit, so the ports match the other builds.
+      - name: Set Up vcpkg
+        run: |
+          baseline=$(jq -r '."builtin-baseline"' vcpkg.json)
+          git clone --filter=blob:none https://github.com/microsoft/vcpkg "$VCPKG_ROOT"
+          git -C "$VCPKG_ROOT" checkout --quiet "$baseline"
+          "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
+
+      - name: Restore vcpkg Binary Cache
+        id: vcpkg-restore
+        uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
+        with:
+          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+          key: vcpkg-v1-${{ runner.os }}-${{ runner.arch }}-web-${{ env.EMSDK_VERSION }}-${{ hashFiles('vcpkg.json', 'vcpkg-configuration.json', 'GenOnline/cmake/ports/**', 'triplets/**') }}
+          restore-keys: |
+            vcpkg-v1-${{ runner.os }}-${{ runner.arch }}-web-${{ env.EMSDK_VERSION }}-
+
+      - name: Configure GeneralsMD with CMake Using ${{ inputs.preset }} Preset
+        run: |
+          source "$EMSDK/emsdk_env.sh"
+          cmake --preset ${{ inputs.preset }}
+
+      # Pull requests only restore, so caches change only after changes reach main.
+      - name: Save vcpkg Binary Cache
+        if: ${{ github.event_name != 'pull_request' && steps.vcpkg-restore.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
+        with:
+          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+          key: ${{ steps.vcpkg-restore.outputs.cache-primary-key }}
+
+      - name: Build GeneralsMD with CMake Using ${{ inputs.preset }} Preset
+        run: |
+          source "$EMSDK/emsdk_env.sh"
+          cmake --build --preset ${{ inputs.preset }}
+
+      # The browser build is a static page: the game script and module, the page and its workers.
+      - name: Stage GeneralsMD ${{ inputs.preset }} Page
+        run: |
+          out="build/${{ inputs.preset }}/GeneralsMD"
+          stage="$RUNNER_TEMP/stage"
+          mkdir -p "$stage"
+          cp -p "$out"/genonline_zerohour.js "$out"/genonline_zerohour.wasm "$stage/"
+          for file in index.html import-worker.js audio-worklet.js; do
+            if [[ -f "$out/$file" ]]; then
+              cp -p "$out/$file" "$stage/"
+            fi
+          done
+          ls -la "$stage"
+
+      - name: Upload GeneralsMD ${{ inputs.preset }} Artifact
+        uses: actions/upload-artifact@bbbca2ddaa5d8feaa63e36b76fdaad77386f024f # v7.0.0
+        with:
+          name: GeneralsMD-${{ inputs.preset }}
+          path: ${{ runner.temp }}/stage
+          retention-days: 30
+          if-no-files-found: error
