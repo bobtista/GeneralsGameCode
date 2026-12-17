@@ -10,9 +10,14 @@
     { "name": "openssl", "platform": "emscripten" },
     {
       "name": "curl",
-      "platform": "!emscripten",
       "default-features": false,
-      "features": [ "openssl", "websockets", "http2", "http3", { "name": "sspi", "platform": "windows" } ]
+      "features": [
+        "openssl",
+        "websockets",
+        { "name": "http2", "platform": "!emscripten" },
+        { "name": "http3", "platform": "!emscripten" },
+        { "name": "sspi", "platform": "windows" }
+      ]
     },
     {
       "name": "gamenetworkingsockets",

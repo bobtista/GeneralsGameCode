@@ -304,14 +304,13 @@ macro(genonline_core_gameengine_targets)
 
     # Generals Online networking dependencies, provided by vcpkg (see vcpkg.json).
     if(NOT IS_VS6_BUILD)
-        # The browser has no curl, no native sockets and no native crash handler, so the web build links none of them.
-        set(_genonline_native_service_libs "")
+        # The browser has no native sockets and no native crash handler, so the web build links neither of them.
+        find_package(CURL CONFIG REQUIRED)
+        set(_genonline_native_service_libs CURL::libcurl)
         if(NOT EMSCRIPTEN)
-            find_package(CURL CONFIG REQUIRED)
             find_package(GameNetworkingSockets CONFIG REQUIRED)
             find_package(sentry CONFIG REQUIRED)
-            set(_genonline_native_service_libs
-                CURL::libcurl
+            list(APPEND _genonline_native_service_libs
                 GameNetworkingSockets::GameNetworkingSockets_s
                 sentry::sentry
             )
