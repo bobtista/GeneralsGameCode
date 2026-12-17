@@ -64,6 +64,9 @@
 #include <chrono>
 #include <unordered_map>
 #include <unordered_set>
+#if defined(GENONLINE) && defined(__EMSCRIPTEN__)
+#include <emscripten/emscripten.h>
+#endif
 
 #include "Lib/Profile.h"
 // TheSuperHackers @perf bobtista 24/06/2026 Lib/Profile.h pulls in Tracy.hpp (C++ API) but the bgfx profiler callbacks use the Tracy C API.
@@ -1646,6 +1649,41 @@ bgfx::RendererType::Enum GetConfiguredRendererType()
     return requested;
 }
 
+#if defined(GENONLINE) && defined(__EMSCRIPTEN__)
+// GenOnline @feature bobtista 17/12/2026 The page acknowledges each frame it draws, so a slow page skips frames instead of queuing them.
+static int s_webFramesInFlight = 0;
+
+EM_JS(void, WebPostFrame, (int *inFlight, const char *channel), {
+    var context = GL.currentContext;
+    if (!context || !context.GLctx.canvas.transferToImageBitmap)
+    {
+        return;
+    }
+    var counters = new Int32Array(wasmMemory.buffer);
+    if (Atomics.load(counters, inFlight >> 2) >= 2)
+    {
+        return;
+    }
+    if (!globalThis.genonlinePresent)
+    {
+        globalThis.genonlinePresent = new BroadcastChannel(UTF8ToString(channel));
+    }
+    Atomics.add(counters, inFlight >> 2, 1);
+    var bitmap = context.GLctx.canvas.transferToImageBitmap();
+    globalThis.genonlinePresent.postMessage({ bitmap: bitmap, inFlight: inFlight });
+    bitmap.close();
+});
+
+static void WebPresentFrame()
+{
+    static const char *channel = getenv("GENONLINE_PRESENT_CHANNEL");
+    if (channel != nullptr)
+    {
+        WebPostFrame(&s_webFramesInFlight, channel);
+    }
+}
+#endif
+
 void *GetNativeWindowHandle(void *window)
 {
     if (window == NULL)
@@ -1698,6 +1736,10 @@ void *GetNativeWindowHandle(void *window)
             return waylandSurface;
         }
     }
+#elif defined(GENONLINE) && defined(__EMSCRIPTEN__)
+    // GenOnline @feature bobtista 17/12/2026 bgfx finds the WebGL canvas of the web build by its selector.
+    (void)props;
+    return const_cast<char *>("#canvas");
 #endif
 #endif
     return window;
@@ -6747,6 +6789,10 @@ void BgfxBackend::End_Scene(bool /*flip_frame*/)
         g_timing.t2_pre_frame = QueryNow();
     }
     bgfx::frame();
+#if defined(GENONLINE) && defined(__EMSCRIPTEN__)
+    // GenOnline @feature bobtista 17/12/2026 The game loop never yields to the browser, so the frame goes to the page as a bitmap.
+    WebPresentFrame();
+#endif
     DropPixelShots(true);
     g_views.engineViewDrawnThisFrame = false;
     if (g_views.engineClearColorOverridden)
