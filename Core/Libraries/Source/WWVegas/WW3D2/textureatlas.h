@@ -25,6 +25,11 @@
 #include <map>
 #include <vector>
 
+#if defined(GENONLINE) && defined(__EMSCRIPTEN__)
+// GenOnline @fix bobtista 17/12/2026 The Emscripten limits.h defines PAGE_SIZE as a macro in GNU mode.
+#undef PAGE_SIZE
+#endif
+
 namespace TextureAtlas
 {
 constexpr const int MIP_LEVEL_COUNT = 5;

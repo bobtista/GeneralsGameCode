@@ -3,6 +3,9 @@
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_LIST_DIR}")
 include(${CMAKE_CURRENT_LIST_DIR}/third-party-notices.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/platform-profiles.cmake)
+if(EMSCRIPTEN)
+    include(${CMAKE_CURRENT_LIST_DIR}/web.cmake)
+endif()
 
 # Off Windows the compat shims stand in for the Windows SDK headers the game includes.
 if(NOT WIN32)

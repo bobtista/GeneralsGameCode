@@ -21,6 +21,10 @@
 #include <AL/al.h>
 #include <AL/alc.h>
 #include <AL/alext.h>
+#if defined(GENONLINE) && defined(__EMSCRIPTEN__)
+// GenOnline @fix bobtista 17/12/2026 The Emscripten OpenAL headers lack the OpenAL Soft extension names.
+#include "OpenALAudioDevice/OpenALSoftExtensions.h"
+#endif
 #include <memory>
 #include <chrono>
 #include <cstdint>
