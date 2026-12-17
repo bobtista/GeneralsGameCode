@@ -35,6 +35,7 @@ else()
     foreach(_genonline_web_file index.html import-worker.js)
         configure_file("${CMAKE_SOURCE_DIR}/GenOnline/web/${_genonline_web_file}" "${CMAKE_BINARY_DIR}/GeneralsMD/${_genonline_web_file}" COPYONLY)
     endforeach()
-    add_link_options(-sWASMFS -sPROXY_TO_PTHREAD -sOFFSCREENCANVAS_SUPPORT=1 "-sOFFSCREENCANVASES_TO_PTHREAD=#canvas"
+    # SDL3 cleans up dropped files through the JavaScript file system interface, which a WasmFS build leaves out unless forced.
+    add_link_options(-sWASMFS -sFORCE_FILESYSTEM=1 -sPROXY_TO_PTHREAD -sOFFSCREENCANVAS_SUPPORT=1 "-sOFFSCREENCANVASES_TO_PTHREAD=#canvas"
         -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sEXIT_RUNTIME=1 -Wl,--wrap=_exit)
 endif()

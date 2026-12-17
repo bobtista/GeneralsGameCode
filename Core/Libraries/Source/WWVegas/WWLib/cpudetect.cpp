@@ -32,6 +32,8 @@
 #include <sys/sysctl.h>
 #elif defined(__linux__)
 #include <sys/sysinfo.h>
+#elif defined(__EMSCRIPTEN__)
+#include <emscripten/heap.h>
 #endif
 
 #ifdef _UNIX
@@ -948,6 +950,14 @@ void CPUDetectClass::Init_Memory()
 		TotalVirtualMemory = TotalPhysicalMemory + TotalPageMemory;
 		AvailableVirtualMemory = AvailablePhysicalMemory + AvailablePageMemory;
 	}
+#elif defined(__EMSCRIPTEN__)
+	// GenOnline @fix bobtista 17/12/2026 The memory the browser lets the game grow to stands in for the physical memory.
+	TotalPhysicalMemory = emscripten_get_heap_max();
+	AvailablePhysicalMemory = TotalPhysicalMemory;
+	TotalPageMemory = 0;
+	AvailablePageMemory = 0;
+	TotalVirtualMemory = TotalPhysicalMemory;
+	AvailableVirtualMemory = TotalPhysicalMemory;
 #endif
 #endif // WIN32
 }
