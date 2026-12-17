@@ -104,7 +104,11 @@ public:
 
 	// Names
 	void	Set_Texture_Name(const char * name);
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	void	Set_Full_Path(const char * path)			{ FullPath = path; NameFlags = 0; }
+#else
 	void	Set_Full_Path(const char * path)			{ FullPath = path; }
+#endif
 	const StringClass& Get_Texture_Name() const		{ return Name; }
 	const StringClass& Get_Full_Path() const			{ if (FullPath.Is_Empty ()) return Name; return FullPath; }
 
@@ -222,6 +226,9 @@ public:
 	RenderResource Get_Backend_Resource() const { return m_backendHandle; }
 	bool Has_Backend_Resource() const { return m_backendHandle != kInvalidRenderResource; }
 	void Set_Backend_Resource(RenderResource handle) { m_backendHandle = handle; }
+	// GenOnline @performance bobtista 16/12/2026 The bgfx backend caches its texture name checks here because they run on every draw.
+	unsigned Get_Name_Flags() const { return NameFlags; }
+	void Set_Name_Flags(unsigned flags) { NameFlags = flags; }
 #endif
 
 protected:
@@ -241,6 +248,7 @@ protected:
 	RenderResource m_backendHandle;
 	bool IsRenderTarget;
 	bool IsMissingTexture;
+	unsigned NameFlags;
 #endif
 
 	bool Initialized;

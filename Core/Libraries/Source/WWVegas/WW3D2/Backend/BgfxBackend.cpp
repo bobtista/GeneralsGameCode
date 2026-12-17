@@ -2409,6 +2409,13 @@ static bool BgfxProbeFlag(const char *name)
     static const bool s_noTexBind = GgcFlags::Enabled(GgcFlag_ProbeNoTexBind);
     static const bool s_noMaterialUniform = GgcFlags::Enabled(GgcFlag_ProbeNoMatUniform);
     static const bool s_noLightUniform = GgcFlags::Enabled(GgcFlag_ProbeNoLightUniform);
+    // GenOnline @performance bobtista 16/12/2026 This runs several times per draw and no probe is set in a normal run.
+    static const bool s_anyProbe = s_nullSubmit || s_freezeState || s_noSorted
+        || s_noTexBind || s_noMaterialUniform || s_noLightUniform;
+    if (!s_anyProbe)
+    {
+        return false;
+    }
 
     if (std::strcmp(name, "GGC_PROBE_NULL_SUBMIT") == 0)
     {
@@ -7609,16 +7616,30 @@ void DeferDestroyStaticIndexResource(BgfxResourceEntry & entry)
 // TheSuperHackers @perf bobtista 02/06/2026 FNV-1a 64-bit content hash used to detect
 // byte-identical re-uploads of static-eligible buffers so the GPU buffer recreate can be
 // skipped. size_bytes seeds the hash so a size change can never collide with a content match.
+// GenOnline @performance bobtista 16/12/2026 The hash runs two 32-bit lanes over a word per step because a 64-bit multiply per byte is a library call on 32-bit x86.
 static uint64_t HashBufferContent(const void * data, unsigned int size_bytes)
 {
-    uint64_t hash = 1469598103934665603ULL ^ static_cast<uint64_t>(size_bytes);
+    uint32_t lane1 = 2166136261u ^ size_bytes;
+    uint32_t lane2 = 0x9747b28cu ^ (size_bytes * 2654435761u);
     const unsigned char * bytes = static_cast<const unsigned char *>(data);
-    for (unsigned int i = 0; i < size_bytes; ++i)
+    unsigned int i = 0;
+    for (; i + 4 <= size_bytes; i += 4)
     {
-        hash ^= static_cast<uint64_t>(bytes[i]);
-        hash *= 1099511628211ULL;
+        uint32_t word;
+        std::memcpy(&word, bytes + i, sizeof(word));
+        lane1 = (lane1 ^ word) * 16777619u;
+        lane1 ^= lane1 >> 13;
+        lane2 = (lane2 ^ word) * 0x5bd1e995u;
+        lane2 ^= lane2 >> 15;
     }
-    return hash;
+    for (; i < size_bytes; ++i)
+    {
+        lane1 = (lane1 ^ bytes[i]) * 16777619u;
+        lane1 ^= lane1 >> 13;
+        lane2 = (lane2 ^ bytes[i]) * 0x5bd1e995u;
+        lane2 ^= lane2 >> 15;
+    }
+    return (static_cast<uint64_t>(lane1) << 32) | lane2;
 }
 
 bool TryCaptureStaticVertexBuffer(const VertexBufferClass * vb,
@@ -8481,20 +8502,20 @@ static bool SortedMeshRoutingDisabled()
 }
 
 static const char * TextureDebugName(TextureBaseClass * texture);
-static bool IsCommandCenterEmblemTextureName(const char *name);
-static bool IsRotorBlurTextureName(const char *name);
+static bool IsNamedLocalModelSortedTexture(TextureBaseClass * texture);
 
 // Logs (once per texture, under GGC_TRACE) mesh-origin sorted draws that no
 // texture-name predicate covers - the cases the name-keyed routing used to
 // silently misplace, and the first place to look when a model-space sorted
 // effect misbehaves on a new faction variant.
-static void LogSortedMeshDrawWithoutNamePredicate(TextureBaseClass * texture, const char * texName)
+static void LogSortedMeshDrawWithoutNamePredicate(TextureBaseClass * texture)
 {
     static const bool s_trace = (GgcFlags::Enabled(GgcFlag_Trace));
     if (!s_trace)
     {
         return;
     }
+    const char * texName = TextureDebugName(texture);
     static TextureBaseClass * s_seen[16];
     static int s_seenCount = 0;
     for (int i = 0; i < s_seenCount; ++i)
@@ -8549,15 +8570,10 @@ void BgfxBackend::Capture_Legacy_Render_State_For_Sorted_Draw(RenderStateStruct 
     // their world via the RB_SORTED_DRAW_MESH flag; the texture-name list remains for
     // non-mesh special cases and as the name-only fallback behind
     // GGC_BGFX_DISABLE_SORTED_MESH_ROUTING.
-    const char *texName = TextureDebugName(g_draw.sourceTextures[0]);
-    const bool namedLocalModelDraw = texName != nullptr
-        && (IsCommandCenterEmblemTextureName(texName)
-            || IsRotorBlurTextureName(texName)
-            || ContainsCaseInsensitive(texName, "ubsnkatak_01")
-            || ContainsCaseInsensitive(texName, "coplight"));
+    const bool namedLocalModelDraw = IsNamedLocalModelSortedTexture(g_draw.sourceTextures[0]);
     if (meshLocalModelDraw && !namedLocalModelDraw)
     {
-        LogSortedMeshDrawWithoutNamePredicate(g_draw.sourceTextures[0], texName);
+        LogSortedMeshDrawWithoutNamePredicate(g_draw.sourceTextures[0]);
     }
     if (namedLocalModelDraw || meshLocalModelDraw)
     {
@@ -9201,6 +9217,59 @@ static bool IsRotorBlurTextureName(const char *name)
         || ContainsCaseInsensitive(name, "avcomancheag_p");
 }
 
+// GenOnline @performance bobtista 16/12/2026 The stage 0 texture changes on most draws, so the name scan results live on the texture.
+enum
+{
+    kTexNameSnk01 = 1,
+    kTexNameSnk0 = 2,
+    kTexNameRotor = 4,
+    kTexNameCoplight = 8,
+    kTexNameEmblem = 16,
+    kTexNameLightbeam = 32,
+    kTexNameStratSlab = 64,
+    kTexNameBlobShadow = 128,
+    kTexNameComputed = 0x80000000u
+};
+
+static bool IsDefaultInfantryBlobShadowTextureName(const char * name);
+
+static unsigned GetTextureNameBits(TextureBaseClass * tex)
+{
+    static unsigned s_nullBits = 0;
+    if (tex == nullptr && s_nullBits != 0)
+    {
+        return s_nullBits;
+    }
+    unsigned bits = (tex != nullptr) ? tex->Get_Name_Flags() : 0;
+    if ((bits & kTexNameComputed) == 0)
+    {
+        const char * n = TextureDebugName(tex);
+        bits = kTexNameComputed
+            | (ContainsCaseInsensitive(n, "ubsnkatak_01") ? kTexNameSnk01 : 0)
+            | (ContainsCaseInsensitive(n, "ubsnkatak_0") ? kTexNameSnk0 : 0)
+            | (IsRotorBlurTextureName(n) ? kTexNameRotor : 0)
+            | (ContainsCaseInsensitive(n, "coplight") ? kTexNameCoplight : 0)
+            | (IsCommandCenterEmblemTextureName(n) ? kTexNameEmblem : 0)
+            | (ContainsCaseInsensitive(n, "lightbeam") ? kTexNameLightbeam : 0)
+            | (ContainsCaseInsensitive(n, "atstratslab") ? kTexNameStratSlab : 0)
+            | (IsDefaultInfantryBlobShadowTextureName(n) ? kTexNameBlobShadow : 0);
+        if (tex != nullptr)
+        {
+            tex->Set_Name_Flags(bits);
+        }
+        else
+        {
+            s_nullBits = bits;
+        }
+    }
+    return bits;
+}
+
+static bool IsNamedLocalModelSortedTexture(TextureBaseClass * texture)
+{
+    return (GetTextureNameBits(texture) & (kTexNameEmblem | kTexNameRotor | kTexNameSnk01 | kTexNameCoplight)) != 0;
+}
+
 static const SortedTexNameFlags & GetSortedTexNameFlags()
 {
     static const TextureBaseClass * s_cachedTex = nullptr;
@@ -9209,13 +9278,13 @@ static const SortedTexNameFlags & GetSortedTexNameFlags()
     TextureBaseClass * tex = g_draw.sourceTextures[0];
     if (!s_valid || tex != s_cachedTex)
     {
-        const char * n = TextureDebugName(tex);
-        s_flags.snk01    = ContainsCaseInsensitive(n, "ubsnkatak_01");
-        s_flags.snk0     = ContainsCaseInsensitive(n, "ubsnkatak_0");
-        s_flags.rotor    = IsRotorBlurTextureName(n);
-        s_flags.coplight = ContainsCaseInsensitive(n, "coplight");
-        s_flags.commandCenterEmblem = IsCommandCenterEmblemTextureName(n);
-        s_flags.lightbeam = ContainsCaseInsensitive(n, "lightbeam");
+        const unsigned bits = GetTextureNameBits(tex);
+        s_flags.snk01    = (bits & kTexNameSnk01) != 0;
+        s_flags.snk0     = (bits & kTexNameSnk0) != 0;
+        s_flags.rotor    = (bits & kTexNameRotor) != 0;
+        s_flags.coplight = (bits & kTexNameCoplight) != 0;
+        s_flags.commandCenterEmblem = (bits & kTexNameEmblem) != 0;
+        s_flags.lightbeam = (bits & kTexNameLightbeam) != 0;
         s_cachedTex = tex;
         s_valid = true;
     }
@@ -9432,13 +9501,11 @@ static void LogBgfxSortedMaterialDecal(const char *event,
 
 static bool IsDefaultInfantryBlobShadowTexture(TextureBaseClass * texture)
 {
-    TextureClass * tex2d = texture ? texture->As_TextureClass() : nullptr;
-    if (tex2d == nullptr)
-    {
-        return false;
-    }
+    return texture != nullptr && (GetTextureNameBits(texture) & kTexNameBlobShadow) != 0;
+}
 
-    const char *name = tex2d->Get_Full_Path().str();
+static bool IsDefaultInfantryBlobShadowTextureName(const char * name)
+{
     const char *base = name;
     for (const char *p = name; *p != '\0'; ++p)
     {
@@ -9795,7 +9862,7 @@ static bool ShouldBindSortedParticleBaseMip(unsigned stage)
     // compatibility texture collapses them back to a dull level-0 hotspot, so
     // exclude them from this remap and let them sample the full mip chain.
     if (stage == 0
-        && ContainsCaseInsensitive(TextureDebugName(g_draw.sourceTextures[0]), "coplight"))
+        && (GetTextureNameBits(g_draw.sourceTextures[0]) & kTexNameCoplight) != 0)
     {
         return false;
     }
@@ -9805,17 +9872,7 @@ static bool ShouldBindSortedParticleBaseMip(unsigned stage)
 
 static bool IsStrategyCenterSlabTexture(TextureBaseClass *texture)
 {
-    static TextureBaseClass *s_lastTexture = nullptr;
-    static bool s_lastResult = false;
-    if (texture == s_lastTexture)
-    {
-        return s_lastResult;
-    }
-
-    s_lastTexture = texture;
-    const char *name = TextureDebugName(texture);
-    s_lastResult = ContainsCaseInsensitive(name, "atstratslab");
-    return s_lastResult;
+    return (GetTextureNameBits(texture) & kTexNameStratSlab) != 0;
 }
 
 static bgfx::TextureHandle GetCurrentStageTextureHandle(unsigned stage)
