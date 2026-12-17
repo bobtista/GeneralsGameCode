@@ -33,12 +33,12 @@ jobs:
           fetch-depth: 0
           filter: tree:0
 
-      # vcpkg builds the host tools of the cross-compiled ports, such as the ICU data tools and protoc.
+      # The host tools of the cross-compiled ports and the bgfx shader compiler build natively, and bgfx needs the X11 and OpenGL headers on Linux.
       - name: Install Build Tools
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            ninja-build autoconf autoconf-archive automake libtool pkg-config bison flex
+            ninja-build autoconf autoconf-archive automake libtool pkg-config bison flex libx11-dev libgl-dev
 
       - name: Set Up Cache Folders
         run: |
