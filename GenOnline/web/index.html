@@ -52,7 +52,7 @@ function importFolder(input, target, keep) {
 		worker.onmessage = (event) => {
 			if (event.data.finished || event.data.error) {
 				worker.terminate();
-				event.data.error ? reject(new Error(event.data.error)) : resolve();
+				event.data.error ? reject(new Error(event.data.error)) : resolve(event.data.skipped);
 			} else {
 				status.textContent = target.join('/') + ': ' + event.data.progress + ' of ' + event.data.total;
 			}
@@ -127,10 +127,13 @@ document.getElementById('import').onclick = async () => {
 				throw error;
 			}
 		});
-		await importFolder(zeroHour, ['game'], 'ZH_Generals');
-		await importFolder(generals, ['game', 'ZH_Generals'], null);
+		const skipped = (await importFolder(zeroHour, ['game'], 'ZH_Generals')).concat(await importFolder(generals, ['game', 'ZH_Generals'], null));
 		await root.getFileHandle(importMarker, { create: true });
 		status.textContent = 'Import finished.';
+		if (skipped.length > 0) {
+			const more = skipped.length > 10 ? ' and ' + (skipped.length - 10) + ' more' : '';
+			status.textContent += ' Skipped files with names the browser storage does not allow: ' + skipped.slice(0, 10).join(', ') + more + '.';
+		}
 		buttons.forEach((button) => button.disabled = false);
 	} catch (error) {
 		status.textContent = 'Import failed: ' + error.message + '. Import again before you play.';

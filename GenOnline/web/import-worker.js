@@ -42,19 +42,29 @@ async function copyFile(folder, name, file) {
 	}
 }
 
+// Chrome reports a backslash in a file name as a slash, so a stray Windows log file such as \Perf.txt arrives with an empty folder name the storage refuses.
+function storable(parts) {
+	return parts.every((part) => part !== '' && part !== '.' && part !== '..' && !part.includes('\\'));
+}
+
 onmessage = async (event) => {
 	const { target, keep, files } = event.data;
 	try {
 		const root = await navigator.storage.getDirectory();
 		await clearFolder(await folderFor(root, target), keep);
 		let done = 0;
+		const skipped = [];
 		for (const { path, file } of files) {
 			const parts = target.concat(path.split('/'));
-			const name = parts.pop();
-			await copyFile(await folderFor(root, parts), name, file);
+			if (storable(parts)) {
+				const name = parts.pop();
+				await copyFile(await folderFor(root, parts), name, file);
+			} else {
+				skipped.push(path);
+			}
 			postMessage({ progress: ++done, total: files.length });
 		}
-		postMessage({ finished: true });
+		postMessage({ finished: true, skipped });
 	} catch (error) {
 		postMessage({ error: String(error) });
 	}
