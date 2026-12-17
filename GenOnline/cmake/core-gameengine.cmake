@@ -277,7 +277,7 @@ if(EMSCRIPTEN)
         Source/GameNetwork/PeerTransport/GnsPeerNetwork.cpp
         Source/GameNetwork/PeerTransport/GnsPeerTransport.cpp
     )
-    list(APPEND GAMEENGINE_SRC Source/GameNetwork/PeerTransport/GnsPeerWeb.cpp)
+    list(APPEND GAMEENGINE_SRC Source/GameNetwork/PeerTransport/GnsPeerWeb.cpp Source/Common/Web/WebExit.cpp)
 endif()
 
 genonline_platform_sources(GenOnlinePluginPlatform GAMEENGINE_SRC

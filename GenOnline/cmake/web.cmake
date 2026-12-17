@@ -1,7 +1,7 @@
 # Generals Online settings of the Emscripten web build, included from genonline.cmake.
 
 # The GameSpy platform header detects Linux and Apple only, so the web build names its POSIX branch.
-# Its asynchronous hostname lookup starts a thread, which a build without pthreads cannot do.
+# A browser has no hostname lookup, so the asynchronous lookup thread is left out.
 target_compile_definitions(gsinterface INTERFACE _UNIX GSI_NO_ASYNC_DNS)
 
 # The GameSpy common sources pick their POSIX implementation by __linux__, which Emscripten does not define.
@@ -21,13 +21,16 @@ FetchContent_MakeAvailable(genonline_gns_headers)
 add_library(genonline_gns_headers INTERFACE)
 target_include_directories(genonline_gns_headers SYSTEM INTERFACE "${genonline_gns_headers_SOURCE_DIR}/include")
 
-# The game code catches exceptions as the native builds do.
-add_compile_options(-fwasm-exceptions)
-add_link_options(-fwasm-exceptions -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=4GB -sSTACK_SIZE=8MB)
+# The web preset compiles every target with pthreads and WebAssembly exceptions, as the native builds catch exceptions.
+add_link_options(-pthread -fwasm-exceptions -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=4GB -sSTACK_SIZE=8MB)
 
 # A Node build runs headless replays from the game files on disk and exits with the result of the run.
 option(GENONLINE_WEB_NODE "Build the web client for Node, for headless replays" OFF)
 if(GENONLINE_WEB_NODE)
     add_link_options(-sENVIRONMENT=node -sNODERAWFS=1 -sEXIT_RUNTIME=1
         "SHELL:--pre-js \"${CMAKE_SOURCE_DIR}/GenOnline/web/node-pre.js\"")
+else()
+    # The game loop and the load screens block, so the game runs in a worker and draws to the canvas from there.
+    add_link_options(-sPROXY_TO_PTHREAD -sOFFSCREENCANVAS_SUPPORT=1 "-sOFFSCREENCANVASES_TO_PTHREAD=#canvas"
+        -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sEXIT_RUNTIME=1 -Wl,--wrap=_exit)
 endif()
