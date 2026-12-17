@@ -32,10 +32,12 @@ if(GENONLINE_WEB_NODE)
 else()
     # The game loop and the load screens block, so the game runs in a worker and draws to the canvas from there.
     add_compile_definitions(GENONLINE_WEB_BROWSER)
-    foreach(_genonline_web_file index.html import-worker.js)
+    foreach(_genonline_web_file index.html import-worker.js audio-worklet.js)
         configure_file("${CMAKE_SOURCE_DIR}/GenOnline/web/${_genonline_web_file}" "${CMAKE_BINARY_DIR}/GeneralsMD/${_genonline_web_file}" COPYONLY)
     endforeach()
     # SDL3 cleans up dropped files through the JavaScript file system interface, which a WasmFS build leaves out unless forced.
+    # The page side of the game audio runs on the main thread, so it ships in the main script.
+    add_link_options("SHELL:--pre-js \"${CMAKE_SOURCE_DIR}/GenOnline/web/audio-output.js\"")
     add_link_options(-sWASMFS -sFORCE_FILESYSTEM=1 -sPROXY_TO_PTHREAD -sOFFSCREENCANVAS_SUPPORT=1 "-sOFFSCREENCANVASES_TO_PTHREAD=#canvas"
         -sMIN_WEBGL_VERSION=2 -sMAX_WEBGL_VERSION=2 -sEXIT_RUNTIME=1 -Wl,--wrap=_exit)
 endif()

@@ -8,6 +8,8 @@
     "genonline-plugin-sdk",
     "protobuf",
     { "name": "openssl", "platform": "emscripten" },
+    { "name": "drlibs", "platform": "emscripten" },
+    { "name": "openal-soft", "platform": "emscripten" },
     {
       "name": "curl",
       "default-features": false,

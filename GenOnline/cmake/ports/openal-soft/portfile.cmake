@@ -8,9 +8,14 @@ file(SHA256 "${ARCHIVE}" archive_sha256)
 if(NOT archive_sha256 STREQUAL "fb27e5839aa11f0e5b9d33756965291fad5d6909ab928ea1f796f4a1a6877894")
     message(FATAL_ERROR "OpenAL Soft archive SHA256 mismatch: ${archive_sha256}")
 endif()
+set(patches 0001-float-loader.patch)
+if(VCPKG_TARGET_IS_EMSCRIPTEN)
+    # The libc++ of Emscripten cannot deduce a transform view over a member function pointer of unique_ptr.
+    list(APPEND patches 0002-emscripten-cluster-view.patch)
+endif()
 vcpkg_extract_source_archive(SOURCE_PATH
     ARCHIVE "${ARCHIVE}"
-    PATCHES 0001-float-loader.patch
+    PATCHES ${patches}
 )
 # The voice.cpp digest GenOnline/media/openal/apply-float-loader.ps1 expects after patching
 file(SHA256 "${SOURCE_PATH}/core/voice.cpp" voice_sha256)
@@ -33,6 +38,14 @@ elseif(VCPKG_TARGET_IS_LINUX)
     set(wasapi OFF)
     set(coreaudio OFF)
     list(APPEND platform_options -DALSOFT_RTKIT=OFF -DALSOFT_BACKEND_PIPEWIRE=OFF -DALSOFT_BACKEND_PULSEAUDIO=ON -DALSOFT_BACKEND_ALSA=ON -DALSOFT_REQUIRE_PULSEAUDIO=ON -DALSOFT_REQUIRE_ALSA=ON)
+elseif(VCPKG_TARGET_IS_EMSCRIPTEN)
+    set(wasapi OFF)
+    set(coreaudio OFF)
+    # A browser has no audio system OpenAL Soft can open, so the web game renders the mix through a loopback device.
+    # Clang 20 rejects the mixer under -Werror=function-effects, as on macOS.
+    list(APPEND platform_options -DHAVE_WFUNCTION_EFFECTS=OFF -DALSOFT_RTKIT=OFF -DALSOFT_BACKEND_PIPEWIRE=OFF -DALSOFT_BACKEND_PULSEAUDIO=OFF
+        -DALSOFT_BACKEND_ALSA=OFF -DALSOFT_BACKEND_OSS=OFF -DALSOFT_BACKEND_JACK=OFF -DALSOFT_BACKEND_PORTAUDIO=OFF
+        -DALSOFT_BACKEND_SNDIO=OFF -DALSOFT_BACKEND_SOLARIS=OFF -DALSOFT_BACKEND_OPENSL=OFF -DALSOFT_BACKEND_OBOE=OFF)
 else()
     set(wasapi ON)
     set(coreaudio OFF)
@@ -63,6 +76,16 @@ vcpkg_cmake_configure(
         ALSOFT_BACKEND_WASAPI
         ALSOFT_BACKEND_COREAUDIO
         ALSOFT_RTKIT
+        ALSOFT_BACKEND_PIPEWIRE
+        ALSOFT_BACKEND_PULSEAUDIO
+        ALSOFT_BACKEND_ALSA
+        ALSOFT_BACKEND_OSS
+        ALSOFT_BACKEND_JACK
+        ALSOFT_BACKEND_PORTAUDIO
+        ALSOFT_BACKEND_SNDIO
+        ALSOFT_BACKEND_SOLARIS
+        ALSOFT_BACKEND_OPENSL
+        ALSOFT_BACKEND_OBOE
 )
 vcpkg_cmake_install()
 vcpkg_copy_pdbs()

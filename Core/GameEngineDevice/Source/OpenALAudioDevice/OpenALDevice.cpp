@@ -17,6 +17,9 @@
 */
 
 #include "OpenALAudioDevice/OpenALDevice.h"
+#if defined(GENONLINE) && defined(__EMSCRIPTEN__)
+#include "OpenALAudioDevice/OpenALWebOutput.h"
+#endif
 #include <exception>
 #include <atomic>
 #include <mutex>
@@ -109,6 +112,12 @@ std::vector<ALCint> outputAttributes(int sampleRate)
     // A requested rate is the mix rate, and OpenAL Soft converts the finished mix to the rate of the endpoint.
     if (sampleRate > 0)
         attributes.insert(attributes.end(), {ALC_FREQUENCY, sampleRate});
+#if defined(GENONLINE) && defined(__EMSCRIPTEN__)
+    // GenOnline @feature bobtista 17/12/2026 A loopback device needs its sample format and rate, and the web output plays float stereo.
+    attributes.insert(attributes.end(), {ALC_FORMAT_CHANNELS_SOFT, ALC_STEREO_SOFT, ALC_FORMAT_TYPE_SOFT, ALC_FLOAT_SOFT});
+    if (sampleRate <= 0)
+        attributes.insert(attributes.end(), {ALC_FREQUENCY, OpenALWebOutput::DefaultSampleRate});
+#endif
     attributes.push_back(0);
     return attributes;
 }
@@ -118,6 +127,10 @@ OpenALDevice::Context::~Context()
 {
     if (!onOwnerThread())
         std::terminate();
+#if defined(GENONLINE) && defined(__EMSCRIPTEN__)
+    // GenOnline @feature bobtista 17/12/2026 The web output renders from the device, so it stops before the device closes.
+    webOutput.reset();
+#endif
     if (systemEvents)
         playbackEvents().release();
     if (context != nullptr) {
@@ -246,7 +259,13 @@ bool OpenALDevice::open(int sampleRate)
         m_error = ALC_INVALID_VALUE;
         return false;
     }
+#if defined(GENONLINE) && defined(__EMSCRIPTEN__)
+    // GenOnline @feature bobtista 17/12/2026 A browser has no audio system for OpenAL Soft, so the game mixes into a loopback device.
+    auto openLoopback = reinterpret_cast<LPALCLOOPBACKOPENDEVICESOFT>(alcGetProcAddress(nullptr, "alcLoopbackOpenDeviceSOFT"));
+    return initialize(openLoopback != nullptr ? openLoopback(nullptr) : nullptr, sampleRate);
+#else
     return initialize(alcOpenDevice(nullptr), sampleRate);
+#endif
 }
 
 bool OpenALDevice::initialize(ALCdevice *device, int sampleRate)
@@ -264,8 +283,13 @@ bool OpenALDevice::initialize(ALCdevice *device, int sampleRate)
     }
     candidate->sampleRate = sampleRate;
     candidate->disconnectSupported = alcIsExtensionPresent(device, "ALC_EXT_disconnect") == ALC_TRUE;
+#if defined(GENONLINE) && defined(__EMSCRIPTEN__)
+    // GenOnline @feature bobtista 17/12/2026 A loopback device has no endpoint to lose or reopen.
+    candidate->disconnectSupported = false;
+#else
     if (alcIsExtensionPresent(device, "ALC_SOFT_reopen_device"))
         candidate->reopen = reinterpret_cast<LPALCREOPENDEVICESOFT>(alcGetProcAddress(device, "alcReopenDeviceSOFT"));
+#endif
     const auto attributes = outputAttributes(sampleRate);
     candidate->context = alcCreateContext(device, attributes.data());
     if (candidate->context == nullptr) {
@@ -291,6 +315,16 @@ bool OpenALDevice::initialize(ALCdevice *device, int sampleRate)
         }
         alGetError();
     }
+#if defined(GENONLINE) && defined(__EMSCRIPTEN__)
+    // GenOnline @feature bobtista 17/12/2026 The browser plays the loopback mix at the rate the context was created with.
+    ALCint frequency = 0;
+    alcGetIntegerv(device, ALC_FREQUENCY, 1, &frequency);
+    candidate->webOutput = OpenALWebOutput::start(device, frequency);
+    if (candidate->webOutput == nullptr) {
+        m_error = ALC_INVALID_DEVICE;
+        return false;
+    }
+#endif
     m_context = candidate;
     m_context->outputMode = outputMode();
     if (candidate->disconnectSupported && candidate->reopen != nullptr) {
