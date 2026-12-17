@@ -37,6 +37,12 @@ macro(genonline_core_gameenginedevice_targets)
             Include/VideoDevice/FFmpeg/FFmpegAudioMetadata.h
             Source/VideoDevice/FFmpeg/FFmpegAudioMetadata.cpp
         )
+    elseif(RTS_BUILD_OPTION_MODERN_MEDIA AND EMSCRIPTEN)
+        target_sources(corei_gameenginedevice_private INTERFACE
+            Include/VideoDevice/FFmpeg/FFmpegAudioFile.h
+            Include/VideoDevice/FFmpeg/FFmpegAudioMetadata.h
+            Source/VideoDevice/FFmpeg/FFmpegAudioWeb.cpp
+        )
     endif()
 
     if(RTS_BUILD_OPTION_MODERN_MEDIA)

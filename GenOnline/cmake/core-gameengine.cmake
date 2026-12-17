@@ -271,6 +271,15 @@ list(APPEND GAMEENGINE_SRC
     Source/GameNetwork/GenOnline/WifiLowLatency.cpp
 )
 
+# A browser cannot send UDP, so the web build replaces the GameNetworkingSockets peer layer and plays offline only.
+if(EMSCRIPTEN)
+    list(REMOVE_ITEM GAMEENGINE_SRC
+        Source/GameNetwork/PeerTransport/GnsPeerNetwork.cpp
+        Source/GameNetwork/PeerTransport/GnsPeerTransport.cpp
+    )
+    list(APPEND GAMEENGINE_SRC Source/GameNetwork/PeerTransport/GnsPeerWeb.cpp)
+endif()
+
 genonline_platform_sources(GenOnlinePluginPlatform GAMEENGINE_SRC
     ADAPTER Win32 Source/GameNetwork/GenOnline/Provider/GenOnlinePluginPlatformWin32.cpp
     ADAPTER Dlopen Source/GameNetwork/GenOnline/Provider/GenOnlinePluginPlatformDlopen.cpp
@@ -314,6 +323,8 @@ macro(genonline_core_gameengine_targets)
                 GameNetworkingSockets::GameNetworkingSockets_s
                 sentry::sentry
             )
+        else()
+            list(APPEND _genonline_native_service_libs genonline_gns_headers)
         endif()
         # A checkout of genonline-plugin-sdk stands in for the vcpkg port on platforms where vcpkg does not build it.
         set(GENONLINE_PLUGIN_SDK_DIR "" CACHE PATH "Checkout of genonline-plugin-sdk used instead of the vcpkg port")

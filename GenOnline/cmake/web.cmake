@@ -9,3 +9,14 @@ target_compile_definitions(gscommon PRIVATE __linux__=1)
 
 # WebAssembly raises no floating point exceptions, so the Emscripten fenv.h leaves the exception flags out.
 target_compile_definitions(gamemath PRIVATE FE_INVALID=0 FE_DIVBYZERO=0 FE_OVERFLOW=0 FE_UNDERFLOW=0 FE_INEXACT=0)
+
+# The web build compiles the peer code against the GameNetworkingSockets headers of the vcpkg port, without its library.
+include(FetchContent)
+FetchContent_Declare(genonline_gns_headers
+    URL https://github.com/community-outpost/genonline-networkingsockets/archive/v1.6.1-1.tar.gz
+    URL_HASH SHA512=4bdb38aa55e37106245ee9892cde44edcbe03b45abfce3b269bce2b4ef6c68286e147d630c188adb94ac5b735fba537edc51d956696684179b606e0260b2f7bd
+    SOURCE_SUBDIR include
+)
+FetchContent_MakeAvailable(genonline_gns_headers)
+add_library(genonline_gns_headers INTERFACE)
+target_include_directories(genonline_gns_headers SYSTEM INTERFACE "${genonline_gns_headers_SOURCE_DIR}/include")

@@ -96,6 +96,16 @@ std::vector<uint8_t> RandomBytes(size_t count)
 #if !defined(_WIN32)
 #if defined(__APPLE__)
 	arc4random_buf(bytes.data(), bytes.size());
+#elif defined(__EMSCRIPTEN__)
+	// getentropy fills at most 256 bytes per call.
+	for (size_t offset = 0; offset < bytes.size(); offset += 256)
+	{
+		if (getentropy(bytes.data() + offset, std::min<size_t>(256, bytes.size() - offset)) != 0)
+		{
+			bytes.clear();
+			break;
+		}
+	}
 #else
 	if (getrandom(bytes.data(), bytes.size(), 0) != (ssize_t)bytes.size())
 	{
