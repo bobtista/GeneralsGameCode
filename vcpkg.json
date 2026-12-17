@@ -7,19 +7,23 @@
     "stb",
     "genonline-plugin-sdk",
     "protobuf",
+    { "name": "openssl", "platform": "emscripten" },
     {
       "name": "curl",
+      "platform": "!emscripten",
       "default-features": false,
       "features": [ "openssl", "websockets", "http2", "http3", { "name": "sspi", "platform": "windows" } ]
     },
     {
       "name": "gamenetworkingsockets",
+      "platform": "!emscripten",
       "version>=": "1.6.1#1",
       "default-features": false,
       "features": [ "ice", "webrtc" ]
     },
     {
       "name": "sentry-native",
+      "platform": "!emscripten",
       "version>=": "0.17.6",
       "default-features": false,
       "features": [ "backend", "transport" ]

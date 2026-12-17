@@ -13,6 +13,10 @@ set(BGFX_BUILD_TOOLS_GEOMETRY OFF CACHE BOOL "" FORCE)
 set(BGFX_BUILD_TOOLS_TEXTURE  OFF CACHE BOOL "" FORCE)
 set(BGFX_INSTALL              OFF CACHE BOOL "" FORCE)
 set(BGFX_CUSTOM_TARGETS       OFF CACHE BOOL "" FORCE)
+# A cross build cannot run the tools it builds, so a host build of the same sources provides shaderc below.
+if(CMAKE_CROSSCOMPILING)
+    set(BGFX_BUILD_TOOLS OFF CACHE BOOL "" FORCE)
+endif()
 
 set(GGC_BGFX_CMAKE_GIT_TAG "c480227693fccc749c36994d175bace20ba2fce2")
 
@@ -86,6 +90,34 @@ foreach(_ggc_bgfx_patch_name bgfx-metal-uniform-buffer.patch bgfx-stencil-write-
     endif()
 endforeach()
 
+if(CMAKE_CROSSCOMPILING)
+    include(ExternalProject)
+    set(_ggc_host_shaderc "${CMAKE_BINARY_DIR}/host-shaderc/cmake/bgfx/shaderc${CMAKE_HOST_EXECUTABLE_SUFFIX}")
+    ExternalProject_Add(ggc_host_shaderc
+        SOURCE_DIR "${bgfx_cmake_SOURCE_DIR}"
+        BINARY_DIR "${CMAKE_BINARY_DIR}/host-shaderc"
+        CMAKE_ARGS
+            -DCMAKE_BUILD_TYPE=Release
+            -DBGFX_BUILD_TOOLS=ON
+            -DBGFX_BUILD_TOOLS_SHADER=ON
+            -DBGFX_BUILD_TOOLS_BIN2C=OFF
+            -DBGFX_BUILD_TOOLS_GEOMETRY=OFF
+            -DBGFX_BUILD_TOOLS_TEXTURE=OFF
+            -DBGFX_BUILD_EXAMPLES=OFF
+            -DBGFX_BUILD_TESTS=OFF
+            -DBGFX_INSTALL=OFF
+            -DBGFX_CUSTOM_TARGETS=OFF
+        BUILD_COMMAND "${CMAKE_COMMAND}" --build <BINARY_DIR> --target shaderc --config Release
+        INSTALL_COMMAND ""
+        BUILD_BYPRODUCTS "${_ggc_host_shaderc}"
+    )
+    set(GGC_BGFX_SHADERC "${_ggc_host_shaderc}" CACHE INTERNAL "")
+    set(GGC_BGFX_SHADERC_TARGET ggc_host_shaderc CACHE INTERNAL "")
+else()
+    set(GGC_BGFX_SHADERC "$<TARGET_FILE:shaderc>" CACHE INTERNAL "")
+    set(GGC_BGFX_SHADERC_TARGET shaderc CACHE INTERNAL "")
+endif()
+
 foreach(_t bgfx bx bimg shaderc bimg_decode bimg_encode)
     if(TARGET ${_t})
         set_target_properties(${_t} PROPERTIES FOLDER "Dependencies/bgfx")
@@ -121,7 +153,7 @@ endfunction()
 # ggc_compile_bgfx_shader(<source.sc> [NAME <output name>] [DEFINES <defines>])
 # NAME compiles the same source under another output and symbol name. DEFINES is passed to shaderc --define.
 function(ggc_compile_bgfx_shader source_sc)
-    if(NOT TARGET shaderc)
+    if(NOT TARGET ${GGC_BGFX_SHADERC_TARGET})
         message(FATAL_ERROR "ggc_compile_bgfx_shader: shaderc target not available. Ensure BGFX_BUILD_TOOLS_SHADER=ON and bgfx.cmake is included.")
     endif()
 
@@ -157,6 +189,10 @@ function(ggc_compile_bgfx_shader source_sc)
         set(_shader_suffix "spirv")
         set(_shader_platform "linux")
         set(_shader_profile "spirv")
+    elseif(GGC_BGFX_RENDERER STREQUAL "essl")
+        set(_shader_suffix "essl")
+        set(_shader_platform "asm.js")
+        set(_shader_profile "300_es")
     else()
         set(_shader_suffix "dx11")
         set(_shader_platform "windows")
@@ -169,7 +205,7 @@ function(ggc_compile_bgfx_shader source_sc)
 
     add_custom_command(
         OUTPUT "${_out_header}"
-        COMMAND "$<TARGET_FILE:shaderc>"
+        COMMAND "${GGC_BGFX_SHADERC}"
             -f "${_sc_abs}"
             -o "${_out_header}"
             --bin2c "${_varname}"
@@ -180,7 +216,7 @@ function(ggc_compile_bgfx_shader source_sc)
             --varyingdef "${_varying_def}"
             ${_define_args}
             -O 3
-        DEPENDS "${_sc_abs}" "${_varying_def}" shaderc
+        DEPENDS "${_sc_abs}" "${_varying_def}" ${GGC_BGFX_SHADERC_TARGET}
         COMMENT "Compiling bgfx shader ${_sc_name}"
         VERBATIM
     )
