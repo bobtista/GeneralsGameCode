@@ -28,7 +28,8 @@ static inline MMRESULT timeEndPeriod(int) { return TIMERR_NOERROR; }
 inline unsigned int timeGetTime()
 {
   struct timespec ts;
-#if defined(CLOCK_BOOTTIME)
+  // GenOnline @fix bobtista 17/12/2026 Emscripten defines CLOCK_BOOTTIME but rejects it and leaves the time unset.
+#if defined(CLOCK_BOOTTIME) && !defined(__EMSCRIPTEN__)
   clock_gettime(CLOCK_BOOTTIME, &ts);
 #else
   clock_gettime(CLOCK_MONOTONIC, &ts);
