@@ -20,3 +20,14 @@ FetchContent_Declare(genonline_gns_headers
 FetchContent_MakeAvailable(genonline_gns_headers)
 add_library(genonline_gns_headers INTERFACE)
 target_include_directories(genonline_gns_headers SYSTEM INTERFACE "${genonline_gns_headers_SOURCE_DIR}/include")
+
+# The game code catches exceptions as the native builds do.
+add_compile_options(-fwasm-exceptions)
+add_link_options(-fwasm-exceptions -sALLOW_MEMORY_GROWTH=1 -sMAXIMUM_MEMORY=4GB -sSTACK_SIZE=8MB)
+
+# A Node build runs headless replays from the game files on disk and exits with the result of the run.
+option(GENONLINE_WEB_NODE "Build the web client for Node, for headless replays" OFF)
+if(GENONLINE_WEB_NODE)
+    add_link_options(-sENVIRONMENT=node -sNODERAWFS=1 -sEXIT_RUNTIME=1
+        "SHELL:--pre-js \"${CMAKE_SOURCE_DIR}/GenOnline/web/node-pre.js\"")
+endif()

@@ -662,6 +662,12 @@ static std::string getExecutableFolder()
 	if (_NSGetExecutablePath(path, &size) != 0)
 		return std::string();
 	const std::string folder(path);
+#elif defined(__EMSCRIPTEN__)
+	// GenOnline @fix bobtista 17/12/2026 The web build has no executable file, so the game folder is the working folder.
+	char path[PATH_MAX];
+	if (getcwd(path, sizeof(path)) == nullptr)
+		return std::string();
+	const std::string folder = std::string(path) + "/";
 #elif !defined(_WIN32)
 	char path[PATH_MAX];
 	const ssize_t length = readlink("/proc/self/exe", path, sizeof(path) - 1);
