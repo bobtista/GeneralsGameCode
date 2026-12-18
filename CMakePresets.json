@@ -305,6 +305,26 @@
             }
         },
         {
+            "name": "web",
+            "inherits": "default-vcpkg",
+            "displayName": "Web VCPKG Release (bgfx WebGL2, SDL3)",
+            "generator": "Ninja",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "VCPKG_TARGET_TRIPLET": "wasm32-emscripten",
+                "VCPKG_CHAINLOAD_TOOLCHAIN_FILE": "$env{EMSDK}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake",
+                "GGC_RENDER_BACKEND": "bgfx",
+                "GGC_BGFX_RENDERER": "essl",
+                "SAGE_USE_SDL3": "ON",
+                "RTS_GAMEMEMORY_ENABLE": "OFF",
+                "RTS_BUILD_OPTION_LEGACY_MEDIA": "OFF",
+                "RTS_BUILD_GENERALS": "OFF",
+                "RTS_BUILD_GENERALS_TOOLS": "OFF",
+                "RTS_BUILD_ZEROHOUR_TOOLS": "OFF",
+                "RTS_BUILD_CORE_TOOLS": "OFF"
+            }
+        },
+        {
             "name": "unix",
             "inherits": "default-vcpkg",
             "hidden": false,
@@ -486,6 +506,14 @@
             "configurePreset": "linux",
             "displayName": "Build Linux VCPKG Release (bgfx Vulkan, SDL3)",
             "description": "Build Linux VCPKG Release (bgfx Vulkan, SDL3)",
+            "configuration": "Release",
+            "targets": ["z_generals"]
+        },
+        {
+            "name": "web",
+            "configurePreset": "web",
+            "displayName": "Build Web VCPKG Release (bgfx WebGL2, SDL3)",
+            "description": "Build Web VCPKG Release (bgfx WebGL2, SDL3)",
             "configuration": "Release",
             "targets": ["z_generals"]
         },
@@ -770,6 +798,19 @@
                 {
                     "type": "build",
                     "name": "linux"
+                }
+            ]
+        },
+        {
+            "name": "web",
+            "steps": [
+                {
+                    "type": "configure",
+                    "name": "web"
+                },
+                {
+                    "type": "build",
+                    "name": "web"
                 }
             ]
         },

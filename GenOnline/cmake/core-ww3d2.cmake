@@ -10,8 +10,8 @@ if(NOT IS_VS6_BUILD AND NOT GGC_RENDER_BACKEND STREQUAL "bgfx")
     cmake_language(DEFER CALL target_link_libraries corei_ww3d2 INTERFACE genonline_d3d8to9)
 endif()
 
-# The Linux font renderer reads system fonts through FreeType and Fontconfig.
-if(UNIX AND NOT APPLE)
+# The Linux font renderer reads system fonts through FreeType and Fontconfig. A browser has no system fonts.
+if(UNIX AND NOT APPLE AND NOT EMSCRIPTEN)
     find_package(Freetype REQUIRED)
     find_package(Fontconfig REQUIRED)
     cmake_language(DEFER CALL target_link_libraries corei_ww3d2 INTERFACE Freetype::Freetype Fontconfig::Fontconfig)

@@ -204,10 +204,10 @@ bool alphaTestPass(float alpha, float ref, float func)
 	return true;                                  // D3DCMP_ALWAYS
 }
 
-vec3 tssArgCodes(float packed)
+vec3 tssArgCodes(float codes)
 {
-	float arg0 = floor(packed / 1024.0 + 0.001);
-	float rest = packed - arg0 * 1024.0;
+	float arg0 = floor(codes / 1024.0 + 0.001);
+	float rest = codes - arg0 * 1024.0;
 	float arg2 = floor(rest / 32.0 + 0.001);
 	return vec3(arg0, rest - arg2 * 32.0, arg2);
 }

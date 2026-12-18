@@ -9,6 +9,9 @@ if(RTS_BUILD_OPTION_MODERN_MEDIA AND WIN32 AND (IS_VS6_BUILD OR NOT MSVC OR MSVC
     message(STATUS "Modern media needs Visual Studio 2022 or newer, building legacy media only")
     set(RTS_BUILD_OPTION_MODERN_MEDIA OFF)
 endif()
+if(RTS_BUILD_OPTION_MODERN_MEDIA AND EMSCRIPTEN)
+    set(OpenAL_DIR "${CMAKE_CURRENT_LIST_DIR}/web" CACHE PATH "OpenAL of the Emscripten system libraries" FORCE)
+endif()
 if(NOT RTS_BUILD_OPTION_MODERN_MEDIA AND NOT RTS_BUILD_OPTION_LEGACY_MEDIA)
     message(FATAL_ERROR "Enable RTS_BUILD_OPTION_MODERN_MEDIA, RTS_BUILD_OPTION_LEGACY_MEDIA or both")
 endif()
@@ -72,7 +75,8 @@ add_feature_info(ModernMedia RTS_BUILD_OPTION_MODERN_MEDIA "Building OpenAL audi
 add_feature_info(LegacyMedia RTS_BUILD_OPTION_LEGACY_MEDIA "Building Miles audio and Bink movies")
 
 # Modern media decides the FFmpeg video block in Core/GameEngineDevice. It turns the upstream option on and leaves a value passed by the user alone otherwise.
-if(RTS_BUILD_OPTION_MODERN_MEDIA)
+# The web build has no FFmpeg port yet, so it plays no movies.
+if(RTS_BUILD_OPTION_MODERN_MEDIA AND NOT EMSCRIPTEN)
     set(RTS_BUILD_OPTION_FFMPEG ON)
 endif()
 

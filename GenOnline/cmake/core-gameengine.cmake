@@ -304,9 +304,18 @@ macro(genonline_core_gameengine_targets)
 
     # Generals Online networking dependencies, provided by vcpkg (see vcpkg.json).
     if(NOT IS_VS6_BUILD)
-        find_package(CURL CONFIG REQUIRED)
-        find_package(GameNetworkingSockets CONFIG REQUIRED)
-        find_package(sentry CONFIG REQUIRED)
+        # The browser has no curl, no native sockets and no native crash handler, so the web build links none of them.
+        set(_genonline_native_service_libs "")
+        if(NOT EMSCRIPTEN)
+            find_package(CURL CONFIG REQUIRED)
+            find_package(GameNetworkingSockets CONFIG REQUIRED)
+            find_package(sentry CONFIG REQUIRED)
+            set(_genonline_native_service_libs
+                CURL::libcurl
+                GameNetworkingSockets::GameNetworkingSockets_s
+                sentry::sentry
+            )
+        endif()
         # A checkout of genonline-plugin-sdk stands in for the vcpkg port on platforms where vcpkg does not build it.
         set(GENONLINE_PLUGIN_SDK_DIR "" CACHE PATH "Checkout of genonline-plugin-sdk used instead of the vcpkg port")
         if(GENONLINE_PLUGIN_SDK_DIR AND NOT TARGET GenOnline::PluginApi)
@@ -327,9 +336,7 @@ macro(genonline_core_gameengine_targets)
         endif()
 
         target_link_libraries(corei_gameengine_public INTERFACE
-            CURL::libcurl
-            GameNetworkingSockets::GameNetworkingSockets_s
-            sentry::sentry
+            ${_genonline_native_service_libs}
             GenOnline::PluginApi
             $<$<PLATFORM_ID:Windows>:bcrypt>
             ${CMAKE_DL_LIBS}
