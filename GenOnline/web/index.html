@@ -18,6 +18,7 @@ body { margin: 0; background: #000; color: #ddd; font: 14px sans-serif; }
 <label>Zero Hour folder <input type="file" id="zerohour" webkitdirectory></label>
 <label>Generals folder <input type="file" id="generals" webkitdirectory></label>
 <button id="import">Import</button> <button id="play">Play</button>
+<label>Watch a Zero Hour replay <input type="file" id="replay" accept=".rep"></label>
 <p id="status"></p>
 </div>
 <div id="game">
@@ -64,7 +65,25 @@ function importFolder(input, target, keep) {
 	});
 }
 
-const buttons = [document.getElementById('import'), document.getElementById('play')];
+const buttons = [document.getElementById('import'), document.getElementById('play'), document.getElementById('replay')];
+
+// The game reads replays from its user data folder, which sits under HOME in browser storage.
+const replayFolder = ['home', '.local', 'share', 'Command and Conquer Generals Zero Hour Data', 'Replays'];
+
+async function saveReplay(file) {
+	let folder = await navigator.storage.getDirectory();
+	for (const name of replayFolder) {
+		folder = await folder.getDirectoryHandle(name, { create: true });
+	}
+	const writable = await (await folder.getFileHandle(file.name, { create: true })).createWritable();
+	try {
+		await writable.write(file);
+	} catch (error) {
+		await writable.abort().catch(() => {});
+		throw error;
+	}
+	await writable.close();
+}
 
 document.getElementById('import').onclick = async () => {
 	buttons.forEach((button) => button.disabled = true);
@@ -79,17 +98,41 @@ document.getElementById('import').onclick = async () => {
 	}
 };
 
-document.getElementById('play').onclick = () => {
+function start(args) {
+	buttons.forEach((button) => button.disabled = true);
 	document.getElementById('setup').style.display = 'none';
 	window.Module = {
 		canvas: document.getElementById('canvas'),
-		arguments: new URLSearchParams(location.search).getAll('arg'),
+		arguments: args,
 		preRun: [() => { ENV.GENONLINE_PRESENT_CHANNEL = presentChannel; }],
-		onExit: (code) => { status.textContent = 'The game exited with code ' + code + '.'; document.getElementById('setup').style.display = ''; },
+		onExit: (code) => { status.textContent = 'The game exited with code ' + code + '. Reload the page to play again.'; document.getElementById('setup').style.display = ''; },
 	};
 	const script = document.createElement('script');
 	script.src = 'genonline_zerohour.js';
 	document.body.appendChild(script);
+}
+
+document.getElementById('play').onclick = () => start(new URLSearchParams(location.search).getAll('arg'));
+
+document.getElementById('replay').onchange = async (event) => {
+	const file = event.target.files[0];
+	event.target.value = '';
+	if (!file) {
+		return;
+	}
+	if (file.name.includes('/') || file.name.includes('\\')) {
+		status.textContent = 'The replay file name cannot contain a folder separator.';
+		return;
+	}
+	buttons.forEach((button) => button.disabled = true);
+	try {
+		await saveReplay(file);
+	} catch (error) {
+		status.textContent = 'Saving the replay failed: ' + error.message + '.';
+		buttons.forEach((button) => button.disabled = false);
+		return;
+	}
+	start(['-replay', file.name]);
 };
 </script>
 </body>
