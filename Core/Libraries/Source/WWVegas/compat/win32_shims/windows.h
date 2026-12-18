@@ -1178,6 +1178,8 @@ static inline int lstrcmpi(const char *lhs, const char *rhs)
     return ::strcasecmp(lhs, rhs);
 }
 
+// GenOnline @fix bobtista 17/12/2026 The Emscripten C library declares and defines strupr itself.
+#if !defined(__EMSCRIPTEN__)
 static inline char *strupr(char *src)
 {
     if (src == nullptr) {
@@ -1190,6 +1192,7 @@ static inline char *strupr(char *src)
 
     return src;
 }
+#endif
 
 // GenOnline @fix bobtista 29/04/2026 GetCurrentDirectory and GetFileAttributes are provided by file_compat.h.
 

@@ -70,7 +70,9 @@
 #if !defined(_WIN32) && !defined(__APPLE__)
 #include <ft2build.h>
 #include FT_FREETYPE_H
+#if !defined(__EMSCRIPTEN__)
 #include <fontconfig/fontconfig.h>
+#endif
 #endif
 
 #include <Utility/algorithm_adapter.h>
@@ -2371,6 +2373,12 @@ FontCharsClass::Create_GDI_Font (const char *font_name)
 	IsUIFont = UIFontDataIndex >= 0;
 	if (!IsUIFont) {
 #endif
+#if defined(GENONLINE) && defined(__EMSCRIPTEN__)
+	// GenOnline @fix bobtista 17/12/2026 A browser has no system fonts, so only the embedded UI fonts load.
+	const unsigned char *font_path = nullptr;
+	int face_index = 0;
+	bool found_font = false;
+#else
 	FcConfig *config = FcInitLoadConfigAndFonts();
 	FcPattern *pattern = config != nullptr
 		? FcNameParse(reinterpret_cast<const FcChar8 *>(resolved_name))
@@ -2395,11 +2403,13 @@ FontCharsClass::Create_GDI_Font (const char *font_name)
 	if (found_font) {
 		FcPatternGetInteger(match, FC_INDEX, 0, &face_index);
 	}
+#endif
 
 	FT_Error face_error = found_font
 		? FT_New_Face(FTLibrary, reinterpret_cast<const char *>(font_path), face_index, &FTFace)
 		: FT_Err_Cannot_Open_Resource;
 
+#if !defined(__EMSCRIPTEN__)
 	if (match != nullptr) {
 		FcPatternDestroy(match);
 	}
@@ -2409,6 +2419,7 @@ FontCharsClass::Create_GDI_Font (const char *font_name)
 	if (config != nullptr) {
 		FcConfigDestroy(config);
 	}
+#endif
 	if (face_error != 0) {
 		FT_Done_FreeType(FTLibrary);
 		FTLibrary = nullptr;

@@ -49,6 +49,9 @@
 #ifdef RTS_HAS_FFMPEG
 #include "VideoDevice/FFmpeg/FFmpegVideoPlayer.h"
 #endif
+#if defined(GENONLINE) && !defined(RTS_HAS_FFMPEG) && !defined(RTS_HAS_LEGACY_MEDIA)
+#include "GameClient/VideoPlayer.h"
+#endif
 #ifdef RTS_HAS_LEGACY_MEDIA
 #include "VideoDevice/Bink/BinkVideoPlayer.h"
 #endif
@@ -132,8 +135,11 @@ protected:
 #endif
 #ifdef RTS_HAS_FFMPEG
 		return NEW FFmpegVideoPlayer;
-#else
+#elif defined(RTS_HAS_LEGACY_MEDIA)
 		return NEW BinkVideoPlayer;
+#else
+		// GenOnline @fix bobtista 17/12/2026 A build with neither FFmpeg nor Bink plays no movies.
+		return NEW NullVideoPlayer;
 #endif
 	}
 #else

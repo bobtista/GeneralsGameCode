@@ -16,3 +16,9 @@ if(UNIX AND NOT APPLE AND NOT EMSCRIPTEN)
     find_package(Fontconfig REQUIRED)
     cmake_language(DEFER CALL target_link_libraries corei_ww3d2 INTERFACE Freetype::Freetype Fontconfig::Fontconfig)
 endif()
+
+# The web font renderer loads the embedded UI fonts through the FreeType port of Emscripten.
+if(EMSCRIPTEN)
+    cmake_language(DEFER CALL target_compile_options corei_ww3d2 INTERFACE -sUSE_FREETYPE=1)
+    cmake_language(DEFER CALL target_link_options corei_ww3d2 INTERFACE -sUSE_FREETYPE=1)
+endif()
