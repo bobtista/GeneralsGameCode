@@ -17,8 +17,8 @@ body { margin: 0; background: #000; color: #ddd; font: 14px sans-serif; }
 <p>Choose your Zero Hour and Generals game folders once. The browser keeps a copy in its own storage.</p>
 <label>Zero Hour folder <input type="file" id="zerohour" webkitdirectory></label>
 <label>Generals folder <input type="file" id="generals" webkitdirectory></label>
-<button id="import">Import</button> <button id="play">Play</button>
-<label>Watch a Zero Hour replay <input type="file" id="replay" accept=".rep"></label>
+<button id="import">Import</button> <button id="play" disabled>Play</button>
+<label>Watch a Zero Hour replay <input type="file" id="replay" accept=".rep" disabled></label>
 <p id="status"></p>
 </div>
 <div id="game">
@@ -66,6 +66,32 @@ function importFolder(input, target, keep) {
 }
 
 const buttons = [document.getElementById('import'), document.getElementById('play'), document.getElementById('replay')];
+const gameButtons = buttons.slice(1);
+// An import, a replay save or a running game owns the buttons, so a late storage check leaves them alone.
+let busy = false;
+
+// The marker exists only after both folders copied completely, so a cancelled or failed import cannot start the game.
+const importMarker = 'import-complete';
+
+async function hasImport() {
+	try {
+		await (await navigator.storage.getDirectory()).getFileHandle(importMarker);
+		return true;
+	} catch {
+		return false;
+	}
+}
+
+async function showImportState() {
+	const imported = await hasImport();
+	if (busy) {
+		return;
+	}
+	gameButtons.forEach((button) => button.disabled = !imported);
+	if (!imported) {
+		status.textContent = 'Import the game folders before you play.';
+	}
+}
 
 // The game reads replays from its user data folder, which sits under HOME in browser storage.
 const replayFolder = ['home', '.local', 'share', 'Command and Conquer Generals Zero Hour Data', 'Replays'];
@@ -86,26 +112,51 @@ async function saveReplay(file) {
 }
 
 document.getElementById('import').onclick = async () => {
+	const zeroHour = document.getElementById('zerohour');
+	const generals = document.getElementById('generals');
+	if (zeroHour.files.length === 0 || generals.files.length === 0) {
+		status.textContent = 'Choose the Zero Hour folder and the Generals folder first.';
+		return;
+	}
+	busy = true;
 	buttons.forEach((button) => button.disabled = true);
 	try {
-		await importFolder(document.getElementById('zerohour'), ['game'], 'ZH_Generals');
-		await importFolder(document.getElementById('generals'), ['game', 'ZH_Generals'], null);
+		const root = await navigator.storage.getDirectory();
+		await root.removeEntry(importMarker).catch((error) => {
+			if (error.name !== 'NotFoundError') {
+				throw error;
+			}
+		});
+		await importFolder(zeroHour, ['game'], 'ZH_Generals');
+		await importFolder(generals, ['game', 'ZH_Generals'], null);
+		await root.getFileHandle(importMarker, { create: true });
 		status.textContent = 'Import finished.';
 		buttons.forEach((button) => button.disabled = false);
 	} catch (error) {
 		status.textContent = 'Import failed: ' + error.message + '. Import again before you play.';
 		document.getElementById('import').disabled = false;
 	}
+	busy = false;
 };
 
 function start(args) {
+	busy = true;
 	buttons.forEach((button) => button.disabled = true);
 	document.getElementById('setup').style.display = 'none';
+	let lastError = '';
 	window.Module = {
 		canvas: document.getElementById('canvas'),
 		arguments: args,
 		preRun: [() => { ENV.GENONLINE_PRESENT_CHANNEL = presentChannel; }],
-		onExit: (code) => { status.textContent = 'The game exited with code ' + code + '. Reload the page to play again.'; document.getElementById('setup').style.display = ''; },
+		printErr: (text) => {
+			lastError = text;
+			console.error(text);
+		},
+		onExit: (code) => {
+			const reason = code !== 0 && lastError ? ': ' + lastError : '';
+			status.textContent = 'The game exited with code ' + code + reason + '. Reload the page to play again.';
+			document.getElementById('setup').style.display = '';
+		},
 	};
 	const script = document.createElement('script');
 	script.src = 'genonline_zerohour.js';
@@ -124,16 +175,21 @@ document.getElementById('replay').onchange = async (event) => {
 		status.textContent = 'The replay file name cannot contain a folder separator.';
 		return;
 	}
+	busy = true;
 	buttons.forEach((button) => button.disabled = true);
 	try {
 		await saveReplay(file);
 	} catch (error) {
+		busy = false;
+		document.getElementById('import').disabled = false;
+		await showImportState();
 		status.textContent = 'Saving the replay failed: ' + error.message + '.';
-		buttons.forEach((button) => button.disabled = false);
 		return;
 	}
 	start(['-replay', file.name]);
 };
+
+showImportState();
 </script>
 </body>
 </html>

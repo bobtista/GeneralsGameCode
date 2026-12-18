@@ -33,8 +33,12 @@ them and listens on `127.0.0.1` only. A plain file server or opening `index.html
 
 ## Use it
 
+The Zero Hour folder needs the Generals Online data pack of the build, `data/genonline_zerohour@<version>.gpk`. Without
+it the game shows the retail menus, and a release-tagged build exits.
+
 1. Choose the Zero Hour folder and the Generals folder of the installed game, then press Import. The browser copies
    them into its own storage for this page, about 2.6 GB. Import again after the game files change.
+   Play and the replay picker stay off until an import finishes.
 2. Press Play to start the game.
 3. To watch a replay, pick a `.rep` file with "Watch a Zero Hour replay". The page saves it in the replays folder of the
    game and starts it.
