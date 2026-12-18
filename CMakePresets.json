@@ -311,7 +311,9 @@
             "generator": "Ninja",
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release",
-                "VCPKG_TARGET_TRIPLET": "wasm32-emscripten",
+                "VCPKG_TARGET_TRIPLET": "wasm32-emscripten-pthreads",
+                "CMAKE_C_FLAGS": "-pthread -fwasm-exceptions",
+                "CMAKE_CXX_FLAGS": "-pthread -fwasm-exceptions",
                 "VCPKG_CHAINLOAD_TOOLCHAIN_FILE": "$env{EMSDK}/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake",
                 "GGC_RENDER_BACKEND": "bgfx",
                 "GGC_BGFX_RENDERER": "essl",
