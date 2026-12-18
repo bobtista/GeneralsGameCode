@@ -55,6 +55,12 @@ macro(genonline_core_gameenginedevice_targets)
             Source/OpenALAudioDevice/OpenALDevice.cpp
             Source/OpenALAudioDevice/OpenALPcmStream.cpp
         )
+        if(EMSCRIPTEN)
+            target_sources(corei_gameenginedevice_private INTERFACE
+                Include/OpenALAudioDevice/OpenALWebOutput.h
+                Source/OpenALAudioDevice/OpenALWebOutput.cpp
+            )
+        endif()
         target_link_libraries(corei_gameenginedevice_private INTERFACE OpenAL::OpenAL)
         target_sources(corei_gameenginedevice_private INTERFACE
             Include/OpenALAudioDevice/MediaBackend.h
