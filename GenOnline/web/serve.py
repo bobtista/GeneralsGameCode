@@ -2,7 +2,9 @@
 """Serves a Generals Online web build on this computer for testing and replays.
 
 The game runs its threads and audio on shared memory, which a browser allows only on a page served with the
-cross-origin isolation headers. This server sends them and listens on the loopback address only.
+cross-origin isolation headers. This server sends them and listens on the loopback address only. It also fetches
+replays from the Generals Online match data storage, which sends no cross-origin headers, for a page address with a
+replay.
 """
 
 import argparse
@@ -10,6 +12,22 @@ import functools
 import http.server
 import os
 import sys
+import urllib.error
+import urllib.parse
+import urllib.request
+
+REPLAY_PATH = '/replay'
+REPLAY_HOSTS = {'genonline-matchdata-live.s3.de.io.cloud.ovh.net'}
+REPLAY_LIMIT = 64 * 1024 * 1024
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    # A redirect could lead outside the replay storage, so it fails like any other error.
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+replay_opener = urllib.request.build_opener(NoRedirect)
 
 
 class IsolatedHandler(http.server.SimpleHTTPRequestHandler):
@@ -29,6 +47,36 @@ class IsolatedHandler(http.server.SimpleHTTPRequestHandler):
             self.send_error(403, 'Only localhost may load this page')
             return False
         return True
+
+    def do_GET(self):
+        url = urllib.parse.urlsplit(self.path)
+        if url.path == REPLAY_PATH:
+            self.send_replay(urllib.parse.parse_qs(url.query).get('url', [''])[0])
+        else:
+            super().do_GET()
+
+    def send_replay(self, address):
+        source = urllib.parse.urlsplit(address)
+        if source.scheme != 'https' or source.hostname not in REPLAY_HOSTS or source.port is not None:
+            self.send_error(403, 'Replays load only from the Generals Online match data storage')
+            return
+        try:
+            with replay_opener.open(address, timeout=30) as response:
+                data = response.read(REPLAY_LIMIT + 1)
+        except urllib.error.HTTPError as error:
+            self.send_error(502, f'The match data storage answered {error.code}')
+            return
+        except (urllib.error.URLError, OSError) as error:
+            self.send_error(502, f'The match data storage did not answer: {error}')
+            return
+        if len(data) > REPLAY_LIMIT:
+            self.send_error(502, 'The replay is larger than 64 MiB')
+            return
+        self.send_response(200)
+        self.send_header('Content-Type', 'application/octet-stream')
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def end_headers(self):
         self.send_header('Cross-Origin-Opener-Policy', 'same-origin')
