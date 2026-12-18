@@ -68,7 +68,9 @@ struct S3ScreenshotEntry
 #include <atomic>
 
 #include <curl/curl.h>
+#if !defined(__EMSCRIPTEN__)
 #include <sentry.h>
+#endif
 #include <chrono>
 #include "GenOnlineSettings.h"
 #include "GenOnlineMatchUploads.h"

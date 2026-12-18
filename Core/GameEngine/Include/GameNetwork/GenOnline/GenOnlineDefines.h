@@ -75,7 +75,7 @@ extern int FRAME_GROUPING_CAP;
 
 #define GENONLINE_USE_LARGER_DMAPOOL 1
 
-#if !_DEBUG
+#if !_DEBUG && !defined(__EMSCRIPTEN__)
 #define GENONLINE_USE_SENTRY 1
 #endif
 

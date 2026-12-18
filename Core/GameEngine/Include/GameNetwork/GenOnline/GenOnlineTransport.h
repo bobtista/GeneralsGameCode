@@ -5,7 +5,9 @@
 #include "GameNetwork/Transport.h"
 #include "../GenOnlineInclude.h"
 
+#if !defined(__EMSCRIPTEN__)
 #include <steam/isteamnetworkingmessages.h>
+#endif
 
 #pragma comment(lib, "Secur32.lib")
 
