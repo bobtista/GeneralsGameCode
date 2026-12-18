@@ -50,6 +50,7 @@ jobs:
               - 'GenOnline/cmake/**'
               - 'GenOnline/licenses/**'
               - 'GenOnline/thirdparty/**'
+              - 'GenOnline/web/**'
               - 'GeneralsReplays/**'
               - 'Tests/**'
               - 'triplets/**'
@@ -129,6 +130,20 @@ jobs:
     with:
       preset: ${{ matrix.preset }}
       runner: ${{ matrix.runner }}
+
+  build-generalsmd-web:
+    name: Build GeneralsMD
+    needs: detect-changes
+    if: ${{ github.event_name == 'workflow_dispatch' || needs.detect-changes.outputs.generalsmd == 'true' || needs.detect-changes.outputs.shared == 'true' }}
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        preset: ["web", "web-node"]
+      fail-fast: false
+    uses: ./.github/workflows/genonline-build-web.yml
+    with:
+      preset: ${{ matrix.preset }}
 
   # Runs separately so the build jobs, which also run for pull requests, do not need actions: write.
   cleanup-ccache:
