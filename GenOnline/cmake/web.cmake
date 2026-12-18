@@ -32,7 +32,7 @@ if(GENONLINE_WEB_NODE)
 else()
     # The game loop and the load screens block, so the game runs in a worker and draws to the canvas from there.
     add_compile_definitions(GENONLINE_WEB_BROWSER)
-    foreach(_genonline_web_file index.html import-worker.js audio-worklet.js)
+    foreach(_genonline_web_file index.html import-worker.js audio-worklet.js serve.py)
         configure_file("${CMAKE_SOURCE_DIR}/GenOnline/web/${_genonline_web_file}" "${CMAKE_BINARY_DIR}/GeneralsMD/${_genonline_web_file}" COPYONLY)
     endforeach()
     # SDL3 cleans up dropped files through the JavaScript file system interface, which a WasmFS build leaves out unless forced.
