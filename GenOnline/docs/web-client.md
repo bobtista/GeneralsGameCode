@@ -44,6 +44,12 @@ it the game shows the retail menus, and a release-tagged build exits.
    game and starts it.
 4. The game runs once per page. Reload the page to start it again.
 
+A replay address in the page address starts that replay directly, for example
+`http://localhost:8000/?replay=https://genonline-matchdata-live.s3.de.io.cloud.ovh.net/replays/<date>/<match>/<player>/<file>.rep`.
+The page saves it in the replays folder like a picked file. `serve.py` fetches replays from the Generals Online match
+data storage for the page, because that storage sends no cross-origin headers. A replay address on the page's own server
+also works. Other sites are refused.
+
 Command line arguments go in the address as `arg` entries, for example
 `http://localhost:8000/?arg=-quickstart` or `?arg=-headless&arg=-replay&arg=match.rep`.
 

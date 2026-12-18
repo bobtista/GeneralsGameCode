@@ -96,14 +96,14 @@ async function showImportState() {
 // The game reads replays from its user data folder, which sits under HOME in browser storage.
 const replayFolder = ['home', '.local', 'share', 'Command and Conquer Generals Zero Hour Data', 'Replays'];
 
-async function saveReplay(file) {
+async function saveReplay(name, data) {
 	let folder = await navigator.storage.getDirectory();
-	for (const name of replayFolder) {
-		folder = await folder.getDirectoryHandle(name, { create: true });
+	for (const part of replayFolder) {
+		folder = await folder.getDirectoryHandle(part, { create: true });
 	}
-	const writable = await (await folder.getFileHandle(file.name, { create: true })).createWritable();
+	const writable = await (await folder.getFileHandle(name, { create: true })).createWritable();
 	try {
-		await writable.write(file);
+		await writable.write(data);
 	} catch (error) {
 		await writable.abort().catch(() => {});
 		throw error;
@@ -168,7 +168,23 @@ function start(args) {
 
 document.getElementById('play').onclick = () => start(new URLSearchParams(location.search).getAll('arg'));
 
-document.getElementById('replay').onchange = async (event) => {
+// The data is a file from the picker or a promise of the bytes behind a replay address.
+async function watchReplay(name, data) {
+	busy = true;
+	buttons.forEach((button) => button.disabled = true);
+	try {
+		await saveReplay(name, await data);
+	} catch (error) {
+		busy = false;
+		document.getElementById('import').disabled = false;
+		await showImportState();
+		status.textContent = 'Loading the replay failed: ' + error.message + '.';
+		return;
+	}
+	start(['-replay', name]);
+}
+
+document.getElementById('replay').onchange = (event) => {
 	const file = event.target.files[0];
 	event.target.value = '';
 	if (!file) {
@@ -178,21 +194,52 @@ document.getElementById('replay').onchange = async (event) => {
 		status.textContent = 'The replay file name cannot contain a folder separator.';
 		return;
 	}
-	busy = true;
-	buttons.forEach((button) => button.disabled = true);
-	try {
-		await saveReplay(file);
-	} catch (error) {
-		busy = false;
-		document.getElementById('import').disabled = false;
-		await showImportState();
-		status.textContent = 'Saving the replay failed: ' + error.message + '.';
-		return;
-	}
-	start(['-replay', file.name]);
+	watchReplay(file.name, file);
 };
 
-showImportState();
+// A replay address keeps its file name when the storage accepts it, otherwise the replay gets a fixed name.
+function replayName(url) {
+	let name = '';
+	try {
+		name = decodeURIComponent(url.pathname.split('/').pop());
+	} catch {
+	}
+	const usable = name.toLowerCase().endsWith('.rep') && name.length > 4 && !name.includes('/') && !name.includes('\\');
+	return usable ? name : 'Linked replay.rep';
+}
+
+// The match data storage sends no cross-origin headers, so serve.py fetches a replay from another site for the page.
+async function fetchReplay(url) {
+	const source = url.origin === location.origin ? url : 'replay?url=' + encodeURIComponent(url);
+	const response = await fetch(source);
+	if (!response.ok) {
+		throw new Error(response.statusText || url + ' answered ' + response.status);
+	}
+	return response.blob();
+}
+
+async function startFromAddress() {
+	const address = new URLSearchParams(location.search).get('replay');
+	await showImportState();
+	if (address === null || busy) {
+		return;
+	}
+	if (!(await hasImport())) {
+		status.textContent = 'Import the game folders, then reload this address to watch the replay.';
+		return;
+	}
+	let url;
+	try {
+		url = new URL(address, location.href);
+	} catch {
+		status.textContent = 'The replay address is not a valid address.';
+		return;
+	}
+	status.textContent = 'Loading the replay from ' + url + '.';
+	watchReplay(replayName(url), fetchReplay(url));
+}
+
+startFromAddress();
 </script>
 </body>
 </html>
