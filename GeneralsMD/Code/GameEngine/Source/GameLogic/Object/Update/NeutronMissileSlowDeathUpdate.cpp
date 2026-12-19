@@ -259,13 +259,15 @@ UpdateSleepTime NeutronMissileSlowDeathBehavior::update()
 		// (which never reads the shadow flag). Render-only: a client display light, no CRC effect.
 		if( TheDisplay != nullptr && GGC_GetBgfxDynamicLightShadowsEnabled() != 0 )
 		{
+			// TheSuperHackers @tweak bobtista 18/12/2026 Light the blast low, bright and far so it washes the
+			// area and throws long shadows across the screen.
 			Coord3D lightPos = pos;
-			lightPos.z += 300.0f;
+			lightPos.z += 120.0f;
 			RGBColor blastColor;
-			blastColor.red = 0.85f;
-			blastColor.green = 0.65f;
-			blastColor.blue = 0.4f;
-			TheDisplay->createLightPulse( &lightPos, &blastColor, 150.0f, 450.0f, 30, 330, TRUE, 0.0015f, 0.35f );
+			blastColor.red = 1.6f;
+			blastColor.green = 1.3f;
+			blastColor.blue = 0.7f;
+			TheDisplay->createLightPulse( &lightPos, &blastColor, 400.0f, 1000.0f, 20, 360, TRUE, 0.0015f, 0.7f );
 		}
 	}
 
