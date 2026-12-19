@@ -111,12 +111,22 @@ jobs:
       - name: Build GeneralsMD with CMake Using ${{ inputs.preset }} Preset
         run: cmake --build --preset ${{ inputs.preset }}
 
+      # A cache that served most of the build is kept, so main runs do not fill the repository's
+      # cache storage with near copies and push other configurations' caches out.
       - name: Show ccache Statistics
+        id: ccache-stats
         if: always()
-        run: ccache --show-stats --verbose
+        run: |
+          ccache --show-stats --verbose
+          stats=$(ccache --print-stats)
+          hits=$(echo "$stats" | awk -F'\t' '$1 == "direct_cache_hit" || $1 == "preprocessed_cache_hit" { s += $2 } END { print s + 0 }')
+          misses=$(echo "$stats" | awk -F'\t' '$1 == "cache_miss" { s += $2 } END { print s + 0 }')
+          if [ $((misses * 10)) -gt $((hits + misses)) ]; then save=true; else save=false; fi
+          echo "Cache hits $hits, misses $misses, save $save"
+          echo "save=$save" >> "$GITHUB_OUTPUT"
 
       - name: Save Compilation Cache
-        if: ${{ github.event_name != 'pull_request' && steps.ccache-restore.outputs.cache-hit != 'true' }}
+        if: ${{ github.event_name != 'pull_request' && steps.ccache-restore.outputs.cache-hit != 'true' && steps.ccache-stats.outputs.save == 'true' }}
         uses: actions/cache/save@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
           path: ${{ env.CCACHE_DIR }}
