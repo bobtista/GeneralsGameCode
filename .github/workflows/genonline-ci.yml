@@ -174,3 +174,22 @@ jobs:
                   Write-Host "Deleted $($cache.key)"
               }
           }
+
+      - name: Keep Only the Newest Dependency Cache per Configuration
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          foreach ($prefix in @('cmake-deps-', 'vcpkg-v1-')) {
+              $caches = @(gh cache list --ref $env:GITHUB_REF --key $prefix --limit 1000 --json id,key,createdAt | ConvertFrom-Json)
+              if ($LASTEXITCODE -ne 0) { throw "Failed to list caches" }
+              # The last part of the key is the hash of the inputs, the rest names the configuration.
+              foreach ($group in ($caches | Group-Object { $_.key.Substring(0, $_.key.LastIndexOf('-')) })) {
+                  foreach ($cache in @($group.Group | Sort-Object createdAt -Descending | Select-Object -Skip 1)) {
+                      gh cache delete $cache.id
+                      if ($LASTEXITCODE -ne 0) { throw "Failed to delete cache $($cache.key)" }
+                      Write-Host "Deleted $($cache.key)"
+                  }
+              }
+          }

@@ -249,14 +249,28 @@ jobs:
           path: build\${{ inputs.preset }}\_deps
           key: ${{ steps.cache-cmake-deps.outputs.cache-primary-key }}
 
+      # A cache that served most of the build is kept, so main runs do not fill the repository's
+      # cache storage with near copies and push other configurations' caches out.
       - name: Show ccache Statistics
+        id: ccache-stats
         if: ${{ always() && steps.ccache.outcome == 'success' }}
         shell: pwsh
-        run: ccache --show-stats --verbose
+        run: |
+          ccache --show-stats --verbose
+          $hits = 0
+          $misses = 0
+          foreach ($line in (ccache --print-stats)) {
+              $name, $value = $line -split "`t"
+              if ($name -eq 'direct_cache_hit' -or $name -eq 'preprocessed_cache_hit') { $hits += [long]$value }
+              if ($name -eq 'cache_miss') { $misses += [long]$value }
+          }
+          $save = ($misses * 10 -gt $hits + $misses).ToString().ToLower()
+          Write-Host "Cache hits $hits, misses $misses, save $save"
+          "save=$save" >> $env:GITHUB_OUTPUT
 
       # Pull requests only restore, so caches change only after changes reach main.
       - name: Save MSVC Compilation Cache
-        if: ${{ steps.ccache.outcome == 'success' && github.event_name != 'pull_request' && steps.ccache-restore.outputs.cache-hit != 'true' }}
+        if: ${{ steps.ccache.outcome == 'success' && github.event_name != 'pull_request' && steps.ccache-restore.outputs.cache-hit != 'true' && steps.ccache-stats.outputs.save == 'true' }}
         uses: actions/cache/save@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
           path: ${{ env.CCACHE_DIR }}
