@@ -90,7 +90,15 @@ foreach(_ggc_bgfx_patch_name bgfx-metal-uniform-buffer.patch bgfx-stencil-write-
     endif()
 endforeach()
 
-if(CMAKE_CROSSCOMPILING)
+set(GGC_BGFX_HOST_SHADERC "" CACHE FILEPATH "shaderc built for the build host from the same bgfx sources, for a build whose own shaderc cannot run on the host")
+
+if(GGC_BGFX_HOST_SHADERC)
+    # An MSVC build for ARM64 on an x64 host is not a CMake cross build, so its shaderc is an ARM64 exe.
+    add_executable(ggc_prebuilt_shaderc IMPORTED GLOBAL)
+    set_target_properties(ggc_prebuilt_shaderc PROPERTIES IMPORTED_LOCATION "${GGC_BGFX_HOST_SHADERC}")
+    set(GGC_BGFX_SHADERC "${GGC_BGFX_HOST_SHADERC}" CACHE INTERNAL "")
+    set(GGC_BGFX_SHADERC_TARGET ggc_prebuilt_shaderc CACHE INTERNAL "")
+elseif(CMAKE_CROSSCOMPILING)
     include(ExternalProject)
     set(_ggc_host_shaderc "${CMAKE_BINARY_DIR}/host-shaderc/cmake/bgfx/shaderc${CMAKE_HOST_EXECUTABLE_SUFFIX}")
     ExternalProject_Add(ggc_host_shaderc
