@@ -31,8 +31,13 @@ vcpkg_add_to_path(PREPEND "${MSYS_ROOT}/usr/bin")
 vcpkg_add_to_path(PREPEND "${nasm_dir}")
 vcpkg_add_to_path(PREPEND "${cl_dir}")
 
+set(ffmpeg_arch_options "")
 if(VCPKG_TARGET_ARCHITECTURE STREQUAL "x64")
     set(ffmpeg_arch x86_64)
+elseif(VCPKG_TARGET_ARCHITECTURE STREQUAL "arm64")
+    set(ffmpeg_arch aarch64)
+    # MSVC assembles the FFmpeg NEON sources only through gas-preprocessor, and the game decodes only small Bink movies.
+    set(ffmpeg_arch_options --enable-cross-compile --disable-asm)
 else()
     set(ffmpeg_arch x86)
 endif()
@@ -42,7 +47,7 @@ file(REMOVE_RECURSE "${build_dir}")
 file(MAKE_DIRECTORY "${build_dir}")
 set(configure
     sh "'${SOURCE_PATH}/configure'"
-    --toolchain=msvc --arch=${ffmpeg_arch} --target-os=win32 "'--prefix=${CURRENT_PACKAGES_DIR}'"
+    --toolchain=msvc --arch=${ffmpeg_arch} ${ffmpeg_arch_options} --target-os=win32 "'--prefix=${CURRENT_PACKAGES_DIR}'"
     --disable-debug "--extra-ldflags='-OPT:REF -OPT:ICF'"
     --disable-everything --disable-autodetect --disable-programs --disable-doc
     --disable-network --disable-avdevice --disable-avfilter --disable-protocols
