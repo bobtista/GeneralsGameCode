@@ -86,11 +86,6 @@ jobs:
           - preset: "win32-vcpkg-debug"
             tools: false
             extras: true
-          - preset: "win32-vcpkg-bgfx-sdl3"
-            tools: false
-            extras: false
-            ffmpeg: true
-            client: true
           - preset: "win64-vcpkg-bgfx-sdl3"
             arch: "x64"
             tools: false
