@@ -148,7 +148,7 @@ jobs:
   # Runs separately so the build jobs, which also run for pull requests, do not need actions: write.
   cleanup-ccache:
     name: Delete Superseded Compiler Caches
-    needs: [build-generalsmd-win32, build-generalsmd-unix]
+    needs: [build-generalsmd-win32, build-generalsmd-unix, build-generalsmd-web]
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

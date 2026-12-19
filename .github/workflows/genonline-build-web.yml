@@ -24,6 +24,12 @@ jobs:
       # The web presets use emsdk 7.0.5 pinned to its tag commit.
       EMSDK_VERSION: "7.0.5"
       EMSDK_COMMIT: "5ae2b4675db7bf3f066f9b2c74f6e45837e2c0dd"
+      # emcc runs clang through ccache.
+      EM_COMPILER_WRAPPER: ccache
+      CCACHE_COMPILERCHECK: content
+      # The game sources compile only with their force-included precompiled header, so ccache must accept PCH users.
+      CCACHE_SLOPPINESS: pch_defines,time_macros
+      CCACHE_MAXSIZE: 1200M
 
     steps:
       # The build reads its release tag with git describe, so it needs the history and the tags.
@@ -38,13 +44,14 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            ninja-build autoconf autoconf-archive automake libtool pkg-config bison flex libx11-dev libgl-dev
+            ccache ninja-build autoconf autoconf-archive automake libtool pkg-config bison flex libx11-dev libgl-dev
 
       - name: Set Up Cache Folders
         run: |
           echo "EMSDK=$RUNNER_TEMP/emsdk" >> "$GITHUB_ENV"
           echo "VCPKG_ROOT=$RUNNER_TEMP/vcpkg" >> "$GITHUB_ENV"
           echo "VCPKG_DEFAULT_BINARY_CACHE=$RUNNER_TEMP/vcpkg-archives" >> "$GITHUB_ENV"
+          echo "CCACHE_DIR=$RUNNER_TEMP/ccache" >> "$GITHUB_ENV"
           mkdir -p "$RUNNER_TEMP/vcpkg-archives"
 
       # emsdk checks the hash of each release archive it downloads.
@@ -72,6 +79,15 @@ jobs:
           restore-keys: |
             vcpkg-v1-${{ runner.os }}-${{ runner.arch }}-web-${{ env.EMSDK_VERSION }}-
 
+      - name: Restore Compilation Cache
+        id: ccache-restore
+        uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ccache-v1-${{ runner.os }}-${{ runner.arch }}-GeneralsMD-${{ inputs.preset }}-${{ env.EMSDK_VERSION }}-${{ github.sha }}
+          restore-keys: |
+            ccache-v1-${{ runner.os }}-${{ runner.arch }}-GeneralsMD-${{ inputs.preset }}-${{ env.EMSDK_VERSION }}-
+
       - name: Configure GeneralsMD with CMake Using ${{ inputs.preset }} Preset
         run: |
           source "$EMSDK/emsdk_env.sh"
@@ -85,10 +101,34 @@ jobs:
           path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
           key: ${{ steps.vcpkg-restore.outputs.cache-primary-key }}
 
+      - name: Reset ccache Statistics
+        run: ccache --zero-stats
+
       - name: Build GeneralsMD with CMake Using ${{ inputs.preset }} Preset
         run: |
           source "$EMSDK/emsdk_env.sh"
           cmake --build --preset ${{ inputs.preset }}
+
+      # A cache that served most of the build is kept, so main runs do not fill the repository's
+      # cache storage with near copies and push other configurations' caches out.
+      - name: Show ccache Statistics
+        id: ccache-stats
+        if: always()
+        run: |
+          ccache --show-stats --verbose
+          stats=$(ccache --print-stats)
+          hits=$(echo "$stats" | awk -F'\t' '$1 == "direct_cache_hit" || $1 == "preprocessed_cache_hit" { s += $2 } END { print s + 0 }')
+          misses=$(echo "$stats" | awk -F'\t' '$1 == "cache_miss" { s += $2 } END { print s + 0 }')
+          if [ $((misses * 10)) -gt $((hits + misses)) ]; then save=true; else save=false; fi
+          echo "Cache hits $hits, misses $misses, save $save"
+          echo "save=$save" >> "$GITHUB_OUTPUT"
+
+      - name: Save Compilation Cache
+        if: ${{ github.event_name != 'pull_request' && steps.ccache-restore.outputs.cache-hit != 'true' && steps.ccache-stats.outputs.save == 'true' }}
+        uses: actions/cache/save@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
+        with:
+          path: ${{ env.CCACHE_DIR }}
+          key: ${{ steps.ccache-restore.outputs.cache-primary-key }}
 
       # The browser build is a static page with the game script and module, the page, its workers and the local server.
       - name: Stage GeneralsMD ${{ inputs.preset }} Page
