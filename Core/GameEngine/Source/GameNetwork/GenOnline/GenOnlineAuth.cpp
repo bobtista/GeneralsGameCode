@@ -4,6 +4,7 @@
 #include "GameNetwork/GenOnline/HTTP/HTTPRequest.h"
 #include "GameNetwork/GenOnline/GenOnlineModeration.h"
 #include "GameNetwork/GenOnline/GenOnlineReleaseBuild.h"
+#include "GameNetwork/GenOnline/GenOnlineReplayGenerations.h"
 #include "GameNetwork/GenOnline/GenOnlineRealtimeBridge.h"
 #include "GameNetwork/GenOnline/Realtime/RealtimeRest.h"
 #include "GameNetwork/GenOnline/json.hpp"
@@ -643,6 +644,7 @@ static std::vector<std::string> GameFolderArchiveNames()
 
 void GenOnlineAuthInterface::RegisterSession(std::function<void(int statusCode, const std::string& strBody)> fnDone)
 {
+	GenOnlineReplayGenerations::FetchOnce(ServiceOrigin());
 	GenOnlineReleaseBuild::ApplyOnce(ServiceOrigin(), [this, fnDone]()
 		{
 			SendSessionRegistration(fnDone);

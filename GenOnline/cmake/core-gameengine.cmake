@@ -175,6 +175,7 @@ list(APPEND GAMEENGINE_SRC
     Include/GameNetwork/GenOnline/GenOnlineAnticheatKind.h
     Include/GameNetwork/GenOnline/GenOnlineAuth.h
     Include/GameNetwork/GenOnline/GenOnlineReleaseBuild.h
+    Include/GameNetwork/GenOnline/GenOnlineReplayGenerations.h
     Include/GameNetwork/GenOnline/GenOnlineInit.h
     Include/GameNetwork/GenOnline/GenOnlineCRuntimeFailureHandlers.h
     Include/GameNetwork/GenOnline/GenOnlineLobbyInterface.h
@@ -252,6 +253,7 @@ list(APPEND GAMEENGINE_SRC
     Source/GameNetwork/GenOnline/GenOnlineAnticheatKind.cpp
     Source/GameNetwork/GenOnline/GenOnlineAuth.cpp
     Source/GameNetwork/GenOnline/GenOnlineReleaseBuild.cpp
+    Source/GameNetwork/GenOnline/GenOnlineReplayGenerations.cpp
     Source/GameNetwork/GenOnline/GenOnlineSignIn.cpp
     Source/GameNetwork/GenOnline/GenOnlineRealtimeBridge.cpp
     Source/GameNetwork/GenOnline/GenOnlineLobbyInterface.cpp
