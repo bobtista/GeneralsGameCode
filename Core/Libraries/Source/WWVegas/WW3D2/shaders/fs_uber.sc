@@ -586,10 +586,9 @@ float ggcDramaArcVein(vec2 p, float tt)
 	return (glow * 0.7 + core * 2.2) * act * env;
 }
 
-// TheSuperHackers @feature bobtista 15/07/2026 GGC_PCANNON_ENHANCED radial scene dip (see
-// u_dramaDim). Full brightness inside ~350 world units of the drama light, easing to the
-// dim factor over the falloff width - a world-space vignette around the action.
-float ggcDramaDimFactor(vec3 worldPos)
+// TheSuperHackers @feature bobtista 15/07/2026 GGC_PCANNON_ENHANCED scene dip (see u_dramaDim): a glow
+// pool around the drama light and a slight darkening toward the screen edges.
+float ggcDramaDimFactor(vec3 worldPos, vec2 fragCoord)
 {
 
 	// w = -1: this view is excluded from drama lighting entirely (2D/UI draws).
@@ -617,15 +616,12 @@ float ggcDramaDimFactor(vec3 worldPos)
 	float glowT = 1.0 - clamp(d / (210.0 * s), 0.0, 1.0);
 	glowT = glowT * glowT;
 	float glow = effect * glowT * 2.4;
-	// Gentle dim just outside the glow pool, so the beam reads bright against darker ground.
-	float dimT = clamp((d - 150.0 * s) / (170.0 * s), 0.0, 1.0);
-	dimT = dimT * dimT * (3.0 - 2.0 * dimT);
-	// The dim is a pool around the beam, not a global exposure change: past the hold band it
-	// eases back to full brightness. Without this the falloff clamps at its floor and stays
-	// there for every pixel beyond it, so a cannon firing off screen darkened the whole map.
-	float dimFade = 1.0 - clamp((d - 450.0 * s) / (250.0 * s), 0.0, 1.0);
-	dimFade = dimFade * dimFade * (3.0 - 2.0 * dimFade);
-	float dimBase = 1.0 - effect * dimT * dimFade;
+	// TheSuperHackers @tweak bobtista 18/12/2026 Darken only toward the edges of the screen, so the
+	// effect stands out without dimming the whole map.
+	vec2 screenUV = fragCoord / max(u_viewRect.zw, vec2(1.0, 1.0));
+	float edge = length((screenUV - 0.5) * 2.0) * 0.7071;
+	float edgeT = smoothstep(0.45, 1.0, edge);
+	float dimBase = 1.0 - effect * 0.55 * edgeT;
 	return dimBase + glow;
 }
 
@@ -843,7 +839,7 @@ void main()
 		// TheSuperHackers @feature bobtista 14/07/2026 GGC_PCANNON_ENHANCED radial scene dip for
 		// terrain, applied before the beam light is added so the beam's own glow stays dominant
 		// on the darkened battlefield.
-		result.rgb *= ggcDramaDimFactor(v_worldPos);
+		result.rgb *= ggcDramaDimFactor(v_worldPos, gl_FragCoord.xy);
 
 		// TheSuperHackers @feature bobtista 23/06/2026 Terrain also receives the dedicated nuke point
 		// light and its cast shadow (terrain returns here, never reaching the object lighting path),
@@ -1246,7 +1242,7 @@ void main()
 	{
 		// Radial scene dip applies (and fades out) independently of the point lights, so the
 		// scene eases back to normal when the drama light dies instead of snapping bright.
-		current.rgb *= ggcDramaDimFactor(v_worldPos);
+		current.rgb *= ggcDramaDimFactor(v_worldPos, gl_FragCoord.xy);
 		if ((u_pointShadowParams.x >= 0.0 || u_pointShadow2Params.x >= 0.5)
 			&& u_dramaDim.z >= 0.0)
 		{

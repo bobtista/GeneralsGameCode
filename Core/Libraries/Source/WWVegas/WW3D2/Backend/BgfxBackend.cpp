@@ -3406,7 +3406,9 @@ static void SetupPointShadowView()
 
     // Wide cone so the beam's local shadow map covers nearby structures/vehicles instead of only the
     // death-radius footprint directly under the light.
-    const float kPointShadowFovDegrees = 130.0f;
+    // TheSuperHackers @tweak bobtista 18/12/2026 A blast light sits low, so its cone is wider to keep
+    // the long shadows it casts inside the map.
+    const float kPointShadowFovDegrees = g_draw.pointShadowLightTracking ? 130.0f : 160.0f;
 
     const bgfx::Caps * caps = bgfx::getCaps();
     const float pointShadowSize = static_cast<float>(g_device.pointShadowMapSize);
@@ -3560,9 +3562,8 @@ static void SetupPointShadowView2()
 
 // TheSuperHackers @feature bobtista 14/07/2026 GGC_PCANNON_ENHANCED per-frame lighting drama.
 // Runs right after SetupPointShadowView. While a shadow-casting dynamic light is active it
-// eases a dim level toward 0.68 and publishes it as a world-space radial falloff centred on
-// the light (u_dramaDim): the action around the beam keeps full brightness and the scene
-// darkens with distance, instead of a flat global dim that muddied the whole battlefield.
+// eases a dim level toward 0.72 and publishes it with the light position (u_dramaDim): the
+// action around the light glows and the screen edges darken slightly.
 // Eases back to 1.0 when the light goes away. Render-side only.
 static void UpdateDramaLighting()
 {
