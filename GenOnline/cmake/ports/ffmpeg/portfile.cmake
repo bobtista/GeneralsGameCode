@@ -4,6 +4,13 @@ if(NOT VCPKG_LIBRARY_LINKAGE STREQUAL "static" OR NOT VCPKG_CRT_LINKAGE STREQUAL
     message(FATAL_ERROR "${PORT} only builds static libraries against the DLL C runtime")
 endif()
 
+# Windows on Arm builds without the unstable swscale backend, whose helper would be an arm64 exe on the x64 host.
+# The patch is the stock vcpkg port's 0052, which keeps the legacy swscale path linkable without it.
+set(ffmpeg_patches "")
+if(VCPKG_TARGET_IS_WINDOWS AND VCPKG_TARGET_ARCHITECTURE STREQUAL "arm64")
+    list(APPEND ffmpeg_patches disable-unstable-swscale-link.patch)
+endif()
+
 # The GitHub mirror of the release tag, the same source the stock vcpkg ffmpeg port uses, ffmpeg.org downloads time out too often
 vcpkg_from_github(
     OUT_SOURCE_PATH SOURCE_PATH
@@ -11,6 +18,7 @@ vcpkg_from_github(
     REF "n${VERSION}"
     SHA512 21bf3fbcdfd2f41ea6edeab40433fecfe362b09ecaa177a652471b54f9357011b4f74dab18245ab1c26f1a473b94205490baecb42289afd2effd603cd0b22b59
     HEAD_REF master
+    PATCHES ${ffmpeg_patches}
 )
 if(SOURCE_PATH MATCHES " ")
     message(FATAL_ERROR "FFmpeg does not build in a path with spaces: ${SOURCE_PATH}")
@@ -37,7 +45,8 @@ if(VCPKG_TARGET_ARCHITECTURE STREQUAL "x64")
 elseif(VCPKG_TARGET_ARCHITECTURE STREQUAL "arm64")
     set(ffmpeg_arch aarch64)
     # MSVC assembles the FFmpeg NEON sources only through gas-preprocessor, and the game decodes only small Bink movies.
-    set(ffmpeg_arch_options --enable-cross-compile --disable-asm)
+    # The host compiler only runs configure checks once the unstable backend and its native helper are off.
+    set(ffmpeg_arch_options --enable-cross-compile --disable-asm --disable-unstable --host-cc=cl.exe)
 else()
     set(ffmpeg_arch x86)
 endif()
