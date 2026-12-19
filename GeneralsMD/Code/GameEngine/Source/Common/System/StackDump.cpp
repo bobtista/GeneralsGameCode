@@ -65,6 +65,9 @@ static DWORD getStackWalkMachineType()
 	return IMAGE_FILE_MACHINE_AMD64;
 #elif defined(_M_IX86) || defined(__i386__)
 	return IMAGE_FILE_MACHINE_I386;
+#elif defined(_M_ARM64)
+	// GenOnline @fix bobtista 19/12/2026 Windows on Arm walks the stack with the ARM64 unwinder and the Pc, Sp and Fp registers.
+	return IMAGE_FILE_MACHINE_ARM64;
 #else
 	#error "Unsupported architecture for stack walking"
 #endif
@@ -85,6 +88,10 @@ static void initStackFrame64(STACKFRAME64& frame, const CONTEXT& context)
 	frame.AddrPC.Offset = context.Eip;
 	frame.AddrStack.Offset = context.Esp;
 	frame.AddrFrame.Offset = context.Ebp;
+#elif defined(_M_ARM64)
+	frame.AddrPC.Offset = context.Pc;
+	frame.AddrStack.Offset = context.Sp;
+	frame.AddrFrame.Offset = context.Fp;
 #else
 	#error "Unsupported architecture for stack walking"
 #endif
@@ -141,6 +148,10 @@ void StackDumpFromContext(DWORD eip,DWORD esp,DWORD ebp, void (*callback)(const 
 	context.Eip = eip;
 	context.Esp = esp;
 	context.Ebp = ebp;
+#elif defined(_M_ARM64)
+	context.Pc = eip;
+	context.Sp = esp;
+	context.Fp = ebp;
 #endif
 
 	MakeStackTrace(context, 0, callback);
@@ -594,6 +605,17 @@ void DumpExceptionInfo( unsigned int u, EXCEPTION_POINTERS* e_info )
 	DOUBLE_DEBUG ( ("RIP bytes dump..."));
 	wsprintf (scrap, "\nBytes at CS:RIP (%016llX)  : ", context->Rip);
 	eip_ptr = (unsigned char *) (context->Rip);
+#elif defined(_M_ARM64)
+	// GenOnline @fix bobtista 19/12/2026 The ARM64 CONTEXT holds Pc, Sp, Fp, Lr and the X registers.
+	StackDumpFromContext((DWORD)context->Pc, (DWORD)context->Sp, (DWORD)context->Fp, nullptr);
+
+	DOUBLE_DEBUG ( ( "Pc:%016llX\tSp:%016llX\tFp:%016llX\tLr:%016llX", context->Pc, context->Sp, context->Fp, context->Lr));
+	DOUBLE_DEBUG ( ( "X0:%016llX\tX1:%016llX\tX2:%016llX\tX3:%016llX", context->X0, context->X1, context->X2, context->X3));
+	DOUBLE_DEBUG ( ( "Cpsr:%08X ", context->Cpsr));
+
+	DOUBLE_DEBUG ( ("PC bytes dump..."));
+	wsprintf (scrap, "\nBytes at PC (%016llX)  : ", context->Pc);
+	eip_ptr = (unsigned char *) (context->Pc);
 #else
 	StackDumpFromContext(context->Eip, context->Esp, context->Ebp, nullptr);
 
