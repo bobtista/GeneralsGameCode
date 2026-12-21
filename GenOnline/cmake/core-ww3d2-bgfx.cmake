@@ -15,6 +15,8 @@ set(GGC_BGFX_EXTRA_SOURCES
     Backend/BgfxBackendTextures.cpp
     Backend/BgfxTextureData.h
     Backend/BgfxFvfCompat.h
+    Backend/FixedFunctionTranslation.h
+    Backend/FixedFunctionTranslation.cpp
     Backend/BgfxSettings.cpp
     Backend/RenderBackendWater.h
     Backend/RenderBackendWater.cpp
