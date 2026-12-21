@@ -48,6 +48,7 @@
 #include "Backend/BgfxTextureData.h"
 #include "bitmaphandler.h"
 #include "texturethumbnail.h"
+#include "Backend/BgfxDrawStats.h"
 #include "DXTUtils.h"
 #include "WWLib/GgcRuntimeFlags.h"
 
@@ -1086,7 +1087,7 @@ static bool CopyTextureLevel(TextureClass * tex2d,
         return false;
     }
 
-    const bgfx::Memory * mem = bgfx::alloc(layout.totalBytes);
+    const bgfx::Memory * mem = bgfxc::alloc(layout.totalBytes);
     if (mem == nullptr)
     {
         return false;
@@ -1170,7 +1171,7 @@ static bool UploadTerrainAtlasMips(TextureClass * tex2d,
 		unsigned nextBytesPerPixel = static_cast<unsigned>(sizeof(uint16_t));
 		if (expandToBGRA8)
 		{
-			nextMem = bgfx::alloc(static_cast<uint32_t>(nextWidth) * nextHeight * 4);
+			nextMem = bgfxc::alloc(static_cast<uint32_t>(nextWidth) * nextHeight * 4);
 			ExpandA1R5G5B5ToBGRA8(reinterpret_cast<const uint8_t *>(&next[0]),
 				static_cast<unsigned>(nextWidth * sizeof(uint16_t)),
 				nextWidth, nextHeight, nextMem->data);
@@ -1178,7 +1179,7 @@ static bool UploadTerrainAtlasMips(TextureClass * tex2d,
 		}
 		else
 		{
-			nextMem = bgfx::copy(&next[0], static_cast<uint32_t>(next.size() * sizeof(uint16_t)));
+			nextMem = bgfxc::copy(&next[0], static_cast<uint32_t>(next.size() * sizeof(uint16_t)));
 		}
 		bgfx::updateTexture2D(h, 0, static_cast<uint8_t>(mip), 0, 0,
 			static_cast<uint16_t>(nextWidth), static_cast<uint16_t>(nextHeight),
@@ -1411,7 +1412,7 @@ static bool UploadPackedAtlasMips(TextureClass *tex2d, bgfx::TextureHandle h,
     static const unsigned kGutter = 16;
     AddPackedAtlasGutter(&prev[0], width, height, kGutter);
 
-    const bgfx::Memory *mem = bgfx::copy(&prev[0], static_cast<uint32_t>(pixelBytes));
+    const bgfx::Memory *mem = bgfxc::copy(&prev[0], static_cast<uint32_t>(pixelBytes));
     bgfx::updateTexture2D(h, 0, 0, 0, 0,
         static_cast<uint16_t>(width), static_cast<uint16_t>(height), mem);
     g_stats.textureUploads++;
@@ -1429,7 +1430,7 @@ static bool UploadPackedAtlasMips(TextureClass *tex2d, bgfx::TextureHandle h,
         std::vector<uint8_t> next(nextW * nextH * bpp);
         BuildPackedAtlasMip(&prev[0], prevW, prevH, &next[0], nextW, nextH,
             boundaryX, boundaryY);
-        const bgfx::Memory *nextMem = bgfx::copy(&next[0],
+        const bgfx::Memory *nextMem = bgfxc::copy(&next[0],
             static_cast<uint32_t>(next.size()));
         bgfx::updateTexture2D(h, 0, static_cast<uint8_t>(mip), 0, 0,
             static_cast<uint16_t>(nextW), static_cast<uint16_t>(nextH), nextMem);
@@ -1866,7 +1867,7 @@ static bool TryCreateImmutableBaseMip(TextureClass *tex2d,
     const uint32_t totalBytes = static_cast<uint32_t>(totalBytes64);
     RecordImmutableTextureStagingAllocation(tex2d, plan, useLevels, totalBytes);
 
-    const bgfx::Memory *packed = bgfx::alloc(totalBytes);
+    const bgfx::Memory *packed = bgfxc::alloc(totalBytes);
     if (packed == nullptr)
     {
         return false;
@@ -2500,7 +2501,7 @@ void BgfxBackend::Capture_Shroud_Texture(TextureClass * dst_texture,
     const unsigned uploadY = forceFullUpload ? 0 : dst_y + dirtyRowMin;
     const unsigned uploadH = forceFullUpload ? dst_height : dirtyRowMax - dirtyRowMin;
     const unsigned uploadBytes = uploadH * dst_width * bpp;
-    const bgfx::Memory * mem = bgfx::alloc(uploadBytes);
+    const bgfx::Memory * mem = bgfxc::alloc(uploadBytes);
     for (unsigned row = 0; row < uploadH; ++row)
     {
         const unsigned imgOff = ((uploadY + row) * dst_width) * bpp;
@@ -2688,7 +2689,7 @@ void UploadSortedArrayLayer(const SortedTexturePage & page,
     // defined transparent texels.
     std::vector<uint8_t> region;
     DecodeSortedArrayMip(region, mips[0]);
-    const bgfx::Memory * mem = bgfx::alloc(kSortedArrayPageDim * kSortedArrayPageDim * 4);
+    const bgfx::Memory * mem = bgfxc::alloc(kSortedArrayPageDim * kSortedArrayPageDim * 4);
     std::memset(mem->data, 0, mem->size);
     for (unsigned row = 0; row < mips[0].Height; ++row)
     {

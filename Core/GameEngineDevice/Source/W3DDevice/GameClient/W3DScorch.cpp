@@ -26,6 +26,10 @@
 #include "W3DDevice/GameClient/WorldHeightMap.h"
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/Renderer.h"
+#if defined(GENONLINE)
+// GenOnline @performance bobtista 21/12/2026 The scorch marks below are tagged for the bgfx draw stats.
+#include "WW3D2/GenOnlineDrawStats.h"
+#endif
 
 W3DScorch::W3DScorch(bool deduplicateScorches)
   : m_vertexScorch(nullptr)
@@ -118,6 +122,10 @@ Bool W3DScorch::isDuplicate(const TScorch& scorch) const
 
 void W3DScorch::drawScorches(WorldHeightMap& map)
 {
+#if defined(GENONLINE)
+	// GenOnline @performance bobtista 21/12/2026 The bgfx draw stats count scorch marks as decals.
+	GENONLINE_DRAW_STATS_CONTEXT(Context_Decals);
+#endif
 	updateScorches(map);
 	if (m_curNumScorchIndices == 0)
 	{

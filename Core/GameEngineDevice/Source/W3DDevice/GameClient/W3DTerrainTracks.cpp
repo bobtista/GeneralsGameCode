@@ -56,6 +56,10 @@
 #include "WW3D2/assetmgr.h"
 #include "WW3D2/Renderer.h"
 #include "WW3D2/scene.h"
+#if defined(GENONLINE)
+// GenOnline @performance bobtista 21/12/2026 The track marks below are tagged for the bgfx draw stats.
+#include "WW3D2/GenOnlineDrawStats.h"
+#endif
 #include "GameLogic/TerrainLogic.h"
 #include "GameLogic/Object.h"
 #include "GameClient/Drawable.h"
@@ -808,6 +812,11 @@ Try improving the fit to vertical surfaces like cliffs.
 	TerrainTracksRenderObjClass *mod=m_usedModules;
 	if (!mod)
 		return;	//nothing to render
+
+#if defined(GENONLINE)
+	// GenOnline @performance bobtista 21/12/2026 The bgfx draw stats count track marks as decals.
+	GENONLINE_DRAW_STATS_CONTEXT(Context_Decals);
+#endif
 
 	Int	trackStartIndex;
 	Real distanceFade;

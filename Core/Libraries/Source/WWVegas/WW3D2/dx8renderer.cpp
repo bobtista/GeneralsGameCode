@@ -62,6 +62,11 @@
 #include <algorithm>
 #include <vector>
 
+#if defined(GENONLINE)
+// GenOnline @performance bobtista 21/12/2026 The mesh flush below tags its draws for the bgfx draw stats.
+#include "GenOnlineDrawStats.h"
+#endif
+
 /*
 ** Global Instance of the DX8MeshRender
 */
@@ -2310,6 +2315,10 @@ void DX8MeshRendererClass::Flush()
 
 	WWPROFILE("DX8MeshRenderer::Flush");
 	if (!camera) return;
+#if defined(GENONLINE)
+	// GenOnline @performance bobtista 21/12/2026 The bgfx draw stats count these draws as unit and structure meshes.
+	GENONLINE_DRAW_STATS_CONTEXT(Context_Units);
+#endif
 	Log_Statistics_String(true);
 
 	/*
