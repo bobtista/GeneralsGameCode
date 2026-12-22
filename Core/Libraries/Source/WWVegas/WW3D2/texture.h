@@ -346,9 +346,7 @@ public:
 
 	virtual TextureClass* As_TextureClass() override { return this; }
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	void Update_Surface_Level_From_Surface(unsigned int level, const SurfaceClass::SurfaceImageData &image);
-#endif
 
 protected:
 

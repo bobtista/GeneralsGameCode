@@ -64,13 +64,11 @@ public:
 		WW3DFormat surface_format,		// Pass WW3D_FORMAT_UNKNOWN if you don't care
 		bool allow_compression);
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	static bool Load_Surface_Image_Immediate(
 		const StringClass& filename,
 		WW3DFormat surface_format,
 		bool allow_compression,
 		SurfaceClass::SurfaceImageData &image);
-#endif
 
 	static void	Request_Thumbnail(TextureBaseClass* tc);
 
