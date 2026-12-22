@@ -46,6 +46,7 @@
 #include "Backend/BgfxBackendState.h"
 #include "Backend/BgfxTextureData.h"
 #include "bitmaphandler.h"
+#include "texturethumbnail.h"
 #include "DXTUtils.h"
 #include "WWLib/GgcRuntimeFlags.h"
 
@@ -3042,4 +3043,154 @@ void BgfxBuildMissingTextureMips(std::vector<TextureBaseClass::TextureMipSnapsho
             height >>= 1;
         }
     }
+}
+
+bool BgfxGetTextureStagingLayout(
+    WW3DFormat format,
+    unsigned int width,
+    unsigned int height,
+    unsigned int &pitch,
+    unsigned int &rows)
+{
+    switch (format)
+    {
+        case WW3D_FORMAT_R5G6B5:
+        case WW3D_FORMAT_A1R5G5B5:
+        case WW3D_FORMAT_A4R4G4B4:
+        case WW3D_FORMAT_A8:
+        case WW3D_FORMAT_L8:
+        case WW3D_FORMAT_A8R8G8B8:
+        case WW3D_FORMAT_X8R8G8B8:
+        {
+            const unsigned int bytes_per_pixel = Get_Bytes_Per_Pixel(format);
+            if (bytes_per_pixel == 0)
+            {
+                return false;
+            }
+            pitch = width * bytes_per_pixel;
+            rows = height;
+            return true;
+        }
+
+        case WW3D_FORMAT_DXT1:
+        case WW3D_FORMAT_DXT2:
+        case WW3D_FORMAT_DXT3:
+        case WW3D_FORMAT_DXT4:
+        case WW3D_FORMAT_DXT5:
+            pitch = DXT_SurfacePitch(width, format == WW3D_FORMAT_DXT1 ? 8 : 16);
+            rows = DXT_SurfaceRows(height);
+            return true;
+
+        default:
+            return false;
+    }
+}
+
+bool BgfxIsTextureStagingFormat(WW3DFormat format)
+{
+    unsigned int pitch = 0;
+    unsigned int rows = 0;
+    return BgfxGetTextureStagingLayout(format, 4, 4, pitch, rows);
+}
+
+unsigned int BgfxGetTextureStagingLevelCount(unsigned int width, unsigned int height, unsigned int requested)
+{
+    unsigned int all_levels = 1;
+    for (unsigned int size = std::max(width, height); size > 1; size >>= 1)
+    {
+        ++all_levels;
+    }
+    if (all_levels > MIP_LEVELS_MAX)
+    {
+        all_levels = MIP_LEVELS_MAX;
+    }
+    if (requested == MIP_LEVELS_ALL || requested > all_levels)
+    {
+        return all_levels;
+    }
+    return requested;
+}
+
+bool BgfxBuildTextureThumbnail(
+    const StringClass& filename,
+    const Vector3& hsv_shift,
+    std::vector<TextureBaseClass::TextureMipSnapshot> &mips)
+{
+    ThumbnailClass* thumb = ThumbnailManagerClass::Peek_Thumbnail_Instance_From_Any_Manager(filename);
+    if (!thumb)
+    {
+        return false;
+    }
+
+    WWASSERT(thumb->Get_Format()==WW3D_FORMAT_A4R4G4B4);
+    const WW3DFormat dest_format = Get_Valid_Texture_Format(WW3D_FORMAT_A4R4G4B4, false);
+
+    const unsigned int level_count = BgfxGetTextureStagingLevelCount(thumb->Get_Width(), thumb->Get_Height(), MIP_LEVELS_ALL);
+    mips.clear();
+    mips.resize(level_count);
+    unsigned int width = thumb->Get_Width();
+    unsigned int height = thumb->Get_Height();
+    for (unsigned int level = 0; level < level_count; ++level)
+    {
+        TextureBaseClass::TextureMipSnapshot &mip = mips[level];
+        unsigned int pitch = 0;
+        unsigned int rows = 0;
+        if (!BgfxGetTextureStagingLayout(dest_format, width, height, pitch, rows))
+        {
+            mips.clear();
+            return false;
+        }
+        mip.Width = width;
+        mip.Height = height;
+        mip.Pitch = pitch;
+        mip.Format = dest_format;
+        mip.Data.assign(size_t(pitch) * rows, 0);
+        width = std::max(1u, width >> 1);
+        height = std::max(1u, height >> 1);
+    }
+
+    unsigned char *src_surface = thumb->Peek_Bitmap();
+    unsigned src_pitch = thumb->Get_Width() * 2;
+    WW3DFormat src_format = thumb->Get_Format();
+    Vector3 hsv = hsv_shift;
+    for (unsigned int level = 0; level + 1 < level_count; ++level)
+    {
+        BitmapHandlerClass::Copy_Image_Generate_Mipmap(
+            mips[level].Width,
+            mips[level].Height,
+            &mips[level].Data[0],
+            mips[level].Pitch,
+            dest_format,
+            src_surface,
+            src_pitch,
+            src_format,
+            &mips[level + 1].Data[0],
+            mips[level + 1].Pitch,
+            hsv);
+        hsv = Vector3(0.0f, 0.0f, 0.0f);
+        src_format = dest_format;
+        src_surface = &mips[level].Data[0];
+        src_pitch = mips[level].Pitch;
+    }
+
+    if (level_count == 1)
+    {
+        BitmapHandlerClass::Copy_Image(
+            &mips[0].Data[0],
+            mips[0].Width,
+            mips[0].Height,
+            mips[0].Pitch,
+            dest_format,
+            thumb->Peek_Bitmap(),
+            thumb->Get_Width(),
+            thumb->Get_Height(),
+            thumb->Get_Width() * 2,
+            thumb->Get_Format(),
+            nullptr,
+            0,
+            false,
+            hsv_shift);
+    }
+
+    return true;
 }

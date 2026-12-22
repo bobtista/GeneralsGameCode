@@ -420,6 +420,7 @@ public:
 
 protected:
 
+	friend class Renderer;
 #if defined(GGC_RENDER_BACKEND_BGFX)
 	friend class TextureLoadTaskClass;
 	std::vector<TextureAtlasRegion> AtlasRegions;

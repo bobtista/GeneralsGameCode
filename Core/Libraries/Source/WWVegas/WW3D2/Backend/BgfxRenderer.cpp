@@ -30,6 +30,7 @@
 #include "WW3D2/formconv.h"
 #include "WW3D2/surfaceclass.h"
 #include "WW3D2/texture.h"
+#include "WW3D2/textureloader.h"
 #include "WW3D2/vertmaterial.h"
 #include "WW3D2/ww3d.h"
 #include "WWMath/matrix3d.h"
@@ -990,6 +991,11 @@ bool Renderer::Supports_DXTC()
     return BgfxBackend::Supports_Compressed_Textures();
 }
 
+bool Renderer::Supports_Cube_And_Volume_Textures()
+{
+    return false;
+}
+
 bool Renderer::Supports_Dot3()
 {
     return BgfxBackend::Supports_Dot3();
@@ -1516,6 +1522,158 @@ void Renderer::Create_Cube_Texture(CubeTextureClass * texture, bool render_targe
 void Renderer::Create_Volume_Texture(VolumeTextureClass * texture, unsigned int depth, bool render_target)
 {
     WWASSERT_PRINT(false, "Procedural cube and volume textures are not supported on bgfx");
+}
+
+void Renderer::Load_Texture_Thumbnail(TextureBaseClass * tc)
+{
+    if (tc->Get_Asset_Type() == TextureBaseClass::TEX_REGULAR)
+    {
+        std::vector<TextureBaseClass::TextureMipSnapshot> mips;
+        const bool has_thumbnail = BgfxBuildTextureThumbnail(tc->Get_Full_Path(), tc->Get_HSV_Shift(), mips);
+        if (!has_thumbnail)
+        {
+            BgfxBuildMissingTextureMips(mips);
+        }
+        tc->Set_CPU_Texture_Snapshot(std::move(mips));
+        tc->Mark_Missing_Texture(!has_thumbnail);
+        tc->LastAccessed = WW3D::Get_Sync_Time();
+        if (Renderer::Is_Initialized())
+        {
+            Renderer::Invalidate_Cached_Texture(tc);
+        }
+    }
+}
+
+bool Renderer::Begin_Texture_Load(TextureLoadTaskClass * task, unsigned int mip_level_count)
+{
+    task->MipLevelCount = mip_level_count;
+    if (task->Texture->As_TextureClass() != nullptr && BgfxIsTextureStagingFormat(task->Format))
+    {
+        if (task->Staging == nullptr)
+        {
+            task->Staging = new RenderTextureStaging;
+        }
+        return true;
+    }
+    Release_Texture_Load(task);
+    return false;
+}
+
+bool Renderer::Has_Texture_Load_Target(TextureLoadTaskClass * task)
+{
+    return task->Staging != nullptr;
+}
+
+void Renderer::Lock_Texture_Load(TextureLoadTaskClass * task)
+{
+    task->MipLevelCount = BgfxGetTextureStagingLevelCount(task->Width, task->Height, task->MipLevelCount);
+
+    WWASSERT(task->Staging != nullptr);
+    WWASSERT(task->MipLevelCount > 0 && task->MipLevelCount <= MIP_LEVELS_MAX);
+
+    std::vector<TextureBaseClass::TextureMipSnapshot> & staged_mips = task->Staging->Mips;
+    staged_mips.clear();
+    staged_mips.resize(task->MipLevelCount);
+
+    unsigned int width = task->Width;
+    unsigned int height = task->Height;
+
+    for (unsigned int level = 0; level < task->MipLevelCount; ++level)
+    {
+        TextureBaseClass::TextureMipSnapshot & mip = staged_mips[level];
+        unsigned int pitch = 0;
+        unsigned int rows = 0;
+        const bool valid_layout = BgfxGetTextureStagingLayout(task->Format, width, height, pitch, rows);
+        WWASSERT(valid_layout);
+        (void)valid_layout;
+
+        mip.Width = width;
+        mip.Height = height;
+        mip.Pitch = pitch;
+        mip.Format = task->Format;
+        mip.Data.assign(size_t(mip.Pitch) * rows, 0);
+        task->LockedSurfacePtr[level] = &mip.Data[0];
+        task->LockedSurfacePitch[level] = mip.Pitch;
+
+        width = std::max(1u, width >> 1);
+        height = std::max(1u, height >> 1);
+    }
+}
+
+void Renderer::Unlock_Texture_Load(TextureLoadTaskClass * task)
+{
+    for (unsigned int i = 0; i < task->MipLevelCount; ++i)
+    {
+        task->LockedSurfacePtr[i] = nullptr;
+    }
+}
+
+void Renderer::Apply_Texture_Load(TextureLoadTaskClass * task, bool initialize)
+{
+    TextureBaseClass * target = task->Texture;
+    if (task->Staging == nullptr)
+    {
+        WWASSERT(target != nullptr);
+
+        std::vector<TextureBaseClass::TextureMipSnapshot> mips;
+        BgfxBuildMissingTextureMips(mips);
+        WWASSERT(!mips.empty());
+        TextureClass * texture = target->As_TextureClass();
+        if (initialize)
+        {
+            if (texture != nullptr)
+            {
+                texture->TextureFormat = mips[0].Format;
+            }
+            target->Width = mips[0].Width;
+            target->Height = mips[0].Height;
+            target->Initialized = true;
+        }
+        target->Set_CPU_Texture_Snapshot(std::move(mips));
+        target->Mark_Missing_Texture(true);
+        target->LastAccessed = WW3D::Get_Sync_Time();
+        if (Renderer::Is_Initialized())
+        {
+            Renderer::Invalidate_Cached_Texture(target);
+        }
+        return;
+    }
+
+    WWASSERT(target != nullptr);
+
+    std::vector<TextureBaseClass::TextureMipSnapshot> & staged_mips = task->Staging->Mips;
+    TextureClass * texture = target->As_TextureClass();
+    WWASSERT(texture != nullptr);
+    texture->TextureFormat = task->Format;
+    if (!staged_mips.empty())
+    {
+        target->Width = staged_mips[0].Width;
+        target->Height = staged_mips[0].Height;
+    }
+    target->Set_CPU_Texture_Snapshot(std::move(staged_mips));
+    staged_mips.clear();
+    target->Mark_Missing_Texture(false);
+    if (initialize)
+    {
+        target->Initialized = true;
+    }
+    target->LastAccessed = WW3D::Get_Sync_Time();
+    if (Renderer::Is_Initialized())
+    {
+        Renderer::Invalidate_Cached_Texture(texture);
+    }
+    Release_Texture_Load(task);
+}
+
+void Renderer::Load_Missing_Texture(TextureLoadTaskClass * task)
+{
+    Release_Texture_Load(task);
+}
+
+void Renderer::Release_Texture_Load(TextureLoadTaskClass * task)
+{
+    delete task->Staging;
+    task->Staging = nullptr;
 }
 
 void Renderer::Set_Shader(const ShaderClass & shader)

@@ -32,6 +32,8 @@
 #include "texture.h"
 #include "missingtexture.h"
 #include "dx8texman.h"
+#include "textureloader.h"
+#include "WWLib/thread.h"
 #include "WWMath/matrix4.h"
 #include "WWMath/matrix3d.h"
 #include "WW3D2/light.h"
@@ -41,6 +43,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <d3dx8math.h>
+#if defined(GENONLINE)
+#include "GenOnlineD3D8To9.h"
+#endif
 
 static unsigned To_D3D_Texcoord_Index(RenderTexcoordSource source)
 {
@@ -536,6 +541,11 @@ bool Renderer::Supports_Texture_Format(WW3DFormat format)
 bool Renderer::Supports_DXTC()
 {
     return DX8Wrapper::Get_Current_Caps()->Support_DXTC();
+}
+
+bool Renderer::Supports_Cube_And_Volume_Textures()
+{
+    return true;
 }
 
 bool Renderer::Supports_Dot3()
@@ -2565,6 +2575,111 @@ void Renderer::Create_Volume_Texture(VolumeTextureClass * texture, unsigned int 
         );
         DX8TextureManagerClass::Add(track);
     }
+}
+
+void Renderer::Load_Texture_Thumbnail(TextureBaseClass * tc)
+{
+    // load thumbnail texture
+    IDirect3DTexture8 *d3d_texture = TextureLoader::Load_Thumbnail(tc->Get_Full_Path(),tc->Get_HSV_Shift());
+
+    // apply thumbnail to texture
+    if (tc->Get_Asset_Type()==TextureBaseClass::TEX_REGULAR)
+    {
+        tc->Apply_New_Surface(d3d_texture, false);
+    }
+
+    // release our reference to thumbnail texture
+    d3d_texture->Release();
+    d3d_texture = nullptr;
+}
+
+bool Renderer::Begin_Texture_Load(TextureLoadTaskClass * task, unsigned int mip_level_count)
+{
+    task->D3DTexture = DX8Wrapper::_Create_DX8_Texture
+    (
+        task->Width,
+        task->Height,
+        task->Format,
+        (MipCountType)mip_level_count,
+        D3DPOOL_MANAGED
+    );
+
+    // Texture creation can fail, e.g. when out of memory
+    return task->D3DTexture != nullptr;
+}
+
+bool Renderer::Has_Texture_Load_Target(TextureLoadTaskClass * task)
+{
+    return task->Peek_D3D_Texture() != nullptr;
+}
+
+void Renderer::Lock_Texture_Load(TextureLoadTaskClass * task)
+{
+    task->MipLevelCount = task->D3DTexture->GetLevelCount();
+
+    for (unsigned int i = 0; i < task->MipLevelCount; ++i)
+    {
+        D3DLOCKED_RECT locked_rect;
+        DX8_ErrorCode
+        (
+            task->Peek_D3D_Texture()->LockRect
+            (
+                i,
+                &locked_rect,
+                nullptr,
+                0
+            )
+        );
+        task->LockedSurfacePtr[i] = (unsigned char *)locked_rect.pBits;
+        task->LockedSurfacePitch[i] = locked_rect.Pitch;
+    }
+}
+
+void Renderer::Unlock_Texture_Load(TextureLoadTaskClass * task)
+{
+    for (unsigned int i = 0; i < task->MipLevelCount; ++i)
+    {
+        if (task->LockedSurfacePtr[i])
+        {
+            WWASSERT(ThreadClass::_Get_Current_Thread_ID() == DX8Wrapper::_Get_Main_Thread_ID());
+            DX8_ErrorCode(task->Peek_D3D_Texture()->UnlockRect(i));
+        }
+        task->LockedSurfacePtr[i] = nullptr;
+    }
+}
+
+void Renderer::Apply_Texture_Load(TextureLoadTaskClass * task, bool initialize)
+{
+    WWASSERT(task->D3DTexture);
+
+    // Verify that none of the mip levels are locked
+    for (unsigned i=0;i<task->MipLevelCount;++i)
+    {
+        WWASSERT(task->LockedSurfacePtr[i]==nullptr);
+    }
+
+    task->Texture->Apply_New_Surface(task->D3DTexture, initialize);
+
+    task->D3DTexture->Release();
+    task->D3DTexture = nullptr;
+}
+
+void Renderer::Load_Missing_Texture(TextureLoadTaskClass * task)
+{
+#if defined(GENONLINE)
+    // GenOnline @feature arcticdolphin 02/12/2026 The release log names the textures that show the missing texture instead.
+    static unsigned failures = 0;
+    if (GenOnlineD3D8To9ShouldLogFailure(++failures))
+    {
+        DX8Wrapper::GenOnline_Log("[RENDER] texture %s shows the missing texture (failure %u)", task->Texture != nullptr ? task->Texture->Get_Full_Path().str() : "?", failures);
+    }
+#endif
+
+    task->D3DTexture = MissingTexture::_Get_Missing_Texture();
+}
+
+void Renderer::Release_Texture_Load(TextureLoadTaskClass * task)
+{
 }
 
 void Renderer::Set_Sorted_Texture_Array_Page(int page)
