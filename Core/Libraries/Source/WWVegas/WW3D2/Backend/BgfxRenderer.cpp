@@ -3612,6 +3612,12 @@ void Renderer::Set_Ambient(const Vector3 & color)
     BgfxBackend::Set_Ambient(color);
 }
 
+void Renderer::Set_Ambient_Render_State(const Vector3 & color)
+{
+    // GenOnline @bugfix bobtista 13/12/2026 The legacy render state cache is never written on bgfx and would drop a black ambient.
+    BgfxBackend::Set_Ambient(color);
+}
+
 void Renderer::Set_Light_Environment(LightEnvironmentClass * light_env)
 {
     BgfxBackend::Set_Light_Environment(light_env);
