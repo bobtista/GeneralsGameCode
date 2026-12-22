@@ -54,10 +54,14 @@ private:
 	void handleWindowEvent(const SDL_WindowEvent &event);
 	void updateTextInputState();
 	void rebuildLayoutsWhenIdle();
+	void followWindowSizeWhenIdle();
 
 	SDL_Window *m_sdlWindow;
 	Bool m_textInputActive;
 	bool m_layoutsNeedRebuild; ///< the resolution followed the window; the menus rebuild once the shell is idle
+	int m_followedWidth; ///< the last window size the macOS main menu saw, which it applies once it settles
+	int m_followedHeight;
+	Uint64 m_followedSinceTicks;
 };
 
 #endif

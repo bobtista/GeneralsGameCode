@@ -905,7 +905,20 @@ Bool W3DDisplay::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt
 	extern SDL_Window *TheSDL3Window;
 	if (TheSDL3Window != nullptr)
 	{
-		if (windowed)
+#if defined(__APPLE__)
+		// GenOnline @bugfix bobtista 22/12/2026 A window that already has the size stays as it is, because the green button puts a windowed game into fullscreen and the code below takes it out again.
+		int currentW = 0;
+		int currentH = 0;
+		GetGameWindowSize(&currentW, &currentH);
+		const bool keepWindow = currentW == (int)xres && currentH == (int)yres;
+#else
+		const bool keepWindow = false;
+#endif
+		if (keepWindow)
+		{
+			SDL_SyncWindow(TheSDL3Window);
+		}
+		else if (windowed)
 		{
 			SDL_SetWindowFullscreen(TheSDL3Window, false);
 			SetGameWindowSize((int)xres, (int)yres);

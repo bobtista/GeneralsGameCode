@@ -107,7 +107,10 @@ static Bool shouldKeepRunningInBackground()
 SDL3GameEngine::SDL3GameEngine() :
 	m_sdlWindow(NULL),
 	m_textInputActive(false),
-	m_layoutsNeedRebuild(false)
+	m_layoutsNeedRebuild(false),
+	m_followedWidth(0),
+	m_followedHeight(0),
+	m_followedSinceTicks(0)
 {
 }
 
@@ -131,6 +134,8 @@ void SDL3GameEngine::update()
 	pollSDL3Events();
 #if defined(__linux__)
 	rebuildLayoutsWhenIdle();  // here and not in the event pump: the score screen and load screen pump events inside their own loops
+#elif defined(__APPLE__)
+	followWindowSizeWhenIdle();
 #endif
 	GameEngine::update();
 
@@ -235,6 +240,71 @@ void SDL3GameEngine::rebuildLayoutsWhenIdle()
 		return;
 	}
 	m_layoutsNeedRebuild = false;
+	TheShell->recreateWindowLayouts();
+	if (TheInGameUI != nullptr)
+	{
+		TheInGameUI->recreateControlBar();
+		TheInGameUI->refreshCustomUiResources();
+		TheInGameUI->calcUnitInfoScaleFactor();
+	}
+}
+#elif defined(__APPLE__)
+// GenOnline @bugfix bobtista 22/12/2026 The game resolution follows a resized macOS window only on the main menu, because the rebuild runs the shutdown of every open screen and a match cannot rebuild its control bar.
+void SDL3GameEngine::followWindowSizeWhenIdle()
+{
+	if (m_sdlWindow == nullptr || TheGlobalData->m_headless || TheDisplay == nullptr || TheShell == nullptr || !TheShell->isShellActive()
+		|| TheShell->getOptionsLayout(FALSE) != nullptr || (TheGameLogic != nullptr && TheGameLogic->isLoadingMap()))
+	{
+		return;
+	}
+
+	WindowLayout *screen = TheShell->top();
+	if (screen == nullptr || screen->getFilename().compareNoCase("Menus/MainMenu.wnd") != 0)
+	{
+		return;
+	}
+
+	int width = 0;
+	int height = 0;
+	SDL_GetWindowSize(m_sdlWindow, &width, &height);
+	if (width <= 0 || height <= 0 || (width == (Int)TheDisplay->getWidth() && height == (Int)TheDisplay->getHeight()))
+	{
+		m_followedWidth = 0;
+		m_followedHeight = 0;
+		return;
+	}
+
+	// A drag or a fullscreen animation passes through many sizes, and each mode change drops the font caches.
+	const Uint64 settleMilliseconds = 250;
+	const Uint64 now = SDL_GetTicks();
+	if (width != m_followedWidth || height != m_followedHeight)
+	{
+		m_followedWidth = width;
+		m_followedHeight = height;
+		m_followedSinceTicks = now;
+		return;
+	}
+	if (now - m_followedSinceTicks < settleMilliseconds)
+	{
+		return;
+	}
+
+	m_followedSinceTicks = now;
+	if (!TheDisplay->setDisplayMode(width, height, TheDisplay->getBitDepth(), TheDisplay->getWindowed()))
+	{
+		return;
+	}
+
+	TheWritableGlobalData->m_xResolution = TheDisplay->getWidth();
+	TheWritableGlobalData->m_yResolution = TheDisplay->getHeight();
+	if (TheHeaderTemplateManager != nullptr)
+	{
+		TheHeaderTemplateManager->onResolutionChanged();
+	}
+	if (TheMouse != nullptr)
+	{
+		TheMouse->onResolutionChanged();
+	}
 	TheShell->recreateWindowLayouts();
 	if (TheInGameUI != nullptr)
 	{
