@@ -8,6 +8,7 @@
 #include "GameNetwork/GenOnline/GenOnlineClientOptions.h"
 #include "GameNetwork/GenOnline/GenOnlinePluginRoles.h"
 #include "GameNetwork/GenOnline/GenOnlineLobbyFilter.h"
+#include "GameNetwork/GenOnline/GenOnlineRenderBackend.h"
 
 class GenOnlineSettings
 {
@@ -90,8 +91,13 @@ public:
 	}
 
 	bool Graphics_LimitFramerate() const { return m_Render_LimitFramerate; }
-	// render.backend is "d3d9ex" for the linked D3D9Ex translation layer or "d3d8" for the system d3d8.dll, read once at startup.
-	bool Render_UseD3D9Ex() const { return m_Render_Backend != "d3d8"; }
+	// render.backend as stored, read once at startup. An exe without the stored backend runs Render_RunningBackend and keeps the stored value.
+	GenOnlineRenderBackend Render_Backend() const { return m_Render_Backend; }
+	GenOnlineRenderBackend Render_RunningBackend() const { return GenOnlineRenderBackends::Running(m_Render_Backend); }
+	void Render_SetBackend(GenOnlineRenderBackend backend) { m_Render_Backend = backend; }
+	static bool Render_Backend_Available(GenOnlineRenderBackend backend) { return GenOnlineRenderBackends::Available(backend); }
+	// True when a D3D8 engine build runs the linked D3D9Ex translation layer and false for the system d3d8.dll.
+	bool Render_UseD3D9Ex() const { return Render_RunningBackend() != GenOnlineRenderBackend::D3D8; }
 	// render.fullscreen_mode is "borderless" for a borderless window over the monitor or "exclusive", and only the D3D9Ex backend has borderless.
 	bool Render_UseBorderless() const { return m_Render_FullscreenMode != "exclusive"; }
 	void Render_SetBorderless(bool borderless) { m_Render_FullscreenMode = borderless ? "borderless" : "exclusive"; }
@@ -244,7 +250,7 @@ private:
 	bool m_Render_Sharpen = false;
 	bool m_Render_VSync = GenOnlineClientOptions::VSyncDefault;
 	int m_Render_FramerateLimit_FPSVal = 60;
-	std::string m_Render_Backend = "d3d9ex";
+	GenOnlineRenderBackend m_Render_Backend = GenOnlineRenderBackends::Default;
 	std::string m_Render_FullscreenMode = "borderless";
 	int m_Chat_LifeSeconds = 30;
 	GenOnlineChatFilterList::Level m_Chat_FilterLevel = GenOnlineChatFilterList::Level::Standard;

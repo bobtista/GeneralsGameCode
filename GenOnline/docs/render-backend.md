@@ -13,11 +13,16 @@ and borderless windowed without a restart.
 
 | Key | Values | Default | Effect |
 | --- | --- | --- | --- |
-| `render.backend` | `"d3d9ex"`, `"d3d8"` | `"d3d9ex"` | `d3d9ex` uses the linked translation layer. `d3d8` loads the system `d3d8.dll` as the retail game does. |
+| `render.backend` | `"d3d9ex"`, `"d3d8"`, `"bgfx"` | `"d3d9ex"` | `d3d9ex` uses the linked translation layer. `d3d8` loads the system `d3d8.dll` as the retail game does. `bgfx` uses the bgfx renderer of a bgfx build. |
 | `render.fullscreen_mode` | `"borderless"`, `"exclusive"` | `"borderless"` | `borderless` shows fullscreen as a borderless window over the monitor. `exclusive` switches the display mode. Only the `d3d9ex` backend has borderless, the `d3d8` backend always runs exclusive fullscreen. |
 
 An unknown value falls back to the default and the next save writes the default back. Windowed mode (`-win`) is not affected
 by `fullscreen_mode`.
+
+Every build knows every `backend` value, but a build runs only the backends it has. The Direct3D builds have `d3d9ex` and
+`d3d8`, a bgfx build has `bgfx`. A build without the stored backend runs its own (`d3d9ex` in a Direct3D build, `bgfx` in a
+bgfx build) for that session, logs one `[Settings]` line, and saves the stored value back unchanged. So the Generals game
+never resets a `bgfx` value that the Zero Hour game uses.
 
 ```json
 {
