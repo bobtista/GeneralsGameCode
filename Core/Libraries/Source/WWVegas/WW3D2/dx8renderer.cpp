@@ -1457,6 +1457,7 @@ void DX8SkinFVFCategoryContainer::Render()
 				const Vector2* uv0=mmc->Get_UV_Array_By_Index(0);
 				const Vector2* uv1=mmc->Get_UV_Array_By_Index(1);
 				const unsigned* diffuse=mmc->Get_Color_Array(0,false);
+				const unsigned default_diffuse=Renderer::Get_Default_Skin_Diffuse();
 
 				VertexFormatXYZNDUV2* verts=dest_verts+vertex_offset;
 
@@ -1473,12 +1474,7 @@ void DX8SkinFVFCategoryContainer::Render()
 						verts[v].diffuse=*diffuse++;
 					}
 					else {
-#if defined(GGC_RENDER_BACKEND_BGFX)
-						// GenOnline @bugfix bobtista 13/12/2026 The bgfx shader multiplies by the vertex diffuse of a skin, so a skin without a color array needs opaque white.
-						verts[v].diffuse=0xFFFFFFFF;
-#else
-						verts[v].diffuse=0;
-#endif
+						verts[v].diffuse=default_diffuse;
 					}
 					if (uv0) {
 						verts[v].u1=(*uv0)[0];

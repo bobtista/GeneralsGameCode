@@ -1856,6 +1856,16 @@ bool Renderer::Requires_Delayed_Object_Shroud_Pass()
     return false;
 }
 
+bool Renderer::Needs_Thin_Strip_UV_Fixup()
+{
+    return false;
+}
+
+unsigned int Renderer::Get_Default_Skin_Diffuse()
+{
+    return 0;
+}
+
 RenderTextureLimits Renderer::Get_Texture_Limits()
 {
     const D3DCAPS8 & caps = DX8Wrapper::Get_Current_Caps()->Get_DX8_Caps();
@@ -1919,6 +1929,11 @@ void Renderer::Set_Grayscale_Mode(bool enable)
 
 void Renderer::Copy_Render_Target_To_Texture(TextureClass * dst_texture, TextureClass * src_render_target)
 {
+}
+
+void Renderer::Copy_Surface(SurfaceClass * dst_surface, SurfaceClass * src_surface, unsigned int width, unsigned int height)
+{
+    DX8Wrapper::_Copy_DX8_Rects(src_surface->Peek_D3D_Surface(), nullptr, 0, dst_surface->Peek_D3D_Surface(), nullptr);
 }
 
 void Renderer::Begin_Sorted_Batch_Pass()

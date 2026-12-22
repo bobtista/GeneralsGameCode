@@ -549,11 +549,7 @@ Render2DSentenceClass::Build_Textures ()
 		//	Copy the contents of the texture from the surface
 		//
 #if defined(_WIN32)
-#if defined(GGC_RENDER_BACKEND_BGFX)
-		texture_surface->Copy (0, 0, 0, 0, desc.Width, desc.Height, curr_surface);
-#else
-		DX8Wrapper::_Copy_DX8_Rects (curr_surface->Peek_D3D_Surface (), nullptr, 0, texture_surface->Peek_D3D_Surface (), nullptr);
-#endif
+		Renderer::Copy_Surface (texture_surface, curr_surface, desc.Width, desc.Height);
 		REF_PTR_RELEASE (texture_surface);
 #else
 		TextureClass::MutableTextureMipView mip = new_texture->Begin_Mip_Write(0);
