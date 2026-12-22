@@ -52,10 +52,6 @@
 #include "WWLib/cpudetect.h"
 #include "dx8caps.h"
 #include "RenderTypes.h"
-#if defined(GGC_RENDER_BACKEND_BGFX)
-#include "FixedFunctionState.h"
-#include "Renderer.h"
-#endif
 
 #include "texture.h"
 #include "dx8vertexbuffer.h"
@@ -803,11 +799,7 @@ WWINLINE void DX8Wrapper::Set_Vertex_Shader(DWORD vertex_shader)
 #endif
 
 	Vertex_Shader=vertex_shader;
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	Renderer::Set_Vertex_Shader(Vertex_Shader);
-#else
 	DX8CALL(SetVertexShader(Vertex_Shader));
-#endif
 }
 
 WWINLINE void DX8Wrapper::Set_Pixel_Shader(DWORD pixel_shader)
@@ -816,11 +808,7 @@ WWINLINE void DX8Wrapper::Set_Pixel_Shader(DWORD pixel_shader)
 	if (Pixel_Shader==pixel_shader) return;
 
 	Pixel_Shader=pixel_shader;
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	Renderer::Set_Pixel_Shader(Pixel_Shader);
-#else
 	DX8CALL(SetPixelShader(Pixel_Shader));
-#endif
 }
 
 WWINLINE void DX8Wrapper::Set_Vertex_Shader_Constant(int reg, const void* data, int count)
@@ -831,11 +819,7 @@ WWINLINE void DX8Wrapper::Set_Vertex_Shader_Constant(int reg, const void* data, 
 	if (memcmp(data, &Vertex_Shader_Constants[reg],memsize)==0) return;
 
 	memcpy(&Vertex_Shader_Constants[reg],data,memsize);
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	Renderer::Set_Vertex_Shader_Constant(reg,data,count);
-#else
 	DX8CALL(SetVertexShaderConstant(reg,data,count));
-#endif
 }
 
 WWINLINE void DX8Wrapper::Set_Pixel_Shader_Constant(int reg, const void* data, int count)
@@ -846,11 +830,7 @@ WWINLINE void DX8Wrapper::Set_Pixel_Shader_Constant(int reg, const void* data, i
 	if (memcmp(data, &Pixel_Shader_Constants[reg],memsize)==0) return;
 
 	memcpy(&Pixel_Shader_Constants[reg],data,memsize);
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	Renderer::Set_Pixel_Shader_Constant(reg,data,count);
-#else
 	DX8CALL(SetPixelShaderConstant(reg,data,count));
-#endif
 }
 // shader system updates KJM ^
 
@@ -868,21 +848,13 @@ WWINLINE void DX8Wrapper::_Set_DX8_Transform(D3DTRANSFORMSTATETYPE transform, co
 			m.m[1][0],m.m[1][1],m.m[1][2],m.m[1][3],
 			m.m[2][0],m.m[2][1],m.m[2][2],m.m[2][3]));
 		DX8_RECORD_MATRIX_CHANGE();
-#if defined(GGC_RENDER_BACKEND_BGFX)
-		Bgfx_Set_Legacy_Transform((unsigned)transform,m);
-#else
 		DX8CALL(SetTransform(transform,&m));
-#endif
 	}
 }
 
 WWINLINE void DX8Wrapper::_Get_DX8_Transform(D3DTRANSFORMSTATETYPE transform, D3DMATRIX& m)
 {
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	FixedFunctionState::Cached_Transform((unsigned)transform,m);
-#else
 	DX8CALL(GetTransform(transform,&m));
-#endif
 }
 
 // ----------------------------------------------------------------------------
@@ -976,12 +948,8 @@ WWINLINE void DX8Wrapper::Set_DX8_Render_State(D3DRENDERSTATETYPE state, unsigne
 	}
 #endif
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	Bgfx_Set_Legacy_Render_State((unsigned)state,value);
-#else
 	RenderStates[state]=value;
 	DX8CALL(SetRenderState( state, value ));
-#endif
 	DX8_RECORD_RENDER_STATE_CHANGE();
 }
 
@@ -1011,12 +979,8 @@ WWINLINE void DX8Wrapper::Set_DX8_Texture_Stage_State(unsigned stage, D3DTEXTURE
 	}
 #endif
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	Bgfx_Set_Legacy_Texture_Stage_State(stage,(unsigned)state,value);
-#else
 	TextureStageStates[stage][(unsigned int)state]=value;
 	DX8CALL(SetTextureStageState( stage, state, value ));
-#endif
 	DX8_RECORD_TEXTURE_STAGE_STATE_CHANGE();
 }
 
@@ -1027,9 +991,6 @@ WWINLINE void DX8Wrapper::Set_DX8_Texture(unsigned int stage, IDirect3DBaseTextu
   		return;
   	}
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	FixedFunctionState::Set_Raw_Texture(stage,texture);
-#else
 	if (Textures[stage]==texture) return;
 
 	SNAPSHOT_SAY(("DX8 - SetTexture(%x) ",texture));
@@ -1039,7 +1000,6 @@ WWINLINE void DX8Wrapper::Set_DX8_Texture(unsigned int stage, IDirect3DBaseTextu
 	if (Textures[stage]) Textures[stage]->AddRef();
 	DX8CALL(SetTexture(stage, texture));
 	DX8_RECORD_TEXTURE_CHANGE();
-#endif
 }
 
 WWINLINE void DX8Wrapper::_Copy_DX8_Rects(
