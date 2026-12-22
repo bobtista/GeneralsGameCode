@@ -260,6 +260,12 @@ void SDL3GameEngine::followWindowSizeWhenIdle()
 		return;
 	}
 
+	// GenOnline @bugfix bobtista 22/12/2026 Exclusive fullscreen keeps the resolution the player chose.
+	if ((SDL_GetWindowFlags(m_sdlWindow) & SDL_WINDOW_FULLSCREEN) != 0 && SDL_GetWindowFullscreenMode(m_sdlWindow) != nullptr)
+	{
+		return;
+	}
+
 	WindowLayout *screen = TheShell->top();
 	if (screen == nullptr || screen->getFilename().compareNoCase("Menus/MainMenu.wnd") != 0)
 	{

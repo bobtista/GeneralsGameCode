@@ -702,6 +702,14 @@ static void SetGameFullscreenMode(int &xres, int &yres)
 	}
 	else if (SDL_GetClosestFullscreenDisplayMode(display, xres, yres, 0.0f, false, &mode))
 	{
+#if defined(__APPLE__)
+		// GenOnline @bugfix bobtista 22/12/2026 A display mode switch during the exit from a fullscreen Space leaves the window smaller than the display, so the window leaves the Space first.
+		if ((SDL_GetWindowFlags(TheSDL3Window) & SDL_WINDOW_FULLSCREEN) != 0 && SDL_GetWindowFullscreenMode(TheSDL3Window) == nullptr)
+		{
+			SDL_SetWindowFullscreen(TheSDL3Window, false);
+			SDL_SyncWindow(TheSDL3Window);
+		}
+#endif
 		SDL_SetWindowFullscreenMode(TheSDL3Window, &mode);
 		xres = (int)std::lround(mode.w * mode.pixel_density);
 		yres = (int)std::lround(mode.h * mode.pixel_density);
