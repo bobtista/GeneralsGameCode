@@ -16,6 +16,7 @@ list(APPEND GAMEENGINE_SRC
     Include/Common/AdaptiveQualityModel.h
     Include/Common/ExceptionDetails.h
     Include/Common/AdaptiveQualityPower.h
+    Include/Common/GenOnlineStaticDetailLevel.h
     Include/Common/GOUIColors.h
     Include/Common/StatsExporter.h
     Include/Common/MatchEvents.h
@@ -309,6 +310,11 @@ endif()
 genonline_platform_sources(GenOnlineCRuntimeFailureHandlers GAMEENGINE_SRC
     ADAPTER Win32 Source/GameNetwork/GenOnline/GenOnlineCRuntimeFailureHandlersWin32.cpp
     ADAPTER Null Source/GameNetwork/GenOnline/GenOnlineCRuntimeFailureHandlersNull.cpp
+)
+
+genonline_platform_sources(GenOnlineStaticDetailLevel GAMEENGINE_SRC
+    ADAPTER VideoChip Source/Common/GenOnlineStaticDetailLevelVideoChip.cpp
+    ADAPTER Null Source/Common/GenOnlineStaticDetailLevelNull.cpp
 )
 
 macro(genonline_core_gameengine_targets)

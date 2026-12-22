@@ -36,6 +36,7 @@
 #include "Common/GameLOD.h"
 #if defined(GENONLINE)
 #include "AdaptiveQualityLevels.h"
+#include "Common/GenOnlineStaticDetailLevel.h"
 #endif
 #include "GameClient/TerrainVisual.h"
 #include "GameClient/GameClient.h"
@@ -549,6 +550,10 @@ StaticGameLODLevel GameLODManager::getRecommendedStaticLODLevel()
 				if (m_idealDetailLevel >= i)
 					break;	//we already found a higher level than the remaining presets so no need to keep searching.
 		}
+#if defined(GENONLINE)
+		// GenOnline @bugfix Okladnoj 16/12/2026 The platform profile names the adapter that may replace the level of the presets.
+		m_idealDetailLevel = GenOnlineStaticDetailLevel::Recommend(m_idealDetailLevel, m_videoChipType);
+#endif
 		//Save ideal detail level for future usage
 		OptionPreferences optionPref;
 		optionPref["IdealStaticGameLOD"] = getStaticGameLODLevelName(m_idealDetailLevel);
