@@ -1381,12 +1381,7 @@ void W3DVolumetricShadow::RenderMeshVolume(Int meshIndex, Int lightIndex, const 
 	if( numVerts == 0 || numPolys == 0 )
 		return;
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	Renderer::Set_Transform(RenderTransform_World, *meshXform);
-#else
-	D3DMATRIX dxmWorld = To_D3DMATRIX(*meshXform);
-	m_pDev->SetTransform(D3DTS_WORLD,&dxmWorld);
-#endif
+	Renderer::Set_Transform_Raw(RenderTransform_World,*meshXform);
 
 	W3DBufferManager::W3DVertexBufferSlot *vbSlot=m_shadowVolumeVB[lightIndex][ meshIndex ];
 	if (!vbSlot)
@@ -3755,8 +3750,8 @@ void W3DVolumetricShadowManager::renderShadows( Bool forceStencilFill )
 	#ifdef SV_DEBUG
 		Renderer::Set_Alpha_Blend_Enable(true);
 		Renderer::Set_Stencil_Enable(false);
-		m_pDev->SetRenderState( D3DRS_SRCBLEND, /*D3DBLEND_DESTCOLOR*/D3DBLEND_ONE );
-		m_pDev->SetRenderState( D3DRS_DESTBLEND, D3DBLEND_ZERO );
+		Renderer::Set_Render_State_Raw( D3DRS_SRCBLEND, /*D3DBLEND_DESTCOLOR*/D3DBLEND_ONE );
+		Renderer::Set_Render_State_Raw( D3DRS_DESTBLEND, D3DBLEND_ZERO );
 		Renderer::Set_Depth_Compare(RenderCompare_LessEqual);
 	#else
 		//disable writes to color buffer
