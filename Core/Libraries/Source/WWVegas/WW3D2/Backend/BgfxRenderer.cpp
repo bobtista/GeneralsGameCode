@@ -2208,3 +2208,72 @@ void Renderer::Set_Vertex_Shader_Constant(int reg, const void * data, int count)
 void Renderer::Set_Pixel_Shader_Constant(int reg, const void * data, int count)
 {
 }
+
+void Renderer::Set_Legacy_Render_State(unsigned state, unsigned value)
+{
+    if (FixedFunctionState::Cached_Render_State(state) == value)
+    {
+        return;
+    }
+
+#ifdef DEBUG_LOGGING
+    if (WW3D::Is_Snapshot_Activated())
+    {
+        StringClass value_name(0, true);
+        DX8Wrapper::Get_DX8_Render_State_Value_Name(value_name, static_cast<D3DRENDERSTATETYPE>(state), value);
+        SNAPSHOT_SAY(("DX8 - SetRenderState(state: %s, value: %s)",
+            DX8Wrapper::Get_DX8_Render_State_Name(static_cast<D3DRENDERSTATETYPE>(state)),
+            value_name.str()));
+    }
+#endif
+
+    Bgfx_Set_Legacy_Render_State(state, value);
+    DX8Wrapper::FrameStatistics.render_state_changes++;
+}
+
+void Renderer::Set_Legacy_Texture_Stage_State(unsigned stage, unsigned state, unsigned value)
+{
+    if (stage >= MAX_TEXTURE_STAGES)
+    {
+        DX8Wrapper::Increment_DX8_CallCount();
+        return;
+    }
+
+    if (FixedFunctionState::Cached_Texture_Stage_State(stage, state) == value)
+    {
+        return;
+    }
+
+#ifdef DEBUG_LOGGING
+    if (WW3D::Is_Snapshot_Activated())
+    {
+        StringClass value_name(0, true);
+        DX8Wrapper::Get_DX8_Texture_Stage_State_Value_Name(value_name, static_cast<D3DTEXTURESTAGESTATETYPE>(state), value);
+        SNAPSHOT_SAY(("DX8 - SetTextureStageState(stage: %d, state: %s, value: %s)",
+            stage,
+            DX8Wrapper::Get_DX8_Texture_Stage_State_Name(static_cast<D3DTEXTURESTAGESTATETYPE>(state)),
+            value_name.str()));
+    }
+#endif
+
+    Bgfx_Set_Legacy_Texture_Stage_State(stage, state, value);
+    DX8Wrapper::FrameStatistics.texture_stage_state_changes++;
+}
+
+void Renderer::Set_Legacy_Transform(unsigned transform, const _D3DMATRIX & m)
+{
+    WWASSERT(transform <= D3DTS_WORLD);
+    FixedFunctionState::Set_Cached_Transform(transform, m);
+    SNAPSHOT_SAY(("DX8 - SetTransform %d [%f,%f,%f,%f][%f,%f,%f,%f][%f,%f,%f,%f]",
+        transform,
+        m.m[0][0], m.m[0][1], m.m[0][2], m.m[0][3],
+        m.m[1][0], m.m[1][1], m.m[1][2], m.m[1][3],
+        m.m[2][0], m.m[2][1], m.m[2][2], m.m[2][3]));
+    DX8Wrapper::FrameStatistics.matrix_changes++;
+    Bgfx_Set_Legacy_Transform(transform, m);
+}
+
+void Renderer::Get_Legacy_Transform(unsigned transform, _D3DMATRIX & m)
+{
+    FixedFunctionState::Cached_Transform(transform, m);
+}
