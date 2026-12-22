@@ -141,17 +141,17 @@ int W3DTreeBuffer::W3DTreeTextureClass::update(W3DTreeBuffer *buffer)
 	D3DSURFACE_DESC surface_desc;
 	D3DLOCKED_RECT locked_rect;
 #if defined(GGC_RENDER_BACKEND_BGFX)
-	MutableTextureMipView mip = Begin_Mip_Write(0);
-	if (!mip.Is_Valid())
+	RenderTextureLevel mip;
+	if (!Renderer::Lock_Texture_Level(this, 0, mip))
 	{
 		return 0;
 	}
 	surface_level = nullptr;
-	surface_desc.Format = WW3DFormat_To_D3DFormat(mip.Format);
-	surface_desc.Width = mip.Width;
-	surface_desc.Height = mip.Height;
-	locked_rect.pBits = mip.Data;
-	locked_rect.Pitch = mip.Pitch;
+	surface_desc.Format = WW3DFormat_To_D3DFormat(mip.format);
+	surface_desc.Width = mip.width;
+	surface_desc.Height = mip.height;
+	locked_rect.pBits = mip.data;
+	locked_rect.Pitch = mip.pitch;
 #else
 	DX8_ErrorCode(Peek_D3D_Texture()->GetSurfaceLevel(0, &surface_level));
 	DX8_ErrorCode(surface_level->GetDesc(&surface_desc));
@@ -207,8 +207,8 @@ int W3DTreeBuffer::W3DTreeTextureClass::update(W3DTreeBuffer *buffer)
 
 	}
 #if defined(GGC_RENDER_BACKEND_BGFX)
-	End_Mip_Write(0);
-	Generate_Mip_Levels();
+	Renderer::Unlock_Texture_Level(this, 0, mip);
+	Renderer::Generate_Texture_Mip_Levels(this);
 #else
 	DX8_ErrorCode(surface_level->UnlockRect());
 	surface_level->Release();

@@ -240,6 +240,7 @@ extern bool DX8Wrapper_IsWindowed;
 #endif
 
 #include "Backend/BgfxBackendState.h"
+#include "Backend/BgfxTextureData.h"
 
 extern "C" void GGC_GetBgfxPostProcessParams(float * params);
 extern "C" void GGC_GetBgfxWipeParams(float * params);
@@ -9246,7 +9247,7 @@ static bool IsMissingOrUnavailableTexture(TextureBaseClass * texture, bgfx::Text
     {
         return false;
     }
-    if (texture->Is_Missing_Texture())
+    if (BgfxIsTextureMissing(texture))
     {
         return true;
     }
@@ -9345,7 +9346,7 @@ static unsigned GetTextureNameBits(TextureBaseClass * tex)
     {
         return s_nullBits;
     }
-    unsigned bits = (tex != nullptr) ? tex->Get_Name_Flags() : 0;
+    unsigned bits = (tex != nullptr) ? BgfxGetTextureNameFlags(tex) : 0;
     if ((bits & kTexNameComputed) == 0)
     {
         const char * n = TextureDebugName(tex);
@@ -9360,7 +9361,7 @@ static unsigned GetTextureNameBits(TextureBaseClass * tex)
             | (IsDefaultInfantryBlobShadowTextureName(n) ? kTexNameBlobShadow : 0);
         if (tex != nullptr)
         {
-            tex->Set_Name_Flags(bits);
+            BgfxSetTextureNameFlags(tex, bits);
         }
         else
         {
@@ -15846,6 +15847,23 @@ RenderResource BgfxBackend::Register_Texture_Resource(TextureBaseClass * tex)
         EnsureBgfxTexture(tex);
     }
 
+    BgfxResourceEntry entry;
+    std::memset(&entry, 0, sizeof(entry));
+    entry.kind       = BGFX_RR_KIND_TEXTURE;
+    entry.texture    = BGFX_INVALID_HANDLE;
+    entry.fb         = BGFX_INVALID_HANDLE;
+    entry.d3d_mirror = nullptr;
+    entry.owner      = tex;
+
+    return RegisterResourceEntry(entry);
+}
+
+RenderResource BgfxRegisterTextureData(TextureBaseClass * tex)
+{
+    if (s_exitTeardownActive)
+    {
+        return kInvalidRenderResource;
+    }
     BgfxResourceEntry entry;
     std::memset(&entry, 0, sizeof(entry));
     entry.kind       = BGFX_RR_KIND_TEXTURE;

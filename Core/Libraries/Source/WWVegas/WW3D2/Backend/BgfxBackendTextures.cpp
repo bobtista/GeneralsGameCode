@@ -39,6 +39,7 @@
 #include <windows.h>
 
 #include "texture.h"
+#include "Renderer.h"
 #include "surfaceclass.h"
 #include "WWDebug/wwdebug.h"
 
@@ -89,7 +90,7 @@ static bool ShouldLogEffectTexture(TextureClass * tex2d)
 
 static void LogEffectTextureUpload(TextureClass *tex2d,
     bgfx::TextureFormat::Enum bgfxFmt,
-    const TextureBaseClass::TextureMipSnapshot &mip,
+    const BgfxTextureMip &mip,
     const uint8_t *data,
     unsigned expectedPitch,
     unsigned numRows)
@@ -398,7 +399,7 @@ static void BuildDXT5AlphaTable(const uint8_t *block, uint8_t *alpha)
     }
 }
 
-static bool DXT5UsesNonOpaqueAlpha(const TextureBaseClass::TextureMipSnapshot &mip)
+static bool DXT5UsesNonOpaqueAlpha(const BgfxTextureMip &mip)
 {
     if (mip.Format != WW3D_FORMAT_DXT5 || mip.Data.empty() || mip.Width == 0 || mip.Height == 0)
     {
@@ -442,7 +443,7 @@ static bool DXT5UsesNonOpaqueAlpha(const TextureBaseClass::TextureMipSnapshot &m
     return false;
 }
 
-static bool DXT1UsesTransparentIndex(const TextureBaseClass::TextureMipSnapshot &mip)
+static bool DXT1UsesTransparentIndex(const BgfxTextureMip &mip)
 {
     if (mip.Format != WW3D_FORMAT_DXT1 || mip.Data.empty() || mip.Width == 0 || mip.Height == 0)
     {
@@ -494,7 +495,7 @@ static bool DXT1UsesTransparentIndex(const TextureBaseClass::TextureMipSnapshot 
     return false;
 }
 
-static bool ShouldUseBaseMipForThinDxt1Strip(const std::vector<TextureBaseClass::TextureMipSnapshot> &mips)
+static bool ShouldUseBaseMipForThinDxt1Strip(const std::vector<BgfxTextureMip> &mips)
 {
     if (mips.size() <= 1 || mips[0].Format != WW3D_FORMAT_DXT1)
     {
@@ -728,7 +729,7 @@ static bool IsTerrainAtlasTexture(TextureClass * tex2d,
 			&& sourceFmt == WW3D_FORMAT_A1R5G5B5
 			&& (bgfxFmt == bgfx::TextureFormat::BGR5A1
 				|| bgfxFmt == bgfx::TextureFormat::BGRA8)
-			&& tex2d->Has_Atlas_Regions();
+			&& !BgfxGetTextureAtlasRegions(tex2d).empty();
 }
 
 static unsigned GetFullMipCount(unsigned width, unsigned height)
@@ -743,13 +744,13 @@ static unsigned GetFullMipCount(unsigned width, unsigned height)
 	return count;
 }
 
-static bool IsTerrainAtlasRegionPixelValid(const std::vector<TextureClass::TextureAtlasRegion> & regions,
+static bool IsTerrainAtlasRegionPixelValid(const std::vector<BgfxTextureAtlasRegion> & regions,
 	unsigned x, unsigned y, unsigned level)
 {
 	const unsigned scale = 1u << level;
 	for (unsigned i = 0; i < regions.size(); ++i)
 	{
-		const TextureClass::TextureAtlasRegion & region = regions[i];
+		const BgfxTextureAtlasRegion & region = regions[i];
 		const unsigned x0 = region.X / scale;
 		const unsigned y0 = region.Y / scale;
 		const unsigned x1 = (region.X + region.Width + scale - 1) / scale;
@@ -794,7 +795,7 @@ static uint16_t FilterTerrainAtlasA1R5G5B5(const uint16_t samples[4], const bool
 static void BuildTerrainAtlasMip(const std::vector<uint16_t> & src,
     unsigned srcWidth, unsigned srcHeight, std::vector<uint16_t> & dst,
     std::vector<unsigned char> & validMask, unsigned dstWidth,
-	unsigned dstHeight, const std::vector<TextureClass::TextureAtlasRegion> & regions,
+	unsigned dstHeight, const std::vector<BgfxTextureAtlasRegion> & regions,
 	unsigned sourceLevel)
 {
     for (unsigned y = 0; y < dstHeight; ++y)
@@ -941,7 +942,7 @@ struct TextureLevelCopyLayout
 };
 
 static bool GetTextureLevelCopyLayout(bgfx::TextureFormat::Enum bgfxFmt,
-    const TextureBaseClass::TextureMipSnapshot &mip,
+    const BgfxTextureMip &mip,
     TextureLevelCopyLayout *outLayout)
 {
     if (outLayout == nullptr || mip.Data.empty() || mip.Width == 0 || mip.Height == 0)
@@ -1014,7 +1015,7 @@ static bool GetTextureLevelCopyLayout(bgfx::TextureFormat::Enum bgfxFmt,
 
 static void CopyTextureLevelData(TextureClass *tex2d,
     bgfx::TextureFormat::Enum bgfxFmt,
-    const TextureBaseClass::TextureMipSnapshot &mip,
+    const BgfxTextureMip &mip,
     const TextureLevelCopyLayout &layout,
     uint8_t *data)
 {
@@ -1066,7 +1067,7 @@ static void CopyTextureLevelData(TextureClass *tex2d,
 
 static bool CopyTextureLevel(TextureClass * tex2d,
     bgfx::TextureFormat::Enum bgfxFmt,
-    const TextureBaseClass::TextureMipSnapshot & mip,
+    const BgfxTextureMip & mip,
     unsigned level,
     bgfx::Memory const ** outMem,
     uint16_t * outWidth,
@@ -1104,7 +1105,7 @@ static bool CopyTextureLevel(TextureClass * tex2d,
 // ShouldExpandA1R5G5B5ToBGRA8) the texture itself is created as BGRA8, so every level has
 // to be widened before it is handed to bgfx.
 static bool UploadTerrainAtlasMips(TextureClass * tex2d,
-	bgfx::TextureHandle h, const std::vector<TextureBaseClass::TextureMipSnapshot> & mips,
+	bgfx::TextureHandle h, const std::vector<BgfxTextureMip> & mips,
 	bgfx::TextureFormat::Enum bgfxFmt)
 {
 	const bool expandToBGRA8 = (bgfxFmt == bgfx::TextureFormat::BGRA8);
@@ -1133,7 +1134,7 @@ static bool UploadTerrainAtlasMips(TextureClass * tex2d,
 		prev.resize(static_cast<size_t>(mipWidth) * mipHeight);
 		if (expandToBGRA8)
 		{
-			const TextureBaseClass::TextureMipSnapshot & srcMip = mips[mip];
+			const BgfxTextureMip & srcMip = mips[mip];
 			for (unsigned y = 0; y < mipHeight; ++y)
 			{
 				std::memcpy(&prev[static_cast<size_t>(y) * mipWidth],
@@ -1163,7 +1164,7 @@ static bool UploadTerrainAtlasMips(TextureClass * tex2d,
 		std::vector<uint16_t> next(nextWidth * nextHeight);
 		std::vector<unsigned char> validMask(nextWidth * nextHeight);
 		BuildTerrainAtlasMip(prev, prevWidth, prevHeight, next, validMask,
-			nextWidth, nextHeight, tex2d->Get_Atlas_Regions(), mip - 1);
+			nextWidth, nextHeight, BgfxGetTextureAtlasRegions(tex2d), mip - 1);
 		BleedTerrainAtlasMipGaps(next, validMask, nextWidth, nextHeight);
 		const bgfx::Memory * nextMem = nullptr;
 		unsigned nextBytesPerPixel = static_cast<unsigned>(sizeof(uint16_t));
@@ -1376,14 +1377,14 @@ static void BuildPackedAtlasMip(const uint8_t *src, unsigned srcW, unsigned srcH
 }
 
 static bool UploadPackedAtlasMips(TextureClass *tex2d, bgfx::TextureHandle h,
-    const std::vector<TextureBaseClass::TextureMipSnapshot> &mips)
+    const std::vector<BgfxTextureMip> &mips)
 {
     if (mips.empty() || mips[0].Data.empty())
     {
         return false;
     }
 
-    const TextureBaseClass::TextureMipSnapshot &baseMip = mips[0];
+    const BgfxTextureMip &baseMip = mips[0];
     const unsigned width = baseMip.Width;
     const unsigned height = baseMip.Height;
     const unsigned bpp = 4;
@@ -1445,8 +1446,8 @@ static bool UploadPackedAtlasMips(TextureClass *tex2d, bgfx::TextureHandle h,
 
 static TextureCacheInfo MakeTextureCacheInfo(unsigned revision,
     TextureClass *tex2d,
-    const TextureBaseClass::TextureMipSnapshot &baseMip,
-    const std::vector<TextureBaseClass::TextureMipSnapshot> &mips,
+    const BgfxTextureMip &baseMip,
+    const std::vector<BgfxTextureMip> &mips,
     bgfx::TextureFormat::Enum bgfxFmt,
     bool baseMipOnly)
 {
@@ -1676,7 +1677,7 @@ static void RecordImmutableTextureStagingAllocation(TextureClass *tex2d,
 
 static bool BuildTextureUploadPlan(unsigned revision,
     TextureClass *tex2d,
-    const std::vector<TextureBaseClass::TextureMipSnapshot> &mips,
+    const std::vector<BgfxTextureMip> &mips,
     bool baseMipOnly,
     TextureUploadPlan *outPlan)
 {
@@ -1685,7 +1686,7 @@ static bool BuildTextureUploadPlan(unsigned revision,
         return false;
     }
 
-    const TextureBaseClass::TextureMipSnapshot &baseMip = mips[0];
+    const BgfxTextureMip &baseMip = mips[0];
     const bool effectiveBaseMipOnly = baseMipOnly || ShouldUseBaseMipForThinDxt1Strip(mips);
     const bgfx::TextureFormat::Enum uploadFormat =
         DXT5UsesNonOpaqueAlpha(baseMip)
@@ -1718,7 +1719,7 @@ static bool BuildTextureUploadPlan(unsigned revision,
 
 static bool UploadBgfxTextureMips(TextureClass *tex2d,
     bgfx::TextureHandle handle,
-    const std::vector<TextureBaseClass::TextureMipSnapshot> &mips,
+    const std::vector<BgfxTextureMip> &mips,
     const TextureUploadPlan &plan)
 {
     if (plan.terrainAtlasSafeMips)
@@ -1797,7 +1798,7 @@ static void FillTailMipLevel(bgfx::TextureFormat::Enum bgfxFmt,
 // (e.g. "_n" night textures) rendered stale on Metal via create-empty + updateTexture2D;
 // create immutably with data up front. Atlas-rebuild variants keep the mutable path.
 static bool TryCreateImmutableBaseMip(TextureClass *tex2d,
-    const std::vector<TextureBaseClass::TextureMipSnapshot> &mips,
+    const std::vector<BgfxTextureMip> &mips,
     const TextureUploadPlan &plan,
     uint64_t texFlags,
     bgfx::TextureHandle *outHandle)
@@ -1895,10 +1896,10 @@ static bool TryCreateImmutableBaseMip(TextureClass *tex2d,
 }
 
 static bgfx::TextureHandle CreateBgfxTextureFromSnapshots(TextureClass *tex2d,
-    const std::vector<TextureBaseClass::TextureMipSnapshot> &mips,
+    const std::vector<BgfxTextureMip> &mips,
     const TextureUploadPlan &plan)
 {
-    const TextureBaseClass::TextureMipSnapshot &baseMip = mips[0];
+    const BgfxTextureMip &baseMip = mips[0];
     const uint64_t texFlags = g_device.srgbEnabled ? BGFX_TEXTURE_SRGB : BGFX_TEXTURE_NONE;
 
     bgfx::TextureHandle immutableHandle = BGFX_INVALID_HANDLE;
@@ -1938,18 +1939,9 @@ bgfx::TextureHandle EnsureBgfxTexture(TextureBaseClass * tex, bool baseMipOnly)
     }
 
     TextureClass * tex2d = tex->As_TextureClass();
-    if (tex2d != nullptr &&
-        tex->Get_Pool() != TextureBaseClass::POOL_DEFAULT &&
-        tex->Get_CPU_Texture_Mips().empty() &&
-        tex->Has_Compatibility_Texture())
-    {
-        WWASSERT_PRINT(
-            false,
-            "EnsureBgfxTexture: BGFX texture ownership missing CPU mips; no compatibility texture recapture is allowed");
-    }
 
-    const unsigned textureRevision = tex->Get_CPU_Texture_Revision();
-    const std::vector<TextureBaseClass::TextureMipSnapshot> & mips = tex->Get_CPU_Texture_Mips();
+    const unsigned textureRevision = BgfxGetTextureRevision(tex);
+    const std::vector<BgfxTextureMip> & mips = BgfxGetTextureMips(tex);
     std::unordered_map<const TextureBaseClass *, bgfx::TextureHandle> &textureCache =
         baseMipOnly ? g_caches.textureBaseMip : g_caches.texture;
     std::unordered_map<const TextureBaseClass *, TextureCacheInfo> &textureInfo =
@@ -1996,7 +1988,7 @@ bgfx::TextureHandle EnsureBgfxTexture(TextureBaseClass * tex, bool baseMipOnly)
         {
             if (tex2d != nullptr)
             {
-                const TextureBaseClass::TextureMipSnapshot & baseMip = mips[0];
+                const BgfxTextureMip & baseMip = mips[0];
                 TextureUploadPlan plan;
                 // TheSuperHackers @bugfix bobtista 02/07/2026 The in-place
                 // updateTexture2D re-upload does not land on Metal for the same
@@ -2132,7 +2124,7 @@ void BgfxBackend::Invalidate_Cached_Texture(TextureBaseClass * texture)
     {
         return;
     }
-    if (!texture->Has_CPU_Texture_Mips())
+    if (!!BgfxGetTextureMips(texture).empty())
     {
         WWASSERT_PRINT(
             false,
@@ -2207,7 +2199,7 @@ void BgfxBackend::Copy_Render_Target_To_Texture(TextureClass * dst_texture,
     bgfx::blit(kBgfxRTTTextureCopyView, dstHandle, 0, 0, srcIt->second.colorTex);
     g_stats.textureCopies++;
     g_caches.textureInfo[dst_texture] = {
-        dst_texture->Get_CPU_Texture_Revision(),
+        BgfxGetTextureRevision(dst_texture),
         width,
         height
     };
@@ -2522,7 +2514,7 @@ void BgfxBackend::Capture_Shroud_Texture(TextureClass * dst_texture,
                           static_cast<uint16_t>(uploadH),
                           mem, static_cast<uint16_t>(dst_width * bpp));
     g_caches.textureInfo[dst_texture] = {
-        dst_texture->Get_CPU_Texture_Revision(),
+        BgfxGetTextureRevision(dst_texture),
         static_cast<uint16_t>(dst_width),
         static_cast<uint16_t>(dst_height),
         static_cast<int>(format),
@@ -2570,7 +2562,7 @@ struct SortedTextureSlot
 // textures are only inspected once.
 std::unordered_map<TextureBaseClass *, SortedTextureSlot> s_sortedSlots;
 
-bool SortedArrayMipDataValid(const TextureBaseClass::TextureMipSnapshot & mip)
+bool SortedArrayMipDataValid(const BgfxTextureMip & mip)
 {
     if (mip.Format == WW3D_FORMAT_DXT1 || mip.Format == WW3D_FORMAT_DXT3
         || mip.Format == WW3D_FORMAT_DXT5)
@@ -2585,7 +2577,7 @@ bool SortedArrayMipDataValid(const TextureBaseClass::TextureMipSnapshot & mip)
         && mip.Data.size() >= static_cast<size_t>(mip.Pitch) * mip.Height;
 }
 
-bool SortedArraySnapshotEligible(const std::vector<TextureBaseClass::TextureMipSnapshot> & mips)
+bool SortedArraySnapshotEligible(const std::vector<BgfxTextureMip> & mips)
 {
     static const bool s_trace = GgcFlags::Enabled(GgcFlag_Trace);
     if (mips.empty())
@@ -2601,7 +2593,7 @@ bool SortedArraySnapshotEligible(const std::vector<TextureBaseClass::TextureMipS
         }
         return false;
     }
-    const TextureBaseClass::TextureMipSnapshot & base = mips[0];
+    const BgfxTextureMip & base = mips[0];
     if (base.Format != WW3D_FORMAT_A8R8G8B8 && base.Format != WW3D_FORMAT_X8R8G8B8
         && base.Format != WW3D_FORMAT_DXT1 && base.Format != WW3D_FORMAT_DXT3
         && base.Format != WW3D_FORMAT_DXT5)
@@ -2626,7 +2618,7 @@ bool SortedArraySnapshotEligible(const std::vector<TextureBaseClass::TextureMipS
     }
     for (size_t m = 0; m < mips.size(); ++m)
     {
-        const TextureBaseClass::TextureMipSnapshot & mip = mips[m];
+        const BgfxTextureMip & mip = mips[m];
         if (mip.Format != base.Format)
         {
             return false;
@@ -2645,7 +2637,7 @@ bool SortedArraySnapshotEligible(const std::vector<TextureBaseClass::TextureMipS
     return true;
 }
 
-void DecodeSortedArrayMip(std::vector<uint8_t> & out, const TextureBaseClass::TextureMipSnapshot & mip)
+void DecodeSortedArrayMip(std::vector<uint8_t> & out, const BgfxTextureMip & mip)
 {
     const uint32_t rowBytes = mip.Width * 4;
     out.resize(static_cast<size_t>(rowBytes) * mip.Height);
@@ -2685,7 +2677,7 @@ void DecodeSortedArrayMip(std::vector<uint8_t> & out, const TextureBaseClass::Te
 
 void UploadSortedArrayLayer(const SortedTexturePage & page,
                             uint16_t layer,
-                            const std::vector<TextureBaseClass::TextureMipSnapshot> & mips)
+                            const std::vector<BgfxTextureMip> & mips)
 {
     // Sorted point-group particles intentionally bind the existing one-mip
     // compatibility texture in the classic path (see
@@ -2734,7 +2726,7 @@ int BgfxSortedTextureArrayGetSlot(TextureBaseClass * texture, int * outLayer, fl
 
     int page = -1;
     int layer = -1;
-    const std::vector<TextureBaseClass::TextureMipSnapshot> & mips = texture->Get_CPU_Texture_Mips();
+    const std::vector<BgfxTextureMip> & mips = BgfxGetTextureMips(texture);
     if (SortedArraySnapshotEligible(mips))
     {
         for (size_t p = 0; p < s_sortedPages.size(); ++p)
@@ -2880,7 +2872,7 @@ static bool Get_CPU_Mip_Layout(WW3DFormat format, unsigned width, unsigned heigh
 bool BgfxBuildTextureMipsFromImage(
     const SurfaceClass::SurfaceImageData &surface_image,
     MipCountType mip_level_count,
-    std::vector<TextureBaseClass::TextureMipSnapshot> &mips)
+    std::vector<BgfxTextureMip> &mips)
 {
     mips.clear();
     if (surface_image.Format == WW3D_FORMAT_UNKNOWN ||
@@ -2902,7 +2894,7 @@ bool BgfxBuildTextureMipsFromImage(
     const unsigned requested_levels = Requested_Mip_Count(surface_image.Width, surface_image.Height, mip_level_count);
     mips.reserve(requested_levels);
 
-    TextureBaseClass::TextureMipSnapshot base_mip;
+    BgfxTextureMip base_mip;
     base_mip.Width = surface_image.Width;
     base_mip.Height = surface_image.Height;
     base_mip.Pitch = base_row_size;
@@ -2916,13 +2908,13 @@ bool BgfxBuildTextureMipsFromImage(
 
     while (mips.size() < requested_levels)
     {
-        const TextureBaseClass::TextureMipSnapshot &previous = mips.back();
+        const BgfxTextureMip &previous = mips.back();
         if (previous.Width == 1 && previous.Height == 1)
         {
             break;
         }
 
-        TextureBaseClass::TextureMipSnapshot mip;
+        BgfxTextureMip mip;
         mip.Width = std::max(1u, previous.Width / 2);
         mip.Height = std::max(1u, previous.Height / 2);
         mip.Pitch = mip.Width * bytes_per_pixel;
@@ -2961,7 +2953,7 @@ bool BgfxBuildBlankTextureMips(
     unsigned height,
     WW3DFormat format,
     MipCountType mip_level_count,
-    std::vector<TextureBaseClass::TextureMipSnapshot> &mips)
+    std::vector<BgfxTextureMip> &mips)
 {
     mips.clear();
     if (width == 0 || height == 0)
@@ -2982,7 +2974,7 @@ bool BgfxBuildBlankTextureMips(
             return false;
         }
 
-        TextureBaseClass::TextureMipSnapshot mip;
+        BgfxTextureMip mip;
         mip.Width = width;
         mip.Height = height;
         mip.Pitch = pitch;
@@ -3004,7 +2996,7 @@ bool BgfxBuildBlankTextureMips(
 static const unsigned kMissingImageWidth = 128;
 static const unsigned kMissingImageHeight = 128;
 
-void BgfxBuildMissingTextureMips(std::vector<TextureBaseClass::TextureMipSnapshot> &mips)
+void BgfxBuildMissingTextureMips(std::vector<BgfxTextureMip> &mips)
 {
     const unsigned kMissingPixel = 0x7FFF00FF;
     unsigned width = kMissingImageWidth;
@@ -3013,7 +3005,7 @@ void BgfxBuildMissingTextureMips(std::vector<TextureBaseClass::TextureMipSnapsho
 
     while (width > 0 && height > 0)
     {
-        TextureBaseClass::TextureMipSnapshot mip;
+        BgfxTextureMip mip;
         mip.Width = width;
         mip.Height = height;
         mip.Pitch = width * sizeof(kMissingPixel);
@@ -3114,7 +3106,7 @@ unsigned int BgfxGetTextureStagingLevelCount(unsigned int width, unsigned int he
 bool BgfxBuildTextureThumbnail(
     const StringClass& filename,
     const Vector3& hsv_shift,
-    std::vector<TextureBaseClass::TextureMipSnapshot> &mips)
+    std::vector<BgfxTextureMip> &mips)
 {
     ThumbnailClass* thumb = ThumbnailManagerClass::Peek_Thumbnail_Instance_From_Any_Manager(filename);
     if (!thumb)
@@ -3132,7 +3124,7 @@ bool BgfxBuildTextureThumbnail(
     unsigned int height = thumb->Get_Height();
     for (unsigned int level = 0; level < level_count; ++level)
     {
-        TextureBaseClass::TextureMipSnapshot &mip = mips[level];
+        BgfxTextureMip &mip = mips[level];
         unsigned int pitch = 0;
         unsigned int rows = 0;
         if (!BgfxGetTextureStagingLayout(dest_format, width, height, pitch, rows))
@@ -3193,4 +3185,167 @@ bool BgfxBuildTextureThumbnail(
     }
 
     return true;
+}
+
+struct BgfxTextureData
+{
+    BgfxTextureData() : Revision(0), Missing(false), NameFlags(0) {}
+    std::vector<BgfxTextureMip> Mips;
+    unsigned Revision;
+    bool Missing;
+    unsigned NameFlags;
+    std::vector<BgfxTextureAtlasRegion> AtlasRegions;
+};
+
+// The table is never destroyed, so textures released during static destruction still find it.
+static std::unordered_map<uint64_t, BgfxTextureData> & TextureDataTable()
+{
+    static std::unordered_map<uint64_t, BgfxTextureData> * table = new std::unordered_map<uint64_t, BgfxTextureData>();
+    return *table;
+}
+
+static const BgfxTextureData * FindTextureData(const TextureBaseClass * texture)
+{
+    if (texture == nullptr || !texture->Has_Backend_Resource())
+    {
+        return nullptr;
+    }
+    std::unordered_map<uint64_t, BgfxTextureData> & table = TextureDataTable();
+    auto it = table.find(texture->Get_Backend_Resource().id);
+    return it != table.end() ? &it->second : nullptr;
+}
+
+static BgfxTextureData & GetTextureData(TextureBaseClass * texture)
+{
+    if (!texture->Has_Backend_Resource())
+    {
+        texture->Set_Backend_Resource(BgfxRegisterTextureData(texture));
+    }
+    return TextureDataTable()[texture->Get_Backend_Resource().id];
+}
+
+const std::vector<BgfxTextureMip> & BgfxGetTextureMips(const TextureBaseClass * texture)
+{
+    static const std::vector<BgfxTextureMip> s_noMips;
+    const BgfxTextureData * data = FindTextureData(texture);
+    return data != nullptr ? data->Mips : s_noMips;
+}
+
+std::vector<BgfxTextureMip> & BgfxGetMutableTextureMips(TextureBaseClass * texture)
+{
+    return GetTextureData(texture).Mips;
+}
+
+void BgfxSetTextureMips(TextureBaseClass * texture, std::vector<BgfxTextureMip> && mips)
+{
+    BgfxTextureData & data = GetTextureData(texture);
+    data.Mips = std::move(mips);
+    ++data.Revision;
+}
+
+void BgfxUpdateTextureMip(TextureBaseClass * texture, unsigned int level, BgfxTextureMip && mip)
+{
+    BgfxTextureData & data = GetTextureData(texture);
+    if (data.Mips.size() <= level)
+    {
+        data.Mips.resize(level + 1);
+    }
+    data.Mips[level] = std::move(mip);
+    ++data.Revision;
+}
+
+void BgfxMarkTextureMipsChanged(TextureBaseClass * texture)
+{
+    ++GetTextureData(texture).Revision;
+}
+
+void BgfxReleaseTextureMips(TextureBaseClass * texture)
+{
+    BgfxTextureData & data = GetTextureData(texture);
+    data.Mips.clear();
+    ++data.Revision;
+}
+
+unsigned BgfxGetTextureRevision(const TextureBaseClass * texture)
+{
+    const BgfxTextureData * data = FindTextureData(texture);
+    return data != nullptr ? data->Revision : 0;
+}
+
+bool BgfxIsTextureMissing(const TextureBaseClass * texture)
+{
+    const BgfxTextureData * data = FindTextureData(texture);
+    return data != nullptr && data->Missing;
+}
+
+void BgfxSetTextureMissing(TextureBaseClass * texture, bool missing)
+{
+    GetTextureData(texture).Missing = missing;
+}
+
+unsigned BgfxGetTextureNameFlags(const TextureBaseClass * texture)
+{
+    const BgfxTextureData * data = FindTextureData(texture);
+    return data != nullptr ? data->NameFlags : 0;
+}
+
+void BgfxSetTextureNameFlags(TextureBaseClass * texture, unsigned flags)
+{
+    GetTextureData(texture).NameFlags = flags;
+}
+
+void BgfxResetTextureNameFlags(TextureBaseClass * texture)
+{
+    if (texture->Has_Backend_Resource())
+    {
+        GetTextureData(texture).NameFlags = 0;
+    }
+}
+
+const std::vector<BgfxTextureAtlasRegion> & BgfxGetTextureAtlasRegions(const TextureBaseClass * texture)
+{
+    static const std::vector<BgfxTextureAtlasRegion> s_noRegions;
+    const BgfxTextureData * data = FindTextureData(texture);
+    return data != nullptr ? data->AtlasRegions : s_noRegions;
+}
+
+void BgfxEraseTextureData(RenderResource resource)
+{
+    TextureDataTable().erase(resource.id);
+}
+
+void TextureClass::Update_Surface_Level_From_Surface(unsigned int level, const SurfaceClass::SurfaceImageData &image)
+{
+    if (image.Format == WW3D_FORMAT_UNKNOWN ||
+        image.Width == 0 ||
+        image.Height == 0 ||
+        image.Data.empty() ||
+        BgfxIsBlockCompressedFormat(image.Format))
+    {
+        return;
+    }
+
+    const unsigned bytes_per_pixel = ::Get_Bytes_Per_Pixel(image.Format);
+    if (bytes_per_pixel == 0)
+    {
+        return;
+    }
+
+    const unsigned row_size = image.Width * bytes_per_pixel;
+    BgfxTextureMip mip;
+    mip.Width = image.Width;
+    mip.Height = image.Height;
+    mip.Pitch = row_size;
+    mip.Format = image.Format;
+    mip.Data.resize(size_t(row_size) * image.Height);
+    for (unsigned row = 0; row < image.Height; ++row)
+    {
+        memcpy(&mip.Data[row * mip.Pitch], &image.Data[row * image.Pitch], row_size);
+    }
+    BgfxUpdateTextureMip(this, level, std::move(mip));
+
+    if (Renderer::Is_Initialized())
+    {
+        Renderer::Invalidate_Cached_Texture(this);
+    }
 }

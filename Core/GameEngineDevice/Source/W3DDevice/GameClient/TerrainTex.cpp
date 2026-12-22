@@ -105,17 +105,17 @@ int TerrainTextureClass::update(WorldHeightMap *htMap)
 	D3DSURFACE_DESC surface_desc;
 	D3DLOCKED_RECT locked_rect;
 #if defined(GGC_RENDER_BACKEND_BGFX)
-	MutableTextureMipView mip = Begin_Mip_Write(0);
-	if (!mip.Is_Valid())
+	RenderTextureLevel mip;
+	if (!Renderer::Lock_Texture_Level(this, 0, mip))
 	{
 		return 0;
 	}
 	surface_level = nullptr;
-	surface_desc.Format = WW3DFormat_To_D3DFormat(mip.Format);
-	surface_desc.Width = mip.Width;
-	surface_desc.Height = mip.Height;
-	locked_rect.pBits = mip.Data;
-	locked_rect.Pitch = mip.Pitch;
+	surface_desc.Format = WW3DFormat_To_D3DFormat(mip.format);
+	surface_desc.Width = mip.width;
+	surface_desc.Height = mip.height;
+	locked_rect.pBits = mip.data;
+	locked_rect.Pitch = mip.pitch;
 	if (surface_desc.Width < TEXTURE_WIDTH)
 	{
 		return 0;
@@ -216,8 +216,8 @@ int TerrainTextureClass::update(WorldHeightMap *htMap)
 
 	}
 #if defined(GGC_RENDER_BACKEND_BGFX)
-	End_Mip_Write(0);
-	Generate_Mip_Levels();
+	Renderer::Unlock_Texture_Level(this, 0, mip);
+	Renderer::Generate_Texture_Mip_Levels(this);
 #else
 	surface_level->UnlockRect();
 	surface_level->Release();
@@ -410,17 +410,17 @@ Bool TerrainTextureClass::updateFlat(WorldHeightMap *htMap, Int xCell, Int yCell
 	D3DSURFACE_DESC surface_desc;
 	D3DLOCKED_RECT locked_rect;
 #if defined(GGC_RENDER_BACKEND_BGFX)
-	MutableTextureMipView mip = Begin_Mip_Write(0);
-	if (!mip.Is_Valid())
+	RenderTextureLevel mip;
+	if (!Renderer::Lock_Texture_Level(this, 0, mip))
 	{
 		return 0;
 	}
 	surface_level = nullptr;
-	surface_desc.Format = WW3DFormat_To_D3DFormat(mip.Format);
-	surface_desc.Width = mip.Width;
-	surface_desc.Height = mip.Height;
-	locked_rect.pBits = mip.Data;
-	locked_rect.Pitch = mip.Pitch;
+	surface_desc.Format = WW3DFormat_To_D3DFormat(mip.format);
+	surface_desc.Width = mip.width;
+	surface_desc.Height = mip.height;
+	locked_rect.pBits = mip.data;
+	locked_rect.Pitch = mip.pitch;
 #else
 	DX8_ErrorCode(Peek_D3D_Texture()->GetSurfaceLevel(0, &surface_level));
 	DX8_ErrorCode(surface_level->GetDesc(&surface_desc));
@@ -469,8 +469,8 @@ Bool TerrainTextureClass::updateFlat(WorldHeightMap *htMap, Int xCell, Int yCell
 	}
 
 #if defined(GGC_RENDER_BACKEND_BGFX)
-	End_Mip_Write(0);
-	Generate_Mip_Levels();
+	Renderer::Unlock_Texture_Level(this, 0, mip);
+	Renderer::Generate_Texture_Mip_Levels(this);
 #else
 	surface_level->UnlockRect();
 	surface_level->Release();
@@ -539,14 +539,8 @@ AlphaTerrainTextureClass::AlphaTerrainTextureClass( TextureClass *pBaseTex ):
 	TextureClass(8, 8,
 		WW3D_FORMAT_A1R5G5B5, MIP_LEVELS_1 )
 {
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	std::vector<TextureMipSnapshot> mips = pBaseTex->Get_CPU_Texture_Mips();
-	Set_CPU_Texture_Snapshot(std::move(mips));
-#else
 	// Attach the base texture's d3d texture.
-	IDirect3DTexture8 * d3d_tex = pBaseTex->Peek_D3D_Texture();
-	Set_D3D_Base_Texture(d3d_tex);
-#endif
+	Renderer::Share_Texture_Data(this, pBaseTex);
 }
 
 
@@ -826,17 +820,17 @@ int AlphaEdgeTextureClass::update(WorldHeightMap *htMap)
 	D3DSURFACE_DESC surface_desc;
 	D3DLOCKED_RECT locked_rect;
 #if defined(GGC_RENDER_BACKEND_BGFX)
-	MutableTextureMipView mip = Begin_Mip_Write(0);
-	if (!mip.Is_Valid())
+	RenderTextureLevel mip;
+	if (!Renderer::Lock_Texture_Level(this, 0, mip))
 	{
 		return 0;
 	}
 	surface_level = nullptr;
-	surface_desc.Format = WW3DFormat_To_D3DFormat(mip.Format);
-	surface_desc.Width = mip.Width;
-	surface_desc.Height = mip.Height;
-	locked_rect.pBits = mip.Data;
-	locked_rect.Pitch = mip.Pitch;
+	surface_desc.Format = WW3DFormat_To_D3DFormat(mip.format);
+	surface_desc.Width = mip.width;
+	surface_desc.Height = mip.height;
+	locked_rect.pBits = mip.data;
+	locked_rect.Pitch = mip.pitch;
 #else
 	DX8_ErrorCode(Peek_D3D_Texture()->GetSurfaceLevel(0, &surface_level));
 	DX8_ErrorCode(surface_level->LockRect(&locked_rect, nullptr, 0));
@@ -901,8 +895,8 @@ int AlphaEdgeTextureClass::update(WorldHeightMap *htMap)
 #endif
 	}
 #if defined(GGC_RENDER_BACKEND_BGFX)
-	End_Mip_Write(0);
-	Generate_Mip_Levels();
+	Renderer::Unlock_Texture_Level(this, 0, mip);
+	Renderer::Generate_Texture_Mip_Levels(this);
 #else
 	surface_level->UnlockRect();
 	surface_level->Release();

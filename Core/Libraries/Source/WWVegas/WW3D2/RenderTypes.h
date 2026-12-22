@@ -396,6 +396,17 @@ struct TextureDesc
     const MipSlice * mips;
 };
 
+// A mip level opened for CPU access, with a surface field that only the backend uses.
+struct RenderTextureLevel
+{
+    WW3DFormat format;
+    unsigned int width;
+    unsigned int height;
+    unsigned int pitch;
+    unsigned char * data;
+    void * surface;
+};
+
 struct VertexLayoutDesc
 {
     unsigned int fvf;

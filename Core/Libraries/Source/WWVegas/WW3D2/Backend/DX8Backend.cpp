@@ -43,6 +43,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <d3dx8math.h>
+#include <d3dx8tex.h>
 #if defined(GENONLINE)
 #include "GenOnlineD3D8To9.h"
 #endif
@@ -2679,6 +2680,67 @@ void Renderer::Load_Missing_Texture(TextureLoadTaskClass * task)
 }
 
 void Renderer::Release_Texture_Load(TextureLoadTaskClass * task)
+{
+}
+
+bool Renderer::Lock_Texture_Level(TextureClass * texture, unsigned int level, RenderTextureLevel & data)
+{
+    IDirect3DSurface8 * surface_level = nullptr;
+    D3DSURFACE_DESC surface_desc;
+    D3DLOCKED_RECT locked_rect;
+    DX8_ErrorCode(texture->Peek_D3D_Texture()->GetSurfaceLevel(level, &surface_level));
+    DX8_ErrorCode(surface_level->GetDesc(&surface_desc));
+    DX8_ErrorCode(surface_level->LockRect(&locked_rect, nullptr, 0));
+    data.format = D3DFormat_To_WW3DFormat(surface_desc.Format);
+    data.width = surface_desc.Width;
+    data.height = surface_desc.Height;
+    data.pitch = locked_rect.Pitch;
+    data.data = static_cast<unsigned char *>(locked_rect.pBits);
+    data.surface = surface_level;
+    return true;
+}
+
+void Renderer::Unlock_Texture_Level(TextureClass * texture, unsigned int level, RenderTextureLevel & data)
+{
+    IDirect3DSurface8 * surface_level = static_cast<IDirect3DSurface8 *>(data.surface);
+    surface_level->UnlockRect();
+    surface_level->Release();
+    data.data = nullptr;
+    data.surface = nullptr;
+}
+
+bool Renderer::Get_Texture_Level_Data(const TextureClass * texture, unsigned int level, RenderTextureLevel & data)
+{
+    return false;
+}
+
+unsigned int Renderer::Get_Texture_Level_Count(const TextureClass * texture)
+{
+    if (texture->Peek_D3D_Texture() == nullptr)
+    {
+        return 0;
+    }
+    return texture->Peek_D3D_Texture()->GetLevelCount();
+}
+
+bool Renderer::Generate_Texture_Mip_Levels(TextureClass * texture)
+{
+    DX8_ErrorCode(D3DXFilterTexture(texture->Peek_D3D_Texture(), nullptr, 0, D3DX_FILTER_BOX));
+    return true;
+}
+
+void Renderer::Share_Texture_Data(TextureClass * texture, TextureClass * source)
+{
+    IDirect3DTexture8 * d3d_tex = source->Peek_D3D_Texture();
+    texture->Set_D3D_Base_Texture(d3d_tex);
+}
+
+bool Renderer::Supports_Texture_Level_Copy(const TextureClass * texture)
+{
+    return texture->Peek_D3D_Texture() != nullptr;
+}
+
+void Renderer::Invalidate_Texture_Name(TextureBaseClass * texture)
 {
 }
 
