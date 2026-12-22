@@ -250,6 +250,8 @@ windows:
                                                     - {component: row_combo, name: ComboBoxFpsLimit, span: 2}
                                                     - {component: row_label, name: CheckVSyncLabel}
                                                     - {component: row_check, name: CheckVSync, span: 2}
+                                                    - {component: row_label, name: ComboBoxRendererLabel}
+                                                    - {component: row_combo, name: ComboBoxRenderer, span: 2}
                                         - column:
                                             items:
                                               - {component: section_title, name: SectionDisplay2}

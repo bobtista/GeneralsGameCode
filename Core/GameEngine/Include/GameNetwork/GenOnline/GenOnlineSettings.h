@@ -96,6 +96,8 @@ public:
 	GenOnlineRenderBackend Render_RunningBackend() const { return GenOnlineRenderBackends::Running(m_Render_Backend); }
 	void Render_SetBackend(GenOnlineRenderBackend backend) { m_Render_Backend = backend; }
 	static bool Render_Backend_Available(GenOnlineRenderBackend backend) { return GenOnlineRenderBackends::Available(backend); }
+	// launcher.relaunch comes only from a settings overlay and is never saved.
+	bool Launcher_Relaunch() const { return m_Launcher_Relaunch; }
 	// True when a D3D8 engine build runs the linked D3D9Ex translation layer and false for the system d3d8.dll.
 	bool Render_UseD3D9Ex() const { return Render_RunningBackend() != GenOnlineRenderBackend::D3D8; }
 	// render.fullscreen_mode is "borderless" for a borderless window over the monitor or "exclusive", and only the D3D9Ex backend has borderless.
@@ -251,6 +253,7 @@ private:
 	bool m_Render_VSync = GenOnlineClientOptions::VSyncDefault;
 	int m_Render_FramerateLimit_FPSVal = 60;
 	GenOnlineRenderBackend m_Render_Backend = GenOnlineRenderBackends::Default;
+	bool m_Launcher_Relaunch = false;
 	std::string m_Render_FullscreenMode = "borderless";
 	int m_Chat_LifeSeconds = 30;
 	GenOnlineChatFilterList::Level m_Chat_FilterLevel = GenOnlineChatFilterList::Level::Standard;
