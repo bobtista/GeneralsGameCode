@@ -16,8 +16,7 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-// TheSuperHackers @refactor bobtista 04/12/2026 Fixed-function state cache read by the bgfx backend. Its
-// storage is the DX8Wrapper render state, so DX8Wrapper callers and the backend see the same state.
+// TheSuperHackers @refactor bobtista 04/12/2026 Fixed-function state cache read by the bgfx backend.
 
 #pragma once
 
