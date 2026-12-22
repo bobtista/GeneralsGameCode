@@ -433,7 +433,10 @@ void GenOnlineSettings::Load(void)
 				if (renderSettings.contains(SETTINGS_KEY_RENDER_BACKEND) && renderSettings[SETTINGS_KEY_RENDER_BACKEND].is_string())
 				{
 					const std::string backend = renderSettings[SETTINGS_KEY_RENDER_BACKEND].get<std::string>();
-					m_Render_Backend = backend == "d3d8" ? backend : std::string("d3d9ex");
+					if (!GenOnlineRenderBackends::FromName(backend, m_Render_Backend))
+					{
+						m_Render_Backend = GenOnlineRenderBackends::Default;
+					}
 				}
 
 				if (renderSettings.contains(SETTINGS_KEY_RENDER_FULLSCREEN_MODE) && renderSettings[SETTINGS_KEY_RENDER_FULLSCREEN_MODE].is_string())
@@ -744,7 +747,7 @@ void GenOnlineSettings::Load(void)
 		m_Render_Fxaa = false;
 		m_Render_Sharpen = false;
 		m_Render_VSync = GenOnlineClientOptions::VSyncDefault;
-		m_Render_Backend = "d3d9ex";
+		m_Render_Backend = GenOnlineRenderBackends::Default;
 		m_Render_FullscreenMode = "borderless";
 		m_Chat_LifeSeconds = 30;
 
@@ -771,6 +774,12 @@ void GenOnlineSettings::Load(void)
 
 		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Settings] settings.client.json is not usable (a value cannot be read), using the defaults this session and leaving the file untouched");
 		return;
+	}
+
+	if (!Render_Backend_Available(m_Render_Backend))
+	{
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Settings] render.backend is %s, which this build does not have, so it runs %s this session and keeps the setting",
+			GenOnlineRenderBackends::Name(m_Render_Backend), GenOnlineRenderBackends::Name(Render_RunningBackend()));
 	}
 
 	// The first save writes every setting, which fills the keys the file does not have yet.
@@ -977,7 +986,7 @@ bool GenOnlineSettings::Save()
 					{SETTINGS_KEY_RENDER_SUN_SHADOWS, m_Render_SunShadows},
 					{SETTINGS_KEY_RENDER_FXAA, m_Render_Fxaa},
 					{SETTINGS_KEY_RENDER_SHARPEN, m_Render_Sharpen},
-					{SETTINGS_KEY_RENDER_BACKEND, m_Render_Backend},
+					{SETTINGS_KEY_RENDER_BACKEND, GenOnlineRenderBackends::Name(m_Render_Backend)},
 					{SETTINGS_KEY_RENDER_FULLSCREEN_MODE, m_Render_FullscreenMode},
 				}
 		},
