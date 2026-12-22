@@ -17,7 +17,6 @@
 #include "dx8indexbuffer.h"
 #include "dx8renderer.h"
 #include "dx8vertexbuffer.h"
-#include "missingtexture.h"
 #include "pointgr.h"
 #include "shattersystem.h"
 #include "shdlib.h"
@@ -29,7 +28,6 @@
 
 void WW3DDeviceInit::Init_Subsystems()
 {
-	MissingTexture::_Init();
 	TextureFilterClass::_Init_Filters(
 		(TextureFilterClass::TextureFilterMode)WW3D::Get_Texture_Filter(),
 		(TextureFilterClass::AnisotropicFilterMode)WW3D::Get_Anisotropy_Level()
@@ -57,5 +55,4 @@ void WW3DDeviceInit::Shutdown_Subsystems()
 	BoxRenderObjClass::Shutdown();
 	SHD_SHUTDOWN;
 	TheDX8MeshRenderer.Shutdown();
-	MissingTexture::_Deinit();
 }

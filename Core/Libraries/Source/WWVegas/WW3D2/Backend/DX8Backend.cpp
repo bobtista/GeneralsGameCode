@@ -31,6 +31,7 @@
 #include "dx8fvf.h"
 #include "texture.h"
 #include "missingtexture.h"
+#include "dx8texman.h"
 #include "WWMath/matrix4.h"
 #include "WWMath/matrix3d.h"
 #include "WW3D2/light.h"
@@ -2368,6 +2369,202 @@ unsigned Renderer::Get_Texture_Memory_Usage(const TextureClass * texture)
         size+=desc.Size;
     }
     return size;
+}
+
+void Renderer::Create_Procedural_Texture(TextureClass * texture, bool rendertarget)
+{
+    unsigned width=texture->Get_Width();
+    unsigned height=texture->Get_Height();
+    WW3DFormat format=texture->Get_Texture_Format();
+    MipCountType mip_level_count=texture->MipLevelCount;
+    TextureBaseClass::PoolType pool=texture->Get_Pool();
+
+    D3DPOOL d3dpool=(D3DPOOL)0;
+    switch(pool)
+    {
+    case TextureBaseClass::POOL_DEFAULT: d3dpool=D3DPOOL_DEFAULT; break;
+    case TextureBaseClass::POOL_MANAGED: d3dpool=D3DPOOL_MANAGED; break;
+    case TextureBaseClass::POOL_SYSTEMMEM: d3dpool=D3DPOOL_SYSTEMMEM; break;
+    default: WWASSERT(0);
+    }
+
+    texture->Poke_Texture
+    (
+        DX8Wrapper::_Create_DX8_Texture
+        (
+            width,
+            height,
+            format,
+            mip_level_count,
+            d3dpool,
+            rendertarget
+        )
+    );
+
+    if (pool==TextureBaseClass::POOL_DEFAULT)
+    {
+        texture->Set_Dirty();
+        DX8TextureTrackerClass *track=new DX8TextureTrackerClass
+        (
+            width,
+            height,
+            format,
+            mip_level_count,
+            texture,
+            rendertarget
+        );
+        DX8TextureManagerClass::Add(track);
+    }
+}
+
+void Renderer::Create_Texture_From_Surface(TextureClass * texture, SurfaceClass * surface)
+{
+    MipCountType mip_level_count=texture->MipLevelCount;
+
+    texture->Poke_Texture
+    (
+        DX8Wrapper::_Create_DX8_Texture
+        (
+            surface->Peek_D3D_Surface(),
+            mip_level_count
+        )
+    );
+}
+
+void Renderer::Create_Depth_Texture(ZTextureClass * texture)
+{
+    unsigned width=texture->Get_Width();
+    unsigned height=texture->Get_Height();
+    WW3DZFormat zformat=texture->Get_Texture_Format();
+    MipCountType mip_level_count=texture->MipLevelCount;
+    TextureBaseClass::PoolType pool=texture->Get_Pool();
+
+    D3DPOOL d3dpool=(D3DPOOL)0;
+    switch (pool)
+    {
+    case TextureBaseClass::POOL_DEFAULT: d3dpool=D3DPOOL_DEFAULT; break;
+    case TextureBaseClass::POOL_MANAGED: d3dpool=D3DPOOL_MANAGED; break;
+    case TextureBaseClass::POOL_SYSTEMMEM: d3dpool=D3DPOOL_SYSTEMMEM; break;
+    default: WWASSERT(0);
+    }
+
+    texture->Poke_Texture
+    (
+        DX8Wrapper::_Create_DX8_ZTexture
+        (
+            width,
+            height,
+            zformat,
+            mip_level_count,
+            d3dpool
+        )
+    );
+
+    if (pool==TextureBaseClass::POOL_DEFAULT)
+    {
+        texture->Set_Dirty();
+        DX8ZTextureTrackerClass *track=new DX8ZTextureTrackerClass
+        (
+            width,
+            height,
+            zformat,
+            mip_level_count,
+            texture
+        );
+        DX8TextureManagerClass::Add(track);
+    }
+}
+
+void Renderer::Create_Cube_Texture(CubeTextureClass * texture, bool rendertarget)
+{
+    unsigned width=texture->Get_Width();
+    unsigned height=texture->Get_Height();
+    WW3DFormat format=texture->Get_Texture_Format();
+    MipCountType mip_level_count=texture->MipLevelCount;
+    TextureBaseClass::PoolType pool=texture->Get_Pool();
+
+    D3DPOOL d3dpool=(D3DPOOL)0;
+    switch(pool)
+    {
+    case TextureBaseClass::POOL_DEFAULT: d3dpool=D3DPOOL_DEFAULT; break;
+    case TextureBaseClass::POOL_MANAGED: d3dpool=D3DPOOL_MANAGED; break;
+    case TextureBaseClass::POOL_SYSTEMMEM: d3dpool=D3DPOOL_SYSTEMMEM; break;
+    default: WWASSERT(0);
+    }
+
+    texture->Poke_Texture
+    (
+        DX8Wrapper::_Create_DX8_Cube_Texture
+        (
+            width,
+            height,
+            format,
+            mip_level_count,
+            d3dpool,
+            rendertarget
+        )
+    );
+
+    if (pool==TextureBaseClass::POOL_DEFAULT)
+    {
+        texture->Set_Dirty();
+        DX8TextureTrackerClass *track=new DX8TextureTrackerClass
+        (
+            width,
+            height,
+            format,
+            mip_level_count,
+            texture,
+            rendertarget
+        );
+        DX8TextureManagerClass::Add(track);
+    }
+}
+
+void Renderer::Create_Volume_Texture(VolumeTextureClass * texture, unsigned int depth, bool rendertarget)
+{
+    unsigned width=texture->Get_Width();
+    unsigned height=texture->Get_Height();
+    WW3DFormat format=texture->Get_Texture_Format();
+    MipCountType mip_level_count=texture->MipLevelCount;
+    TextureBaseClass::PoolType pool=texture->Get_Pool();
+
+    D3DPOOL d3dpool=(D3DPOOL)0;
+    switch(pool)
+    {
+    case TextureBaseClass::POOL_DEFAULT: d3dpool=D3DPOOL_DEFAULT; break;
+    case TextureBaseClass::POOL_MANAGED: d3dpool=D3DPOOL_MANAGED; break;
+    case TextureBaseClass::POOL_SYSTEMMEM: d3dpool=D3DPOOL_SYSTEMMEM; break;
+    default: WWASSERT(0);
+    }
+
+    texture->Poke_Texture
+    (
+        DX8Wrapper::_Create_DX8_Volume_Texture
+        (
+            width,
+            height,
+            depth,
+            format,
+            mip_level_count,
+            d3dpool
+        )
+    );
+
+    if (pool==TextureBaseClass::POOL_DEFAULT)
+    {
+        texture->Set_Dirty();
+        DX8TextureTrackerClass *track=new DX8TextureTrackerClass
+        (
+            width,
+            height,
+            format,
+            mip_level_count,
+            texture,
+            rendertarget
+        );
+        DX8TextureManagerClass::Add(track);
+    }
 }
 
 void Renderer::Set_Sorted_Texture_Array_Page(int page)

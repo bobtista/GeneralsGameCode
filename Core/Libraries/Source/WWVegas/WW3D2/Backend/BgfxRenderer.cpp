@@ -23,6 +23,7 @@
 
 #include "Backend/BgfxBackend.h"
 #include "Backend/BgfxBackendTypes.h"
+#include "Backend/BgfxTextureData.h"
 #include "FixedFunctionState.h"
 #include "RenderStateDefs.h"
 #include "WW3D2/dx8wrapper.h"
@@ -1415,15 +1416,6 @@ unsigned int Renderer::Set_Texture_Priority(TextureBaseClass * texture, unsigned
     return 0;
 }
 
-static bool Is_Block_Compressed_Texture_Format(WW3DFormat format)
-{
-    return format == WW3D_FORMAT_DXT1 ||
-        format == WW3D_FORMAT_DXT2 ||
-        format == WW3D_FORMAT_DXT3 ||
-        format == WW3D_FORMAT_DXT4 ||
-        format == WW3D_FORMAT_DXT5;
-}
-
 SurfaceClass * Renderer::Get_Texture_Surface_Level(const TextureClass * texture, unsigned int level)
 {
     const std::vector<TextureBaseClass::TextureMipSnapshot> & mips = texture->Get_CPU_Texture_Mips();
@@ -1431,7 +1423,7 @@ SurfaceClass * Renderer::Get_Texture_Surface_Level(const TextureClass * texture,
     {
         const TextureBaseClass::TextureMipSnapshot & mip = mips[level];
         if (mip.Format != WW3D_FORMAT_UNKNOWN &&
-            !Is_Block_Compressed_Texture_Format(mip.Format) &&
+            !BgfxIsBlockCompressedFormat(mip.Format) &&
             !mip.Data.empty() &&
             mip.Width != 0 &&
             mip.Height != 0 &&
@@ -1480,6 +1472,50 @@ unsigned Renderer::Get_Texture_Memory_Usage(const TextureClass * texture)
         size += mips[i].Data.size();
     }
     return size;
+}
+
+void Renderer::Create_Procedural_Texture(TextureClass * texture, bool render_target)
+{
+    if (!render_target)
+    {
+        std::vector<TextureBaseClass::TextureMipSnapshot> mips;
+        if (BgfxBuildBlankTextureMips(texture->Get_Width(), texture->Get_Height(), texture->Get_Texture_Format(), texture->MipLevelCount, mips))
+        {
+            texture->Set_CPU_Texture_Snapshot(std::move(mips));
+        }
+        else
+        {
+            WWASSERT_PRINT(false, "TextureClass(width,height): bgfx cannot create this procedural texture");
+        }
+    }
+}
+
+void Renderer::Create_Texture_From_Surface(TextureClass * texture, SurfaceClass * surface)
+{
+    const SurfaceClass::SurfaceImageData * surface_image = surface->Get_CPU_Surface_Image();
+    std::vector<TextureBaseClass::TextureMipSnapshot> mips;
+    if (surface_image != nullptr && BgfxBuildTextureMipsFromImage(*surface_image, texture->MipLevelCount, mips))
+    {
+        texture->Set_CPU_Texture_Snapshot(std::move(mips));
+    }
+    else
+    {
+        WWASSERT_PRINT(false, "TextureClass(SurfaceClass): bgfx surface has no CPU image");
+    }
+}
+
+void Renderer::Create_Depth_Texture(ZTextureClass * texture)
+{
+}
+
+void Renderer::Create_Cube_Texture(CubeTextureClass * texture, bool render_target)
+{
+    WWASSERT_PRINT(false, "Procedural cube and volume textures are not supported on bgfx");
+}
+
+void Renderer::Create_Volume_Texture(VolumeTextureClass * texture, unsigned int depth, bool render_target)
+{
+    WWASSERT_PRINT(false, "Procedural cube and volume textures are not supported on bgfx");
 }
 
 void Renderer::Set_Shader(const ShaderClass & shader)

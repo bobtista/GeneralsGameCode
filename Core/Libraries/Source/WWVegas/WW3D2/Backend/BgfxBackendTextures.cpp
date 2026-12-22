@@ -44,6 +44,8 @@
 
 #include "Backend/BgfxBackend.h"
 #include "Backend/BgfxBackendState.h"
+#include "Backend/BgfxTextureData.h"
+#include "bitmaphandler.h"
 #include "DXTUtils.h"
 #include "WWLib/GgcRuntimeFlags.h"
 
@@ -2825,4 +2827,219 @@ void BgfxSortedTextureArrayShutdown()
     }
     s_sortedPages.clear();
     s_sortedSlots.clear();
+}
+
+bool BgfxIsBlockCompressedFormat(WW3DFormat format)
+{
+    return format == WW3D_FORMAT_DXT1 ||
+        format == WW3D_FORMAT_DXT2 ||
+        format == WW3D_FORMAT_DXT3 ||
+        format == WW3D_FORMAT_DXT4 ||
+        format == WW3D_FORMAT_DXT5;
+}
+
+static unsigned Requested_Mip_Count(unsigned width, unsigned height, MipCountType mip_level_count)
+{
+    unsigned all_levels = 1;
+    unsigned size = std::max(width, height);
+    while (size > 1)
+    {
+        size >>= 1;
+        ++all_levels;
+    }
+    if (mip_level_count == MIP_LEVELS_ALL)
+    {
+        return all_levels;
+    }
+    return std::min(unsigned(mip_level_count), all_levels);
+}
+
+static bool Get_CPU_Mip_Layout(WW3DFormat format, unsigned width, unsigned height, unsigned &pitch, unsigned &rows)
+{
+    if (BgfxIsBlockCompressedFormat(format))
+    {
+        pitch = DXT_SurfacePitch(width, format == WW3D_FORMAT_DXT1 ? 8 : 16);
+        rows = DXT_SurfaceRows(height);
+        return true;
+    }
+    if (format == WW3D_FORMAT_UNKNOWN)
+    {
+        return false;
+    }
+    const unsigned bytes_per_pixel = ::Get_Bytes_Per_Pixel(format);
+    if (bytes_per_pixel == 0)
+    {
+        return false;
+    }
+    pitch = width * bytes_per_pixel;
+    rows = height;
+    return true;
+}
+
+bool BgfxBuildTextureMipsFromImage(
+    const SurfaceClass::SurfaceImageData &surface_image,
+    MipCountType mip_level_count,
+    std::vector<TextureBaseClass::TextureMipSnapshot> &mips)
+{
+    mips.clear();
+    if (surface_image.Format == WW3D_FORMAT_UNKNOWN ||
+        BgfxIsBlockCompressedFormat(surface_image.Format) ||
+        surface_image.Width == 0 ||
+        surface_image.Height == 0 ||
+        surface_image.Data.empty())
+    {
+        return false;
+    }
+
+    const unsigned bytes_per_pixel = ::Get_Bytes_Per_Pixel(surface_image.Format);
+    const unsigned base_row_size = surface_image.Width * bytes_per_pixel;
+    if (bytes_per_pixel == 0 || surface_image.Pitch < base_row_size)
+    {
+        return false;
+    }
+
+    const unsigned requested_levels = Requested_Mip_Count(surface_image.Width, surface_image.Height, mip_level_count);
+    mips.reserve(requested_levels);
+
+    TextureBaseClass::TextureMipSnapshot base_mip;
+    base_mip.Width = surface_image.Width;
+    base_mip.Height = surface_image.Height;
+    base_mip.Pitch = base_row_size;
+    base_mip.Format = surface_image.Format;
+    base_mip.Data.resize(size_t(base_row_size) * surface_image.Height);
+    for (unsigned y = 0; y < surface_image.Height; ++y)
+    {
+        memcpy(&base_mip.Data[y * base_mip.Pitch], &surface_image.Data[y * surface_image.Pitch], base_row_size);
+    }
+    mips.push_back(std::move(base_mip));
+
+    while (mips.size() < requested_levels)
+    {
+        const TextureBaseClass::TextureMipSnapshot &previous = mips.back();
+        if (previous.Width == 1 && previous.Height == 1)
+        {
+            break;
+        }
+
+        TextureBaseClass::TextureMipSnapshot mip;
+        mip.Width = std::max(1u, previous.Width / 2);
+        mip.Height = std::max(1u, previous.Height / 2);
+        mip.Pitch = mip.Width * bytes_per_pixel;
+        mip.Format = previous.Format;
+        mip.Data.resize(size_t(mip.Pitch) * mip.Height);
+
+        for (unsigned y = 0; y < mip.Height; ++y)
+        {
+            for (unsigned x = 0; x < mip.Width; ++x)
+            {
+                unsigned colors[4];
+                for (unsigned i = 0; i < 4; ++i)
+                {
+                    const unsigned px = std::min(x * 2 + (i & 1), previous.Width - 1);
+                    const unsigned py = std::min(y * 2 + (i >> 1), previous.Height - 1);
+                    BitmapHandlerClass::Read_B8G8R8A8(
+                        colors[i],
+                        &previous.Data[py * previous.Pitch + px * bytes_per_pixel],
+                        previous.Format,
+                        nullptr,
+                        0);
+                }
+                const unsigned combined = BitmapHandlerClass::Combine_A8R8G8B8(colors[0], colors[1], colors[2], colors[3]);
+                BitmapHandlerClass::Write_B8G8R8A8(&mip.Data[y * mip.Pitch + x * bytes_per_pixel], mip.Format, combined);
+            }
+        }
+
+        mips.push_back(std::move(mip));
+    }
+
+    return !mips.empty();
+}
+
+bool BgfxBuildBlankTextureMips(
+    unsigned width,
+    unsigned height,
+    WW3DFormat format,
+    MipCountType mip_level_count,
+    std::vector<TextureBaseClass::TextureMipSnapshot> &mips)
+{
+    mips.clear();
+    if (width == 0 || height == 0)
+    {
+        return false;
+    }
+
+    const unsigned requested_levels = Requested_Mip_Count(width, height, mip_level_count);
+    mips.reserve(requested_levels);
+
+    for (unsigned level = 0; level < requested_levels; ++level)
+    {
+        unsigned pitch = 0;
+        unsigned rows = 0;
+        if (!Get_CPU_Mip_Layout(format, width, height, pitch, rows))
+        {
+            mips.clear();
+            return false;
+        }
+
+        TextureBaseClass::TextureMipSnapshot mip;
+        mip.Width = width;
+        mip.Height = height;
+        mip.Pitch = pitch;
+        mip.Format = format;
+        mip.Data.assign(size_t(pitch) * rows, 0);
+        mips.push_back(std::move(mip));
+
+        if (width == 1 && height == 1)
+        {
+            break;
+        }
+        width = std::max(1u, width >> 1);
+        height = std::max(1u, height >> 1);
+    }
+
+    return !mips.empty();
+}
+
+static const unsigned kMissingImageWidth = 128;
+static const unsigned kMissingImageHeight = 128;
+
+void BgfxBuildMissingTextureMips(std::vector<TextureBaseClass::TextureMipSnapshot> &mips)
+{
+    const unsigned kMissingPixel = 0x7FFF00FF;
+    unsigned width = kMissingImageWidth;
+    unsigned height = kMissingImageHeight;
+    mips.clear();
+
+    while (width > 0 && height > 0)
+    {
+        TextureBaseClass::TextureMipSnapshot mip;
+        mip.Width = width;
+        mip.Height = height;
+        mip.Pitch = width * sizeof(kMissingPixel);
+        mip.Format = WW3D_FORMAT_A8R8G8B8;
+        mip.Data.resize(size_t(mip.Pitch) * height);
+
+        for (unsigned y = 0; y < height; ++y)
+        {
+            unsigned char *row = &mip.Data[size_t(mip.Pitch) * y];
+            for (unsigned x = 0; x < width; ++x)
+            {
+                memcpy(row + x * sizeof(kMissingPixel), &kMissingPixel, sizeof(kMissingPixel));
+            }
+        }
+
+        mips.push_back(std::move(mip));
+        if (width == 1 && height == 1)
+        {
+            break;
+        }
+        if (width > 1)
+        {
+            width >>= 1;
+        }
+        if (height > 1)
+        {
+            height >>= 1;
+        }
+    }
 }
