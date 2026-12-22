@@ -72,6 +72,8 @@ public:
 	bool Has_Backend_Resource() const { return m_backendHandle != kInvalidRenderResource; }
 	bool Is_Backend_Static_Eligible() const { return m_backendStaticEligible; }
 	void *Lock_CPU_Buffer_Data(unsigned byte_offset, unsigned size);
+	void Set_Backend_Resource(RenderResource handle) { m_backendHandle = handle; }
+	void Set_Backend_Static_Eligible(bool eligible) { m_backendStaticEligible = eligible; }
 #endif
 
 	void Add_Engine_Ref() const;
@@ -118,7 +120,6 @@ protected:
 	bool							CPUBufferValid;
 	bool							m_backendStaticEligible;
 	RenderResource				m_backendHandle;
-	void Set_Backend_Static_Eligible(bool eligible) { m_backendStaticEligible = eligible; }
 	void Update_CPU_Buffer_Data(unsigned byte_offset, const void * data, unsigned size);
 #endif
 };
@@ -204,6 +205,7 @@ public:
 	void Copy(unsigned short* indices,unsigned start_index,unsigned index_count);
 
 	IDirect3DIndexBuffer8* Get_DX8_Index_Buffer()	{ return index_buffer; }
+	void Set_DX8_Index_Buffer(IDirect3DIndexBuffer8* buffer)	{ index_buffer = buffer; }
 
 private:
 	IDirect3DIndexBuffer8*	index_buffer;		// actual dx8 index buffer

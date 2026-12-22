@@ -92,6 +92,8 @@ public:
 	bool Has_Backend_Resource() const { return m_backendHandle != kInvalidRenderResource; }
 	bool Is_Backend_Static_Eligible() const { return m_backendStaticEligible; }
 	void *Lock_CPU_Buffer_Data(unsigned byte_offset, unsigned size);
+	void Set_Backend_Resource(RenderResource handle) { m_backendHandle = handle; }
+	void Set_Backend_Static_Eligible(bool eligible) { m_backendStaticEligible = eligible; }
 #endif
 
 	void Add_Engine_Ref() const;
@@ -132,7 +134,6 @@ protected:
 	bool								CPUBufferValid;
 	bool								m_backendStaticEligible;
 	RenderResource					m_backendHandle;
-	void Set_Backend_Static_Eligible(bool eligible) { m_backendStaticEligible = eligible; }
 	void Update_CPU_Buffer_Data(unsigned byte_offset, const void * data, unsigned size);
 #endif
 };
@@ -250,6 +251,7 @@ public:
 	DX8VertexBufferClass(const Vector3* vertices, const Vector2* tex_coords, unsigned short VertexCount,UsageType usage=USAGE_DEFAULT);
 
 	IDirect3DVertexBuffer8* Get_DX8_Vertex_Buffer() { return VertexBuffer; }
+	void Set_DX8_Vertex_Buffer(IDirect3DVertexBuffer8* vertex_buffer) { VertexBuffer = vertex_buffer; }
 
 	void Copy(const Vector3* loc, unsigned first_vertex, unsigned count);
 	void Copy(const Vector3* loc, const Vector2* uv, unsigned first_vertex, unsigned count);

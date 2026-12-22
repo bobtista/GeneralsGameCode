@@ -2135,6 +2135,136 @@ RenderResource Renderer::Register_Index_Buffer_Resource(IndexBufferClass * ib)
     return kInvalidRenderResource;
 }
 
+void Renderer::Create_Vertex_Buffer(DX8VertexBufferClass * vb, unsigned int usage)
+{
+    unsigned usage_flags=
+        D3DUSAGE_WRITEONLY|
+        ((usage&DX8VertexBufferClass::USAGE_DYNAMIC) ? D3DUSAGE_DYNAMIC : 0)|
+        ((usage&DX8VertexBufferClass::USAGE_NPATCHES) ? D3DUSAGE_NPATCHES : 0)|
+        ((usage&DX8VertexBufferClass::USAGE_SOFTWAREPROCESSING) ? D3DUSAGE_SOFTWAREPROCESSING : 0);
+    // New Code
+    if (!Supports_Hardware_Transform_And_Lighting())
+    {
+        usage_flags|=D3DUSAGE_SOFTWAREPROCESSING;
+    }
+
+    IDirect3DVertexBuffer8 * vertex_buffer = nullptr;
+    HRESULT ret=DX8Wrapper::_Get_D3D_Device8()->CreateVertexBuffer(
+        vb->FVF_Info().Get_FVF_Size()*vb->Get_Vertex_Count(),
+        usage_flags,
+        vb->FVF_Info().Get_FVF(),
+        (usage&DX8VertexBufferClass::USAGE_DYNAMIC) ? D3DPOOL_DEFAULT : D3DPOOL_MANAGED,
+        &vertex_buffer);
+    if (SUCCEEDED(ret))
+    {
+        vb->Set_DX8_Vertex_Buffer(vertex_buffer);
+        return;
+    }
+
+    WWDEBUG_SAY(("Vertex buffer creation failed, trying to release assets..."));
+
+    // Vertex buffer creation failed, so try releasing least used textures and flushing the mesh cache.
+
+    // Free all textures that haven't been used in the last 5 seconds
+    TextureClass::Invalidate_Old_Unused_Textures(5000);
+
+    // Invalidate the mesh cache
+    WW3D::_Invalidate_Mesh_Cache();
+
+    //@todo: Find some way to invalidate the textures too
+    ret = DX8Wrapper::_Get_D3D_Device8()->ResourceManagerDiscardBytes(0);
+
+    // Try again...
+    ret=DX8Wrapper::_Get_D3D_Device8()->CreateVertexBuffer(
+        vb->FVF_Info().Get_FVF_Size()*vb->Get_Vertex_Count(),
+        usage_flags,
+        vb->FVF_Info().Get_FVF(),
+        (usage&DX8VertexBufferClass::USAGE_DYNAMIC) ? D3DPOOL_DEFAULT : D3DPOOL_MANAGED,
+        &vertex_buffer);
+    vb->Set_DX8_Vertex_Buffer(vertex_buffer);
+
+    if (SUCCEEDED(ret))
+    {
+        WWDEBUG_SAY(("...Vertex buffer creation successful"));
+    }
+
+    // If it still fails it is fatal
+    DX8_ErrorCode(ret);
+
+    /* Old Code
+    DX8CALL(CreateVertexBuffer(
+        FVF_Info().Get_FVF_Size()*VertexCount,
+        usage_flags,
+        FVF_Info().Get_FVF(),
+        (usage&USAGE_DYNAMIC) ? D3DPOOL_DEFAULT : D3DPOOL_MANAGED,
+        &VertexBuffer));
+    */
+}
+
+void Renderer::Release_Vertex_Buffer(DX8VertexBufferClass * vb)
+{
+    vb->Get_DX8_Vertex_Buffer()->Release();
+}
+
+void Renderer::Create_Index_Buffer(DX8IndexBufferClass * ib, unsigned int usage)
+{
+    unsigned usage_flags=
+        D3DUSAGE_WRITEONLY|
+        ((usage&DX8IndexBufferClass::USAGE_DYNAMIC) ? D3DUSAGE_DYNAMIC : 0)|
+        ((usage&DX8IndexBufferClass::USAGE_NPATCHES) ? D3DUSAGE_NPATCHES : 0)|
+        ((usage&DX8IndexBufferClass::USAGE_SOFTWAREPROCESSING) ? D3DUSAGE_SOFTWAREPROCESSING : 0);
+    if (!Supports_Hardware_Transform_And_Lighting())
+    {
+        usage_flags|=D3DUSAGE_SOFTWAREPROCESSING;
+    }
+
+    IDirect3DIndexBuffer8 * index_buffer = nullptr;
+    HRESULT ret=DX8Wrapper::_Get_D3D_Device8()->CreateIndexBuffer(
+        sizeof(WORD)*ib->Get_Index_Count(),
+        usage_flags,
+        D3DFMT_INDEX16,
+        (usage&DX8IndexBufferClass::USAGE_DYNAMIC) ? D3DPOOL_DEFAULT : D3DPOOL_MANAGED,
+        &index_buffer);
+
+    if (SUCCEEDED(ret))
+    {
+        ib->Set_DX8_Index_Buffer(index_buffer);
+        return;
+    }
+
+    WWDEBUG_SAY(("Index buffer creation failed, trying to release assets..."));
+
+    // Index buffer creation failed, so try releasing least used textures and flushing the mesh cache.
+
+    // Free all textures that haven't been used in the last 5 seconds
+    TextureClass::Invalidate_Old_Unused_Textures(5000);
+
+    // Invalidate the mesh cache
+    WW3D::_Invalidate_Mesh_Cache();
+
+    // Try again...
+    ret=DX8Wrapper::_Get_D3D_Device8()->CreateIndexBuffer(
+        sizeof(WORD)*ib->Get_Index_Count(),
+        usage_flags,
+        D3DFMT_INDEX16,
+        (usage&DX8IndexBufferClass::USAGE_DYNAMIC) ? D3DPOOL_DEFAULT : D3DPOOL_MANAGED,
+        &index_buffer);
+    ib->Set_DX8_Index_Buffer(index_buffer);
+
+    if (SUCCEEDED(ret))
+    {
+        WWDEBUG_SAY(("...Index buffer creation successful"));
+    }
+
+    // If it still fails it is fatal
+    DX8_ErrorCode(ret);
+}
+
+void Renderer::Release_Index_Buffer(DX8IndexBufferClass * ib)
+{
+    ib->Get_DX8_Index_Buffer()->Release();
+}
+
 void Renderer::Destroy_Resource(RenderResource resource)
 {
 }
