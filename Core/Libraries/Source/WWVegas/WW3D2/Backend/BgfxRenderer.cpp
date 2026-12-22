@@ -28,6 +28,7 @@
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/formconv.h"
 #include "WW3D2/surfaceclass.h"
+#include "WW3D2/texture.h"
 #include "WW3D2/vertmaterial.h"
 #include "WW3D2/ww3d.h"
 #include "WWMath/matrix3d.h"
@@ -1382,6 +1383,105 @@ bool Renderer::Requires_Legacy_Buffer_Resources()
     return BgfxBackend::Requires_Legacy_Buffer_Resources();
 }
 
+void Renderer::Release_Texture(TextureBaseClass * texture)
+{
+    texture->Release_Backend_Texture();
+}
+
+void Renderer::Invalidate_Texture(TextureBaseClass * texture)
+{
+    texture->Release_Backend_Texture();
+    texture->Release_CPU_Texture_Mips();
+    texture->IsMissingTexture = false;
+}
+
+bool Renderer::Has_Texture_Data(TextureBaseClass * texture)
+{
+    return texture->Has_CPU_Texture_Mips();
+}
+
+bool Renderer::Is_Missing_Texture(TextureBaseClass * texture)
+{
+    return texture->IsMissingTexture;
+}
+
+unsigned int Renderer::Get_Texture_Priority(TextureBaseClass * texture)
+{
+    return 0;
+}
+
+unsigned int Renderer::Set_Texture_Priority(TextureBaseClass * texture, unsigned int priority)
+{
+    return 0;
+}
+
+static bool Is_Block_Compressed_Texture_Format(WW3DFormat format)
+{
+    return format == WW3D_FORMAT_DXT1 ||
+        format == WW3D_FORMAT_DXT2 ||
+        format == WW3D_FORMAT_DXT3 ||
+        format == WW3D_FORMAT_DXT4 ||
+        format == WW3D_FORMAT_DXT5;
+}
+
+SurfaceClass * Renderer::Get_Texture_Surface_Level(const TextureClass * texture, unsigned int level)
+{
+    const std::vector<TextureBaseClass::TextureMipSnapshot> & mips = texture->Get_CPU_Texture_Mips();
+    if (level < mips.size())
+    {
+        const TextureBaseClass::TextureMipSnapshot & mip = mips[level];
+        if (mip.Format != WW3D_FORMAT_UNKNOWN &&
+            !Is_Block_Compressed_Texture_Format(mip.Format) &&
+            !mip.Data.empty() &&
+            mip.Width != 0 &&
+            mip.Height != 0 &&
+            mip.Pitch >= mip.Width * ::Get_Bytes_Per_Pixel(mip.Format) &&
+            mip.Data.size() >= size_t(mip.Pitch) * mip.Height)
+        {
+            SurfaceClass::SurfaceImageData image;
+            image.Format = mip.Format;
+            image.Width = mip.Width;
+            image.Height = mip.Height;
+            image.Pitch = mip.Pitch;
+            image.Data = mip.Data;
+            SurfaceClass * surface = new SurfaceClass(image);
+            surface->Attach_Texture_Level_Owner(const_cast<TextureClass *>(texture), level);
+            return surface;
+        }
+    }
+    WWASSERT_PRINT(0, "Get_Surface_Level: bgfx texture has no CPU level");
+    return nullptr;
+}
+
+bool Renderer::Get_Texture_Level_Description(const TextureClass * texture, unsigned int level, WW3DFormat & format, unsigned int & width, unsigned int & height)
+{
+    const std::vector<TextureBaseClass::TextureMipSnapshot> & mips = texture->Get_CPU_Texture_Mips();
+    if (level < mips.size())
+    {
+        format = mips[level].Format;
+        width = mips[level].Width;
+        height = mips[level].Height;
+    }
+    else
+    {
+        format = WW3D_FORMAT_UNKNOWN;
+        width = 0;
+        height = 0;
+    }
+    return true;
+}
+
+unsigned Renderer::Get_Texture_Memory_Usage(const TextureClass * texture)
+{
+    int size = 0;
+    const std::vector<TextureBaseClass::TextureMipSnapshot> & mips = texture->Get_CPU_Texture_Mips();
+    for (unsigned i = 0; i < mips.size(); ++i)
+    {
+        size += mips[i].Data.size();
+    }
+    return size;
+}
+
 void Renderer::Set_Shader(const ShaderClass & shader)
 {
     BgfxBackend::Set_Shader(shader);
@@ -1417,6 +1517,11 @@ void Renderer::Bind_Texture_Immediate(unsigned int stage, TextureBaseClass * tex
 void Renderer::Bind_Texture_Raw(unsigned int stage, TextureBaseClass * texture)
 {
     BgfxBackend::Bind_Texture_Immediate(stage, texture);
+}
+
+void Renderer::Bind_Depth_Texture(unsigned int stage, ZTextureClass * texture)
+{
+    BgfxBackend::Bind_Texture_Immediate(stage, nullptr);
 }
 
 void Renderer::Apply_Render_State_Changes()

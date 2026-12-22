@@ -188,4 +188,5 @@ class SurfaceClass : public RefCountClass
 		unsigned TextureOwnerLevel;
 #endif
 	friend class TextureClass;
+	friend class Renderer;
 };

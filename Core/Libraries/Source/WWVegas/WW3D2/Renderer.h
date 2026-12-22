@@ -268,6 +268,15 @@ public:
     static void Release_Index_Buffer(DX8IndexBufferClass * ib);
     static void Destroy_Resource(RenderResource resource);
     static bool Requires_Legacy_Buffer_Resources();
+    static void Release_Texture(TextureBaseClass * texture);
+    static void Invalidate_Texture(TextureBaseClass * texture);
+    static bool Has_Texture_Data(TextureBaseClass * texture);
+    static bool Is_Missing_Texture(TextureBaseClass * texture);
+    static unsigned int Get_Texture_Priority(TextureBaseClass * texture);
+    static unsigned int Set_Texture_Priority(TextureBaseClass * texture, unsigned int priority);
+    static SurfaceClass * Get_Texture_Surface_Level(const TextureClass * texture, unsigned int level);
+    static bool Get_Texture_Level_Description(const TextureClass * texture, unsigned int level, WW3DFormat & format, unsigned int & width, unsigned int & height);
+    static unsigned Get_Texture_Memory_Usage(const TextureClass * texture);
 
     static void Set_Shader(const ShaderClass & shader);
     static void Set_Material(const VertexMaterialClass * material);
@@ -276,6 +285,7 @@ public:
     static void Set_Texture(unsigned stage, TextureBaseClass * texture);
     static void Bind_Texture_Immediate(unsigned int stage, TextureBaseClass * texture);
     static void Bind_Texture_Raw(unsigned int stage, TextureBaseClass * texture);
+    static void Bind_Depth_Texture(unsigned int stage, ZTextureClass * texture);
     static void Apply_Render_State_Changes();
     static void Apply_Sorted_Batch_State(const RenderSortedBatchState & state);
     static void Capture_Legacy_Render_State_For_Sorted_Draw(RenderStateStruct & state);

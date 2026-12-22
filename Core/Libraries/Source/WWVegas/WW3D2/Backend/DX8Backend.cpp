@@ -30,6 +30,7 @@
 #include "Lib/BaseType.h"
 #include "dx8fvf.h"
 #include "texture.h"
+#include "missingtexture.h"
 #include "WWMath/matrix4.h"
 #include "WWMath/matrix3d.h"
 #include "WW3D2/light.h"
@@ -1493,6 +1494,11 @@ void Renderer::Bind_Texture_Raw(unsigned int stage, TextureBaseClass * texture)
     DX8Wrapper::_Get_D3D_Device8()->SetTexture(stage, raw);
 }
 
+void Renderer::Bind_Depth_Texture(unsigned int stage, ZTextureClass * texture)
+{
+    DX8Wrapper::Set_DX8_Texture(stage, texture->Peek_D3D_Base_Texture());
+}
+
 void Renderer::Set_Normalize_Normals(bool enable)
 {
     DX8Wrapper::Set_DX8_Render_State(D3DRS_NORMALIZENORMALS, enable ? TRUE : FALSE);
@@ -2272,6 +2278,96 @@ void Renderer::Destroy_Resource(RenderResource resource)
 bool Renderer::Requires_Legacy_Buffer_Resources()
 {
     return true;
+}
+
+void Renderer::Release_Texture(TextureBaseClass * texture)
+{
+}
+
+void Renderer::Invalidate_Texture(TextureBaseClass * texture)
+{
+}
+
+bool Renderer::Has_Texture_Data(TextureBaseClass * texture)
+{
+    return texture->Peek_D3D_Base_Texture() != nullptr;
+}
+
+bool Renderer::Is_Missing_Texture(TextureBaseClass * texture)
+{
+    bool flag = false;
+    IDirect3DBaseTexture8 *missing_texture = MissingTexture::_Get_Missing_Texture();
+
+    if (texture->D3DTexture == missing_texture)
+    {
+        flag = true;
+    }
+
+    if (missing_texture)
+    {
+        missing_texture->Release();
+    }
+
+    return flag;
+}
+
+unsigned int Renderer::Get_Texture_Priority(TextureBaseClass * texture)
+{
+    if (!texture->D3DTexture)
+    {
+        WWASSERT_PRINT(0, "Get_Priority: D3DTexture is null!");
+        return 0;
+    }
+
+    return texture->D3DTexture->GetPriority();
+}
+
+unsigned int Renderer::Set_Texture_Priority(TextureBaseClass * texture, unsigned int priority)
+{
+    if (!texture->D3DTexture)
+    {
+        WWASSERT_PRINT(0, "Set_Priority: D3DTexture is null!");
+        return 0;
+    }
+
+    return texture->D3DTexture->SetPriority(priority);
+}
+
+SurfaceClass * Renderer::Get_Texture_Surface_Level(const TextureClass * texture, unsigned int level)
+{
+    if (!texture->Peek_D3D_Texture())
+    {
+        WWASSERT_PRINT(0, "Get_Surface_Level: D3DTexture is null!");
+        return nullptr;
+    }
+
+    IDirect3DSurface8 *d3d_surface = nullptr;
+    DX8_ErrorCode(texture->Peek_D3D_Texture()->GetSurfaceLevel(level, &d3d_surface));
+    SurfaceClass *surface = new SurfaceClass(d3d_surface);
+    d3d_surface->Release();
+
+    return surface;
+}
+
+bool Renderer::Get_Texture_Level_Description(const TextureClass * texture, unsigned int level, WW3DFormat & format, unsigned int & width, unsigned int & height)
+{
+    return false;
+}
+
+unsigned Renderer::Get_Texture_Memory_Usage(const TextureClass * texture)
+{
+    int size=0;
+    if (!texture->Peek_D3D_Texture())
+    {
+        return 0;
+    }
+    for (unsigned i=0;i<texture->Peek_D3D_Texture()->GetLevelCount();++i)
+    {
+        D3DSURFACE_DESC desc;
+        DX8_ErrorCode(texture->Peek_D3D_Texture()->GetLevelDesc(i,&desc));
+        size+=desc.Size;
+    }
+    return size;
 }
 
 void Renderer::Set_Sorted_Texture_Array_Page(int page)
