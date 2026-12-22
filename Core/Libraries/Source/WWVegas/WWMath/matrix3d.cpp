@@ -48,7 +48,7 @@
 
 #include "WWLib/win.h"
 #include "legacyd3dmatrix.h"
-#if defined(GGC_RENDER_BACKEND_BGFX)
+#if !defined(GGC_HAS_D3DX)
 struct D3DXMATRIX : public D3DMATRIX {};
 #else
 #include <d3dx8math.h>
