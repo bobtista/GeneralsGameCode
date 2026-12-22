@@ -257,7 +257,6 @@ if(GGC_RENDER_BACKEND STREQUAL "bgfx")
         Backend/BgfxBackendTextures.cpp
         Backend/BgfxFvfCompat.h
         Backend/BgfxSettings.cpp
-        D3DXMathBgfx.cpp
         Backend/RenderBackendWater.h
         Backend/RenderBackendWater.cpp
         BgfxRenderProfile.h
