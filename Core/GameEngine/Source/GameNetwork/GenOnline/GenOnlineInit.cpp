@@ -2392,6 +2392,36 @@ std::string GenOnlineServicesManager::GetSentryStatus()
 #endif
 }
 
+void GenOnlineServicesManager::TagRenderBackend()
+{
+	GenOnlineRenderBackend running = Settings.Render_RunningBackend();
+	const bool bgfxFallback = Settings.Render_Backend() == GenOnlineRenderBackend::Bgfx && Settings.Render_Backend_Available(GenOnlineRenderBackend::Bgfx) && running != GenOnlineRenderBackend::Bgfx;
+	const bool d3d8Fallback = running == GenOnlineRenderBackend::D3D9Ex && Renderer::Is_Present_D3D8_Fallback();
+	if (d3d8Fallback)
+	{
+		running = GenOnlineRenderBackend::D3D8;
+	}
+	const char* fallback = "none";
+	if (bgfxFallback)
+	{
+		fallback = d3d8Fallback ? "bgfx_d3d9ex_d3d8" : "bgfx_d3d9ex";
+	}
+	else if (d3d8Fallback)
+	{
+		fallback = "d3d9ex_d3d8";
+	}
+	NetworkLog(ELogVerbosity::LOG_RELEASE, "[Session] Render backend: %s, fallback: %s", GenOnlineRenderBackends::Name(running), fallback);
+
+	if (!IsSentryActive())
+	{
+		return;
+	}
+#if !defined(__EMSCRIPTEN__)
+	sentry_set_tag("render_backend", GenOnlineRenderBackends::Name(running));
+	sentry_set_tag("render_fallback", fallback);
+#endif
+}
+
 void GenOnlineServicesManager::LogDisplayAdapter()
 {
 	RenderAdapterIdentifier adapter;

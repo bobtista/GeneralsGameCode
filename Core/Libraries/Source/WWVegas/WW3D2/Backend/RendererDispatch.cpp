@@ -37,6 +37,42 @@ RenderBackend * Renderer_Bgfx_Backend()
     return &BgfxInstance;
 }
 
+bool Renderer_Bgfx_Preflight()
+{
+#if defined(_WIN32) && defined(GGC_BGFX_RENDERER_DX11)
+    // bgfx loads Direct3D 11 at runtime as well, so the check links no Direct3D 11 library and keeps the module loaded.
+    HMODULE module = ::LoadLibraryA("d3d11.dll");
+    if (module == nullptr)
+    {
+        return false;
+    }
+    typedef HRESULT (WINAPI * CreateDeviceFunction)(void * adapter, int driver_type, HMODULE software, UINT flags, const int * feature_levels, UINT feature_level_count, UINT sdk_version, IUnknown ** device, int * feature_level, IUnknown ** context);
+    CreateDeviceFunction create_device = reinterpret_cast<CreateDeviceFunction>(::GetProcAddress(module, "D3D11CreateDevice"));
+    if (create_device == nullptr)
+    {
+        return false;
+    }
+    // The bgfx shaders are shader model 5, which needs a hardware device of feature level 11_0.
+    const int feature_level_11_0 = 0xb000;
+    const int driver_type_hardware = 1;
+    const UINT sdk_version = 7;
+    IUnknown * device = nullptr;
+    IUnknown * context = nullptr;
+    const HRESULT result = create_device(nullptr, driver_type_hardware, nullptr, 0, &feature_level_11_0, 1, sdk_version, &device, nullptr, &context);
+    if (context != nullptr)
+    {
+        context->Release();
+    }
+    if (device != nullptr)
+    {
+        device->Release();
+    }
+    return SUCCEEDED(result) && device != nullptr;
+#else
+    return true;
+#endif
+}
+
 RenderBackend * Renderer_Active_Backend()
 {
     return ActiveBackend;

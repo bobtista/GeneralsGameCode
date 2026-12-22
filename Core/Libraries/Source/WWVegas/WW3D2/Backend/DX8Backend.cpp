@@ -2611,6 +2611,15 @@ void DX8_RENDERER::Set_Present_MSAA_Level(unsigned int level)
 #endif
 }
 
+bool DX8_RENDERER::Is_Present_D3D8_Fallback()
+{
+#if defined(GENONLINE)
+    return DX8Wrapper::Is_GenOnline_D3D8_Fallback();
+#else
+    return false;
+#endif
+}
+
 bool DX8_RENDERER::Supports_Windowed_Gamma()
 {
 #if defined(GENONLINE)

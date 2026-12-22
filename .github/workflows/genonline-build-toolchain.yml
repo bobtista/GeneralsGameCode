@@ -169,8 +169,8 @@ jobs:
           # The game sources compile only with their force-included precompiled header, so ccache must accept PCH users.
           "CCACHE_SLOPPINESS=pch_defines,time_macros" >> $env:GITHUB_ENV
           # Bound each game/preset cache to limit storage across the build matrix.
-          # The bgfx presets compile about 2400 files, which overflow 500M and evict the entries the next build needs.
-          "CCACHE_MAXSIZE=${{ contains(inputs.preset, 'bgfx') && '1200M' || '500M' }}" >> $env:GITHUB_ENV
+          # The bgfx and multi presets compile about 2400 files, which overflow 500M and evict the entries the next build needs.
+          "CCACHE_MAXSIZE=${{ (contains(inputs.preset, 'bgfx') || contains(inputs.preset, 'multi')) && '1200M' || '500M' }}" >> $env:GITHUB_ENV
           "toolchain=$($env:VCToolsVersion ?? 'VC6SP6')" >> $env:GITHUB_OUTPUT
 
       - name: Restore MSVC Compilation Cache
