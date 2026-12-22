@@ -50,7 +50,7 @@
 #include <random>
 #include <algorithm>
 
-#if defined(_WIN32) && !defined(GGC_RENDER_BACKEND_BGFX)
+#if defined(_WIN32) && defined(GGC_HAS_D3D8)
 extern "C"
 {
 	__declspec(dllexport) DWORD NvOptimusEnablement = 0x00000001;
@@ -1651,19 +1651,8 @@ void GenOnlineServicesManager::StartScreenshotWorker(bool bResizeForTransmit, st
 	}
 }
 
-void GenOnlineServicesManager::CaptureScreenshot(bool bResizeForTransmit, std::function<void(std::vector<unsigned char>)> cbOnDataAvailable)
+void GenOnlineServicesManager::CaptureScreenshotPixels(bool bResizeForTransmit, std::function<void(std::vector<unsigned char>)> cbOnDataAvailable)
 {
-	CHECK_MAIN_THREAD;
-
-	bool bSucceeded = false;
-
-	// no callback, nothing to do, early out
-	if (cbOnDataAvailable == nullptr)
-	{
-		return;
-	}
-
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	// GenOnline @bugfix bobtista 13/12/2026 bgfx reads the back buffer back a frame or two later, and the pixels go to the same worker as the D3D capture.
 	struct PendingCapture
 	{
@@ -1700,8 +1689,26 @@ void GenOnlineServicesManager::CaptureScreenshot(bool bResizeForTransmit, std::f
 	delete pPending;
 	NetworkLog(ELogVerbosity::LOG_RELEASE, "[Screenshot] The bgfx renderer refused the capture, so the probe reports a failed capture");
 	StartScreenshotWorker(bResizeForTransmit, cbOnDataAvailable, 0, 0, 0, GenOnlineMatchUploads::SurfacePixelFormat::BGRX8888, std::vector<uint8_t>());
-	return;
-#else
+}
+
+void GenOnlineServicesManager::CaptureScreenshot(bool bResizeForTransmit, std::function<void(std::vector<unsigned char>)> cbOnDataAvailable)
+{
+	CHECK_MAIN_THREAD;
+
+	bool bSucceeded = false;
+
+	// no callback, nothing to do, early out
+	if (cbOnDataAvailable == nullptr)
+	{
+		return;
+	}
+
+	if (Renderer::Supports_Screen_Shot_Pixels())
+	{
+		CaptureScreenshotPixels(bResizeForTransmit, cbOnDataAvailable);
+		return;
+	}
+
 	IDirect3DDevice8* device = DX8Wrapper::_Get_D3D_Device8();
 	IDirect3DSurface8* backBuffer = nullptr;
 	IDirect3DSurface8* copy = nullptr;
@@ -1766,7 +1773,6 @@ void GenOnlineServicesManager::CaptureScreenshot(bool bResizeForTransmit, std::f
 	{
 		backBuffer->Release();
 	}
-#endif
 
 	// callback if failed
 	if (!bSucceeded)
@@ -2387,23 +2393,24 @@ std::string GenOnlineServicesManager::GetSentryStatus()
 
 void GenOnlineServicesManager::LogDisplayAdapter()
 {
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	// TODO: Log the bgfx renderer, vendor and device ids from bgfx::getCaps.
-	NetworkLog(ELogVerbosity::LOG_RELEASE, "[Session] GPU: bgfx renderer");
-#else
-	const D3DADAPTER_IDENTIFIER8& adapter = DX8Wrapper::Get_Current_Adapter_Identifier();
-	if (adapter.Description[0] == '\0')
+	RenderAdapterIdentifier adapter;
+	if (!Renderer::Get_Adapter_Identifier(adapter))
+	{
+		// TODO: Log the bgfx renderer, vendor and device ids from bgfx::getCaps.
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Session] GPU: bgfx renderer");
+		return;
+	}
+	if (adapter.description[0] == '\0')
 	{
 		NetworkLog(ELogVerbosity::LOG_RELEASE, "[Session] GPU: no D3D8 adapter (headless or no device)");
 		return;
 	}
 
-	const DWORD driverHigh = static_cast<DWORD>(adapter.DriverVersion.HighPart);
-	const DWORD driverLow = adapter.DriverVersion.LowPart;
-	NetworkLog(ELogVerbosity::LOG_RELEASE, "[Session] GPU: %.512s (vendor 0x%04lX, device 0x%04lX)", adapter.Description, static_cast<unsigned long>(adapter.VendorId), static_cast<unsigned long>(adapter.DeviceId));
-	NetworkLog(ELogVerbosity::LOG_RELEASE, "[Session] GPU driver: %.512s version %u.%u.%u.%u", adapter.Driver,
+	const DWORD driverHigh = static_cast<DWORD>(adapter.driver_version >> 32);
+	const DWORD driverLow = static_cast<DWORD>(adapter.driver_version);
+	NetworkLog(ELogVerbosity::LOG_RELEASE, "[Session] GPU: %.512s (vendor 0x%04lX, device 0x%04lX)", adapter.description, static_cast<unsigned long>(adapter.vendor_id), static_cast<unsigned long>(adapter.device_id));
+	NetworkLog(ELogVerbosity::LOG_RELEASE, "[Session] GPU driver: %.512s version %u.%u.%u.%u", adapter.driver,
 		static_cast<unsigned int>(HIWORD(driverHigh)), static_cast<unsigned int>(LOWORD(driverHigh)), static_cast<unsigned int>(HIWORD(driverLow)), static_cast<unsigned int>(LOWORD(driverLow)));
-#endif
 }
 
 

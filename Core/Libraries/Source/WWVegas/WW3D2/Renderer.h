@@ -547,4 +547,12 @@ public:
     static void Set_Legacy_Texture_Stage_State(unsigned stage, unsigned state, unsigned value);
     static void Set_Legacy_Transform(unsigned transform, const _D3DMATRIX & m);
     static void Get_Legacy_Transform(unsigned transform, _D3DMATRIX & m);
+
+    static bool Supports_Superweapon_Lighting();
+    static bool Supports_Sun_Shadow_Map();
+    static bool Supports_Scene_Post_Process();
+    static bool Supports_Anisotropy_Level();
+    static bool Supports_Screen_Shot_Pixels();
+    static bool Needs_Planar_Particles_On_Water_Surface();
+    static bool Get_Adapter_Identifier(RenderAdapterIdentifier & adapter);
 };

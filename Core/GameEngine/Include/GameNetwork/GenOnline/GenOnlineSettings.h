@@ -98,8 +98,8 @@ public:
 	static bool Render_Backend_Available(GenOnlineRenderBackend backend) { return GenOnlineRenderBackends::Available(backend); }
 	// launcher.relaunch comes only from a settings overlay and is never saved.
 	bool Launcher_Relaunch() const { return m_Launcher_Relaunch; }
-	// True when a D3D8 engine build runs the linked D3D9Ex translation layer and false for the system d3d8.dll.
-	bool Render_UseD3D9Ex() const { return Render_RunningBackend() != GenOnlineRenderBackend::D3D8; }
+	// True when the D3D8 engine runs the linked D3D9Ex translation layer, and false for the system d3d8.dll and for bgfx.
+	bool Render_UseD3D9Ex() const { return Render_RunningBackend() == GenOnlineRenderBackend::D3D9Ex; }
 	// render.fullscreen_mode is "borderless" for a borderless window over the monitor or "exclusive", and only the D3D9Ex backend has borderless.
 	bool Render_UseBorderless() const { return m_Render_FullscreenMode != "exclusive"; }
 	void Render_SetBorderless(bool borderless) { m_Render_FullscreenMode = borderless ? "borderless" : "exclusive"; }

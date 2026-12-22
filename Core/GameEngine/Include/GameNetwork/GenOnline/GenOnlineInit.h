@@ -826,6 +826,7 @@ public:
 	void NoteMatchStarted(uint64_t matchID) { m_matchLoadedPendingID = matchID; }
 
 private:
+	static void CaptureScreenshotPixels(bool bResizeForTransmit, std::function<void(std::vector<unsigned char>)> cbOnDataAvailable);
 	static void StartScreenshotWorker(bool bResizeForTransmit, std::function<void(std::vector<unsigned char>)> cbOnDataAvailable,
 		int width, int height, int pitch, GenOnlineMatchUploads::SurfacePixelFormat pixelFormat, std::vector<uint8_t> pixelData);
 

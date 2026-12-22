@@ -51,6 +51,7 @@
 #include "GameNetwork/GenOnline/GenOnlineRelaunch.h"
 #include "GameNetwork/GenOnline/ServiceConnectionPolicy.h"
 #include "GameNetwork/GenOnline/ProxyLogin.h"
+#include "WW3D2/Renderer.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -820,24 +821,24 @@ static const int optionTextureFilterScale = 100;
 static std::vector<int> optionTextureFilterValues()
 {
 	const int anisotropic = TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC * optionTextureFilterScale;
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	return { TextureFilterClass::TEXTURE_FILTER_BILINEAR * optionTextureFilterScale, TextureFilterClass::TEXTURE_FILTER_TRILINEAR * optionTextureFilterScale, anisotropic };
-#else
+	if (!Renderer::Supports_Anisotropy_Level())
+	{
+		return { TextureFilterClass::TEXTURE_FILTER_BILINEAR * optionTextureFilterScale, TextureFilterClass::TEXTURE_FILTER_TRILINEAR * optionTextureFilterScale, anisotropic };
+	}
 	return { TextureFilterClass::TEXTURE_FILTER_BILINEAR * optionTextureFilterScale, TextureFilterClass::TEXTURE_FILTER_TRILINEAR * optionTextureFilterScale,
 		anisotropic + TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_2X, anisotropic + TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_4X,
 		anisotropic + TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_8X, anisotropic + TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_16X };
-#endif
 }
 
 static int optionTextureFilterSaved(const OptionPreferences &pref)
 {
 	const int mode = pref.getTextureFilterMode();
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	return mode * optionTextureFilterScale;
-#else
+	if (!Renderer::Supports_Anisotropy_Level())
+	{
+		return mode * optionTextureFilterScale;
+	}
 	const int level = mode == TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC ? static_cast<int>(pref.getTextureAnisotropyLevel()) : 0;
 	return mode * optionTextureFilterScale + level;
-#endif
 }
 
 static std::wstring optionTextureFilterName(int value)
@@ -890,7 +891,6 @@ static Bool optionChecked(const std::string &name, Bool fallback)
 	return check != nullptr ? GadgetCheckBoxIsChecked(check) : fallback;
 }
 
-#if !(defined(GGC_RENDER_BACKEND_BGFX) && RTS_ZEROHOUR)
 // The windows under a hidden row move up into its place.
 static void optionRowCollapse(const char *row, const char *rowAbove)
 {
@@ -917,12 +917,16 @@ static void optionRowCollapse(const char *row, const char *rowAbove)
 		}
 	}
 }
-#endif
 
 // Only the bgfx renderer of Zero Hour draws the superweapon effects and the sun shadows, so other builds hide their rows.
 static void optionLightingShow()
 {
-#if !(defined(GGC_RENDER_BACKEND_BGFX) && RTS_ZEROHOUR)
+#if RTS_ZEROHOUR
+	if (Renderer::Supports_Superweapon_Lighting() && Renderer::Supports_Sun_Shadow_Map())
+	{
+		return;
+	}
+#endif
 	GameWindow *sunShadows = optionControl("CheckSunShadowsLabel");
 	if (sunShadows == nullptr || sunShadows->winIsHidden())
 	{
@@ -936,7 +940,6 @@ static void optionLightingShow()
 		}
 	}
 	optionRowCollapse("CheckSunShadowsLabel", "Check2DShadowsLabel");
-#endif
 }
 
 // Sun shadows replace the 3D and 2D shadows, so their toggles are disabled while it is on and keep their values.
@@ -956,7 +959,12 @@ static void optionShadowChecksEnable()
 // Only the bgfx renderer of Zero Hour has the FXAA and sharpen passes, so other builds hide their rows.
 static void optionPostEffectsShow()
 {
-#if !(defined(GGC_RENDER_BACKEND_BGFX) && RTS_ZEROHOUR)
+#if RTS_ZEROHOUR
+	if (Renderer::Supports_Scene_Post_Process())
+	{
+		return;
+	}
+#endif
 	for (const char *name : { "CheckFxaaLabel", "CheckFxaa", "CheckSharpenLabel", "CheckSharpen" })
 	{
 		if (GameWindow *window = optionControl(name))
@@ -964,7 +972,6 @@ static void optionPostEffectsShow()
 			window->winHide(TRUE);
 		}
 	}
-#endif
 }
 
 // A slider shows a value clamped to its range. The value from the file is kept unless the player moves the slider.
@@ -1674,12 +1681,10 @@ static void optionTextureFilterApply(OptionPreferences &pref, int value)
 {
 	const int mode = value / optionTextureFilterScale;
 	int level = value % optionTextureFilterScale;
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	if (mode == TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC)
+	if (!Renderer::Supports_Anisotropy_Level() && mode == TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC)
 	{
 		level = TextureFilterClass::TEXTURE_FILTER_ANISOTROPIC_16X;
 	}
-#endif
 	if (mode < TextureFilterClass::TEXTURE_FILTER_NONE || mode >= TextureFilterClass::TEXTURE_FILTER_COUNT)
 	{
 		return;
@@ -1891,12 +1896,7 @@ static void optionTipShow(const char *control, const char *key, const wchar_t *t
 static void optionDisplayTipsShow()
 {
 	GenOnlineSettings &settings = GenOnlineServicesManager::Settings;
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	// GenOnline @bugfix bobtista 13/12/2026 The flip model hints describe D3D9Ex, which a bgfx build does not use.
-	const Bool useD3D9Ex = FALSE;
-#else
 	const Bool useD3D9Ex = settings.Render_UseD3D9Ex();
-#endif
 	if (!useD3D9Ex)
 	{
 		return;

@@ -13,6 +13,18 @@ namespace GenOnlineRenderBackends
 {
 	constexpr GenOnlineRenderBackend Default = GenOnlineRenderBackend::D3D9Ex;
 
+	// A build with the D3D8 runtime runs D3D8 and the D3D9Ex translation layer over it.
+#if defined(GGC_HAS_D3D8)
+	constexpr bool HasD3D8 = true;
+#else
+	constexpr bool HasD3D8 = false;
+#endif
+#if defined(GGC_RENDER_BACKEND_BGFX)
+	constexpr bool HasBgfx = true;
+#else
+	constexpr bool HasBgfx = false;
+#endif
+
 	inline const char* Name(GenOnlineRenderBackend backend)
 	{
 		switch (backend)
@@ -44,11 +56,15 @@ namespace GenOnlineRenderBackends
 	// Whether this exe has the backend compiled in.
 	inline bool Available(GenOnlineRenderBackend backend)
 	{
-#if defined(GGC_RENDER_BACKEND_BGFX)
-		return backend == GenOnlineRenderBackend::Bgfx;
-#else
-		return backend == GenOnlineRenderBackend::D3D9Ex || backend == GenOnlineRenderBackend::D3D8;
-#endif
+		switch (backend)
+		{
+		case GenOnlineRenderBackend::D3D9Ex:
+		case GenOnlineRenderBackend::D3D8:
+			return HasD3D8;
+		case GenOnlineRenderBackend::Bgfx:
+			return HasBgfx;
+		}
+		return false;
 	}
 
 	// The backend this exe runs for a stored value, which is the stored one when the exe has it.
@@ -58,10 +74,6 @@ namespace GenOnlineRenderBackends
 		{
 			return stored;
 		}
-#if defined(GGC_RENDER_BACKEND_BGFX)
-		return GenOnlineRenderBackend::Bgfx;
-#else
-		return GenOnlineRenderBackend::D3D9Ex;
-#endif
+		return Available(Default) ? Default : GenOnlineRenderBackend::Bgfx;
 	}
 }
