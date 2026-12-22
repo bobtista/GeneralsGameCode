@@ -673,7 +673,7 @@ bool TextureLoader::Load_Surface_Image_Immediate(
 
 	if (!loaded || src_format==WW3D_FORMAT_UNKNOWN)
 	{
-		std::vector<TextureBaseClass::TextureMipSnapshot> mips;
+		std::vector<BgfxTextureMip> mips;
 		BgfxBuildMissingTextureMips(mips);
 		image.Format = mips[0].Format;
 		image.Width = mips[0].Width;

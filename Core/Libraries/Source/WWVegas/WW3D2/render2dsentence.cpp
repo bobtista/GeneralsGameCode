@@ -552,26 +552,27 @@ Render2DSentenceClass::Build_Textures ()
 		Renderer::Copy_Surface (texture_surface, curr_surface, desc.Width, desc.Height);
 		REF_PTR_RELEASE (texture_surface);
 #else
-		TextureClass::MutableTextureMipView mip = new_texture->Begin_Mip_Write(0);
+		RenderTextureLevel mip;
+		const bool locked = Renderer::Lock_Texture_Level(new_texture, 0, mip);
 		const unsigned bytes_per_pixel = ::Get_Bytes_Per_Pixel(desc.Format);
-		if (mip.Is_Valid() && bytes_per_pixel != 0) {
+		if (locked && bytes_per_pixel != 0) {
 			int source_pitch = 0;
 			const unsigned char *source_bits = static_cast<const unsigned char *>(curr_surface->Lock(&source_pitch));
 			if (source_bits != nullptr && source_pitch > 0) {
 				unsigned copy_width = desc.Width;
 				unsigned copy_height = desc.Height;
-				if (copy_width > mip.Width) {
-					copy_width = mip.Width;
+				if (copy_width > mip.width) {
+					copy_width = mip.width;
 				}
-				if (copy_height > mip.Height) {
-					copy_height = mip.Height;
+				if (copy_height > mip.height) {
+					copy_height = mip.height;
 				}
 
 				const unsigned row_bytes = copy_width * bytes_per_pixel;
-				unsigned char *dest_bits = mip.Data;
+				unsigned char *dest_bits = mip.data;
 				for (unsigned row = 0; row < copy_height; ++row) {
 					::memcpy(dest_bits, source_bits, row_bytes);
-					dest_bits += mip.Pitch;
+					dest_bits += mip.pitch;
 					source_bits += source_pitch;
 				}
 			}
@@ -579,7 +580,7 @@ Render2DSentenceClass::Build_Textures ()
 				curr_surface->Unlock();
 			}
 		}
-		new_texture->End_Mip_Write(0);
+		Renderer::Unlock_Texture_Level(new_texture, 0, mip);
 #endif
 
 		//

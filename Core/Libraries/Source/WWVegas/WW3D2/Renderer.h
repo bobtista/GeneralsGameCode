@@ -294,6 +294,14 @@ public:
     static void Apply_Texture_Load(TextureLoadTaskClass * task, bool initialize);
     static void Load_Missing_Texture(TextureLoadTaskClass * task);
     static void Release_Texture_Load(TextureLoadTaskClass * task);
+    static bool Lock_Texture_Level(TextureClass * texture, unsigned int level, RenderTextureLevel & data);
+    static void Unlock_Texture_Level(TextureClass * texture, unsigned int level, RenderTextureLevel & data);
+    static bool Get_Texture_Level_Data(const TextureClass * texture, unsigned int level, RenderTextureLevel & data);
+    static unsigned int Get_Texture_Level_Count(const TextureClass * texture);
+    static bool Generate_Texture_Mip_Levels(TextureClass * texture);
+    static void Share_Texture_Data(TextureClass * texture, TextureClass * source);
+    static bool Supports_Texture_Level_Copy(const TextureClass * texture);
+    static void Invalidate_Texture_Name(TextureBaseClass * texture);
 
     static void Set_Shader(const ShaderClass & shader);
     static void Set_Material(const VertexMaterialClass * material);

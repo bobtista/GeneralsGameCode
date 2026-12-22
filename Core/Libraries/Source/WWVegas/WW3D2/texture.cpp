@@ -55,11 +55,6 @@
 #include "meshmatdesc.h"
 #include "texturethumbnail.h"
 #include "WWDebug/wwprofile.h"
-#if defined(GGC_RENDER_BACKEND_BGFX)
-#include "Backend/BgfxTextureData.h"
-#include <algorithm>
-#include <cstring>
-#endif
 
 const unsigned DEFAULT_INACTIVATION_TIME=20000;
 
@@ -88,13 +83,8 @@ TextureBaseClass::TextureBaseClass
 )
 :	MipLevelCount(mip_level_count),
 	D3DTexture(nullptr),
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	CPUTextureRevision(0),
 	m_backendHandle(kInvalidRenderResource),
 	IsRenderTarget(rendertarget),
-	IsMissingTexture(false),
-	NameFlags(0),
-#endif
 	Initialized(false),
    Name(""),
 	FullPath(""),
@@ -322,9 +312,13 @@ bool TextureBaseClass::Is_Missing_Texture()
 void TextureBaseClass::Set_Texture_Name(const char * name)
 {
 	Name=name;
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	NameFlags=0;
-#endif
+	Renderer::Invalidate_Texture_Name(this);
+}
+
+void TextureBaseClass::Set_Full_Path(const char * path)
+{
+	FullPath = path;
+	Renderer::Invalidate_Texture_Name(this);
 }
 
 
@@ -1732,215 +1726,3 @@ void VolumeTextureClass::Apply_New_Surface
 		Depth=d3d_desc.Depth;
 	}
 }
-
-#if defined(GGC_RENDER_BACKEND_BGFX)
-void TextureBaseClass::Release_CPU_Texture_Mips()
-{
-	CPUTextureMips.clear();
-	++CPUTextureRevision;
-}
-
-void TextureBaseClass::Set_CPU_Texture_Snapshot(std::vector<TextureMipSnapshot> &&mips)
-{
-	CPUTextureMips = std::move(mips);
-	++CPUTextureRevision;
-}
-
-void TextureBaseClass::Update_CPU_Texture_Mip_Snapshot(unsigned int level, TextureMipSnapshot &&mip)
-{
-	if (CPUTextureMips.size() <= level)
-	{
-		CPUTextureMips.resize(level + 1);
-	}
-	CPUTextureMips[level] = std::move(mip);
-	++CPUTextureRevision;
-}
-
-void TextureBaseClass::Mark_CPU_Texture_Mips_Changed()
-{
-	++CPUTextureRevision;
-}
-
-void TextureBaseClass::Release_Backend_Texture()
-{
-	if (Renderer::Is_Initialized())
-	{
-		Renderer::Release_Cached_Texture(this);
-		if (m_backendHandle != kInvalidRenderResource)
-		{
-			Renderer::Destroy_Resource(m_backendHandle);
-			m_backendHandle = kInvalidRenderResource;
-		}
-	}
-}
-
-void TextureClass::Copy_Atlas_Regions_From(const TextureClass *source)
-{
-	if (source == nullptr)
-	{
-		AtlasRegions.clear();
-		return;
-	}
-	AtlasRegions = source->AtlasRegions;
-}
-
-void TextureClass::Add_Atlas_Region(unsigned x, unsigned y, unsigned width, unsigned height)
-{
-	TextureAtlasRegion region;
-	region.X = x;
-	region.Y = y;
-	region.Width = width;
-	region.Height = height;
-	AtlasRegions.push_back(region);
-}
-
-TextureClass::MutableTextureMipView TextureClass::Begin_Mip_Write(unsigned int level)
-{
-	MutableTextureMipView view;
-	if (TextureFormat == WW3D_FORMAT_UNKNOWN ||
-		BgfxIsBlockCompressedFormat(TextureFormat))
-	{
-		return view;
-	}
-
-	const unsigned bytes_per_pixel = ::Get_Bytes_Per_Pixel(TextureFormat);
-	if (bytes_per_pixel == 0)
-	{
-		return view;
-	}
-
-	unsigned mip_width = 0;
-	unsigned mip_height = 0;
-	std::vector<TextureMipSnapshot> &mips = Mutable_CPU_Texture_Mips();
-	if (level < mips.size() &&
-		mips[level].Format != WW3D_FORMAT_UNKNOWN &&
-		mips[level].Width != 0 &&
-		mips[level].Height != 0)
-	{
-		mip_width = mips[level].Width;
-		mip_height = mips[level].Height;
-	}
-	else
-	{
-		if (Width <= 0 || Height <= 0)
-		{
-			return view;
-		}
-		mip_width = std::max(1u, unsigned(Width) >> level);
-		mip_height = std::max(1u, unsigned(Height) >> level);
-	}
-
-	const unsigned row_size = mip_width * bytes_per_pixel;
-	if (mips.size() <= level)
-	{
-		mips.resize(level + 1);
-	}
-	TextureMipSnapshot &mip = mips[level];
-	if (mip.Format != TextureFormat ||
-		mip.Width != mip_width ||
-		mip.Height != mip_height ||
-		mip.Pitch < row_size ||
-		mip.Data.size() < size_t(mip.Pitch) * mip.Height)
-	{
-		mip.Format = TextureFormat;
-		mip.Width = mip_width;
-		mip.Height = mip_height;
-		mip.Pitch = row_size;
-		mip.Data.assign(size_t(row_size) * mip_height, 0);
-	}
-
-	view.Format = mip.Format;
-	view.Width = mip.Width;
-	view.Height = mip.Height;
-	view.Pitch = mip.Pitch;
-	view.Data = &mip.Data[0];
-	return view;
-}
-
-void TextureClass::End_Mip_Write(unsigned int level)
-{
-	const std::vector<TextureMipSnapshot> &mips = Get_CPU_Texture_Mips();
-	if (level >= mips.size() ||
-		mips[level].Format == WW3D_FORMAT_UNKNOWN ||
-		mips[level].Data.empty())
-	{
-		return;
-	}
-
-	Mark_CPU_Texture_Mips_Changed();
-	if (Renderer::Is_Initialized())
-	{
-		Renderer::Invalidate_Cached_Texture(this);
-	}
-}
-
-void TextureClass::Update_Surface_Level_From_Surface(unsigned int level, const SurfaceClass::SurfaceImageData &image)
-{
-	if (image.Format == WW3D_FORMAT_UNKNOWN ||
-		image.Width == 0 ||
-		image.Height == 0 ||
-		image.Data.empty() ||
-		BgfxIsBlockCompressedFormat(image.Format))
-	{
-		return;
-	}
-
-	const unsigned bytes_per_pixel = ::Get_Bytes_Per_Pixel(image.Format);
-	if (bytes_per_pixel == 0)
-	{
-		return;
-	}
-
-	const unsigned row_size = image.Width * bytes_per_pixel;
-	TextureMipSnapshot mip;
-	mip.Width = image.Width;
-	mip.Height = image.Height;
-	mip.Pitch = row_size;
-	mip.Format = image.Format;
-	mip.Data.resize(size_t(row_size) * image.Height);
-	for (unsigned row = 0; row < image.Height; ++row)
-	{
-		memcpy(&mip.Data[row * mip.Pitch], &image.Data[row * image.Pitch], row_size);
-	}
-	Update_CPU_Texture_Mip_Snapshot(level, std::move(mip));
-
-	if (Renderer::Is_Initialized())
-	{
-		Renderer::Invalidate_Cached_Texture(this);
-	}
-}
-
-bool TextureClass::Generate_Mip_Levels()
-{
-	const std::vector<TextureMipSnapshot> &mips = Get_CPU_Texture_Mips();
-	if (mips.empty())
-	{
-		return false;
-	}
-
-	const TextureMipSnapshot &base_mip = mips[0];
-	SurfaceClass::SurfaceImageData base_image;
-	base_image.Format = base_mip.Format;
-	base_image.Width = base_mip.Width;
-	base_image.Height = base_mip.Height;
-	base_image.Pitch = base_mip.Pitch;
-	base_image.Data = base_mip.Data;
-
-	std::vector<TextureMipSnapshot> rebuilt_mips;
-	if (!BgfxBuildTextureMipsFromImage(base_image, MipLevelCount, rebuilt_mips))
-	{
-		return false;
-	}
-	Set_CPU_Texture_Snapshot(std::move(rebuilt_mips));
-	if (Renderer::Is_Initialized())
-	{
-		Renderer::Invalidate_Cached_Texture(this);
-	}
-	return true;
-}
-
-unsigned int TextureClass::Get_Level_Count() const
-{
-	return unsigned(Get_CPU_Texture_Mips().size());
-}
-#endif

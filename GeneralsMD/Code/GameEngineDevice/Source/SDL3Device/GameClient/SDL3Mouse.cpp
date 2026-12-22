@@ -1030,24 +1030,14 @@ SDL_Cursor *SDL3Mouse::createSDLColorCursor(TextureClass *texture, const ICoord2
 		}
 		default:
 		{
-			const std::vector<TextureBaseClass::TextureMipSnapshot> &mips = texture->Get_CPU_Texture_Mips();
-			if (!mips.empty()) {
-				const TextureBaseClass::TextureMipSnapshot &mip = mips[0];
-				const UnsignedInt mipBytesPerPixel = Get_Bytes_Per_Pixel(mip.Format);
-				if (mip.Format != WW3D_FORMAT_UNKNOWN &&
-					mip.Width != 0 &&
-					mip.Height != 0 &&
-					mipBytesPerPixel != 0 &&
-					mip.Pitch >= mip.Width * mipBytesPerPixel &&
-					mip.Data.size() >= static_cast<size_t>(mip.Pitch) * mip.Height)
-				{
-					desc.Format = mip.Format;
-					desc.Width = mip.Width;
-					desc.Height = mip.Height;
-					src = mip.Data.data();
-					pitch = mip.Pitch;
-					bytesPerPixel = mipBytesPerPixel;
-				}
+			RenderTextureLevel mip;
+			if (Renderer::Get_Texture_Level_Data(texture, 0, mip)) {
+				desc.Format = mip.format;
+				desc.Width = mip.width;
+				desc.Height = mip.height;
+				src = mip.data;
+				pitch = mip.pitch;
+				bytesPerPixel = Get_Bytes_Per_Pixel(mip.format);
 			}
 
 			if (src == nullptr) {

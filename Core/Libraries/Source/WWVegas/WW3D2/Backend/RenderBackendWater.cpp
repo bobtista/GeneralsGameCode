@@ -23,6 +23,7 @@
 #include "Backend/BgfxBackend.h"
 
 #include "WW3D2/shader.h"
+#include "WW3D2/Renderer.h"
 #include "WW3D2/texture.h"
 #include "WW3D2/vertmaterial.h"
 #include "WWMath/matrix4.h"
@@ -37,21 +38,21 @@ static void Fill_White_Texture(TextureClass *texture)
 		return;
 	}
 
-	TextureClass::MutableTextureMipView mip = texture->Begin_Mip_Write(0);
-	if (!mip.Is_Valid())
+	RenderTextureLevel mip;
+	if (!Renderer::Lock_Texture_Level(texture, 0, mip))
 	{
 		return;
 	}
 
-	if (mip.Format == WW3D_FORMAT_A4R4G4B4)
+	if (mip.format == WW3D_FORMAT_A4R4G4B4)
 	{
-		*reinterpret_cast<unsigned short *>(mip.Data) = 0xffff;
+		*reinterpret_cast<unsigned short *>(mip.data) = 0xffff;
 	}
-	else if (mip.Format == WW3D_FORMAT_A8R8G8B8)
+	else if (mip.format == WW3D_FORMAT_A8R8G8B8)
 	{
-		*reinterpret_cast<unsigned int *>(mip.Data) = 0xffffffff;
+		*reinterpret_cast<unsigned int *>(mip.data) = 0xffffffff;
 	}
-	texture->End_Mip_Write(0);
+	Renderer::Unlock_Texture_Level(texture, 0, mip);
 }
 
 void Create_Water_Shaders(RenderBackendWaterShaders & shaders)
