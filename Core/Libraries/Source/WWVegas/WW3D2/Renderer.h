@@ -338,6 +338,18 @@ public:
     static void Set_Index_Buffer(const IndexBufferClass * ib, unsigned int index_base_offset);
     static void Set_Index_Buffer(const DynamicIBAccessClass & iba, unsigned int index_base_offset);
     static void Set_Index_Buffer_Index_Offset(unsigned offset);
+    static void * Lock_Vertex_Buffer(VertexBufferClass * vb, unsigned int flags);
+    static void * Lock_Vertex_Buffer_Range(VertexBufferClass * vb, unsigned int start_vertex, unsigned int vertex_count, unsigned int flags);
+    static void Unlock_Vertex_Buffer(VertexBufferClass * vb, void * vertices);
+    static void Unlock_Vertex_Buffer_Range(VertexBufferClass * vb, void * vertices, unsigned int start_vertex, unsigned int vertex_count);
+    static void * Lock_Index_Buffer(IndexBufferClass * ib, unsigned int flags);
+    static void * Lock_Index_Buffer_Range(IndexBufferClass * ib, unsigned int start_index, unsigned int index_count, unsigned int flags);
+    static void Unlock_Index_Buffer(IndexBufferClass * ib, void * indices);
+    static void Unlock_Index_Buffer_Range(IndexBufferClass * ib, void * indices, unsigned int start_index, unsigned int index_count);
+    static void * Lock_Dynamic_Vertex_Buffer(const DynamicVBAccessClass * vba);
+    static void Unlock_Dynamic_Vertex_Buffer(const DynamicVBAccessClass * vba, void * vertices);
+    static void * Lock_Dynamic_Index_Buffer(const DynamicIBAccessClass * iba);
+    static void Unlock_Dynamic_Index_Buffer(const DynamicIBAccessClass * iba, void * indices);
     static void Upload_Vertex_Buffer_Data(const VertexBufferClass * vb, const void * data, unsigned int size_bytes);
     static void Upload_Index_Buffer_Data(const IndexBufferClass * ib, const void * data, unsigned int size_bytes);
     static void Upload_Vertex_Buffer_Sub_Range(const VertexBufferClass * vb, const void * data, unsigned int start_vertex, unsigned int size_bytes);

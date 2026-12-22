@@ -94,6 +94,7 @@ public:
 	void *Lock_CPU_Buffer_Data(unsigned byte_offset, unsigned size);
 	void Set_Backend_Resource(RenderResource handle) { m_backendHandle = handle; }
 	void Set_Backend_Static_Eligible(bool eligible) { m_backendStaticEligible = eligible; }
+	void Update_CPU_Buffer_Data(unsigned byte_offset, const void * data, unsigned size);
 #endif
 
 	void Add_Engine_Ref() const;
@@ -112,11 +113,9 @@ public:
 	public:
 		AppendLockClass(VertexBufferClass* vertex_buffer,unsigned start_index, unsigned index_range);
 		~AppendLockClass();
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	protected:
 		unsigned AppendStartIndex;
 		unsigned AppendIndexRange;
-#endif
 	};
 
 	static unsigned Get_Total_Buffer_Count();
@@ -134,7 +133,6 @@ protected:
 	bool								CPUBufferValid;
 	bool								m_backendStaticEligible;
 	RenderResource					m_backendHandle;
-	void Update_CPU_Buffer_Data(unsigned byte_offset, const void * data, unsigned size);
 #endif
 };
 
@@ -183,10 +181,8 @@ public:
 	const FVFInfoClass& FVF_Info() const { return FVFInfo; }
 	unsigned Get_Type() const { return Type; }
 	unsigned short Get_Vertex_Count() const { return VertexCount; }
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	unsigned short Get_Vertex_Buffer_Offset() const { return VertexBufferOffset; }
 	VertexBufferClass * Get_Vertex_Buffer() const { return VertexBuffer; }
-#endif
 
 	// Call at the end of the execution, or at whatever time you wish to release
 	// the recycled dynamic vertex buffer.
@@ -200,9 +196,6 @@ public:
 	{
 		DynamicVBAccessClass* DynamicVBAccess;
 		VertexFormatXYZNDUV2 * Vertices;
-#if defined(GGC_RENDER_BACKEND_BGFX)
-		bool DirectBackendWrite;
-#endif
 	public:
 		WriteLockClass(DynamicVBAccessClass* vb_access);
 		~WriteLockClass();

@@ -74,6 +74,7 @@ public:
 	void *Lock_CPU_Buffer_Data(unsigned byte_offset, unsigned size);
 	void Set_Backend_Resource(RenderResource handle) { m_backendHandle = handle; }
 	void Set_Backend_Static_Eligible(bool eligible) { m_backendStaticEligible = eligible; }
+	void Update_CPU_Buffer_Data(unsigned byte_offset, const void * data, unsigned size);
 #endif
 
 	void Add_Engine_Ref() const;
@@ -95,10 +96,8 @@ public:
 	{
 		IndexBufferClass* index_buffer;
 		unsigned short* indices;
-#if defined(GGC_RENDER_BACKEND_BGFX)
 		unsigned AppendStartIndex;
 		unsigned AppendIndexRange;
-#endif
 	public:
 		AppendLockClass(IndexBufferClass* index_buffer,unsigned start_index, unsigned index_range);
 		~AppendLockClass();
@@ -120,7 +119,6 @@ protected:
 	bool							CPUBufferValid;
 	bool							m_backendStaticEligible;
 	RenderResource				m_backendHandle;
-	void Update_CPU_Buffer_Data(unsigned byte_offset, const void * data, unsigned size);
 #endif
 };
 
@@ -150,10 +148,8 @@ public:
 
 	unsigned Get_Type() const { return Type; }
 	unsigned short Get_Index_Count() const { return IndexCount; }
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	unsigned short Get_Index_Buffer_Offset() const { return IndexBufferOffset; }
 	IndexBufferClass * Get_Index_Buffer() const { return IndexBuffer; }
-#endif
 
 	// Call at the end of the execution, or at whatever time you wish to release
 	// the recycled dynamic index buffer.
@@ -167,9 +163,6 @@ public:
 	{
 		DynamicIBAccessClass* DynamicIBAccess;
 		unsigned short* Indices;
-#if defined(GGC_RENDER_BACKEND_BGFX)
-		bool DirectBackendWrite;
-#endif
 	public:
 		WriteLockClass(DynamicIBAccessClass* ib_access);
 		~WriteLockClass();

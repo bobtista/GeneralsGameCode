@@ -45,6 +45,8 @@ extern "C" int GGC_BgfxIsRotorBlurTexture(TextureBaseClass * texture);
 
 static bool Initialized = false;
 static bool Lite = false;
+static bool DynamicVertexWriteDirect = false;
+static bool DynamicIndexWriteDirect = false;
 
 static CompareFunc To_Bgfx_Compare(RenderCompare compare)
 {
@@ -1703,6 +1705,159 @@ void Renderer::Set_Index_Buffer(const DynamicIBAccessClass & iba, unsigned int i
 void Renderer::Set_Index_Buffer_Index_Offset(unsigned offset)
 {
     BgfxBackend::Set_Index_Buffer_Index_Offset(offset);
+}
+
+void * Renderer::Lock_Vertex_Buffer(VertexBufferClass * vb, unsigned int flags)
+{
+    return vb->Lock_CPU_Buffer_Data(0, vb->Get_Vertex_Count() * vb->FVF_Info().Get_FVF_Size());
+}
+
+void * Renderer::Lock_Vertex_Buffer_Range(VertexBufferClass * vb, unsigned int start_vertex, unsigned int vertex_count, unsigned int flags)
+{
+    return vb->Lock_CPU_Buffer_Data(
+        start_vertex * vb->FVF_Info().Get_FVF_Size(),
+        vertex_count * vb->FVF_Info().Get_FVF_Size());
+}
+
+void Renderer::Unlock_Vertex_Buffer(VertexBufferClass * vb, void * vertices)
+{
+    if (vertices == nullptr)
+    {
+        return;
+    }
+    const unsigned int total_bytes = vb->Get_Vertex_Count() * vb->FVF_Info().Get_FVF_Size();
+    vb->Update_CPU_Buffer_Data(0, vertices, total_bytes);
+    if (Is_Initialized())
+    {
+        BgfxBackend::Upload_Vertex_Buffer_Data(vb, vertices, total_bytes);
+    }
+}
+
+void Renderer::Unlock_Vertex_Buffer_Range(VertexBufferClass * vb, void * vertices, unsigned int start_vertex, unsigned int vertex_count)
+{
+    if (vertices == nullptr)
+    {
+        return;
+    }
+    const unsigned int fvf_size = vb->FVF_Info().Get_FVF_Size();
+    const unsigned int size_bytes = vertex_count * fvf_size;
+    vb->Update_CPU_Buffer_Data(start_vertex * fvf_size, vertices, size_bytes);
+    if (Is_Initialized())
+    {
+        BgfxBackend::Upload_Vertex_Buffer_Sub_Range(vb, vertices, start_vertex, size_bytes);
+    }
+}
+
+void * Renderer::Lock_Index_Buffer(IndexBufferClass * ib, unsigned int flags)
+{
+    return ib->Lock_CPU_Buffer_Data(0, ib->Get_Index_Count() * sizeof(unsigned short));
+}
+
+void * Renderer::Lock_Index_Buffer_Range(IndexBufferClass * ib, unsigned int start_index, unsigned int index_count, unsigned int flags)
+{
+    return ib->Lock_CPU_Buffer_Data(start_index * sizeof(unsigned short), index_count * sizeof(unsigned short));
+}
+
+void Renderer::Unlock_Index_Buffer(IndexBufferClass * ib, void * indices)
+{
+    if (indices == nullptr)
+    {
+        return;
+    }
+    const unsigned int total_bytes = ib->Get_Index_Count() * sizeof(unsigned short);
+    ib->Update_CPU_Buffer_Data(0, indices, total_bytes);
+    if (Is_Initialized())
+    {
+        BgfxBackend::Upload_Index_Buffer_Data(ib, indices, total_bytes);
+    }
+}
+
+void Renderer::Unlock_Index_Buffer_Range(IndexBufferClass * ib, void * indices, unsigned int start_index, unsigned int index_count)
+{
+    if (indices == nullptr)
+    {
+        return;
+    }
+    const unsigned int size_bytes = index_count * sizeof(unsigned short);
+    ib->Update_CPU_Buffer_Data(start_index * sizeof(unsigned short), indices, size_bytes);
+    if (Is_Initialized())
+    {
+        BgfxBackend::Upload_Index_Buffer_Sub_Range(ib, indices, start_index, size_bytes);
+    }
+}
+
+void * Renderer::Lock_Dynamic_Vertex_Buffer(const DynamicVBAccessClass * vba)
+{
+    VertexBufferClass * vb = vba->Get_Vertex_Buffer();
+    const unsigned int vb_bytes = vba->Get_Vertex_Count() * vb->FVF_Info().Get_FVF_Size();
+    void * vertices = nullptr;
+    DynamicVertexWriteDirect = false;
+    if (Is_Initialized())
+    {
+        vertices = BgfxBackend::Begin_Dynamic_Vertex_Write(vba, vb_bytes);
+    }
+    if (vertices != nullptr)
+    {
+        DynamicVertexWriteDirect = true;
+    }
+    else
+    {
+        vertices = vb->Lock_CPU_Buffer_Data(vba->Get_Vertex_Buffer_Offset() * vb->FVF_Info().Get_FVF_Size(), vb_bytes);
+    }
+    return vertices;
+}
+
+void Renderer::Unlock_Dynamic_Vertex_Buffer(const DynamicVBAccessClass * vba, void * vertices)
+{
+    if (Is_Initialized() && vertices != nullptr)
+    {
+        const unsigned int total_bytes = vba->Get_Vertex_Count() * vba->Get_Vertex_Buffer()->FVF_Info().Get_FVF_Size();
+        if (DynamicVertexWriteDirect)
+        {
+            BgfxBackend::End_Dynamic_Vertex_Write(vba, vertices, total_bytes);
+        }
+        else
+        {
+            BgfxBackend::Capture_Dynamic_Vertex_Data(vba, vertices, total_bytes);
+        }
+    }
+}
+
+void * Renderer::Lock_Dynamic_Index_Buffer(const DynamicIBAccessClass * iba)
+{
+    IndexBufferClass * ib = iba->Get_Index_Buffer();
+    const unsigned int ib_bytes = iba->Get_Index_Count() * sizeof(unsigned short);
+    void * indices = nullptr;
+    DynamicIndexWriteDirect = false;
+    if (Is_Initialized())
+    {
+        indices = BgfxBackend::Begin_Dynamic_Index_Write(iba, ib_bytes);
+    }
+    if (indices != nullptr)
+    {
+        DynamicIndexWriteDirect = true;
+    }
+    else
+    {
+        indices = ib->Lock_CPU_Buffer_Data(iba->Get_Index_Buffer_Offset() * sizeof(unsigned short), ib_bytes);
+    }
+    return indices;
+}
+
+void Renderer::Unlock_Dynamic_Index_Buffer(const DynamicIBAccessClass * iba, void * indices)
+{
+    if (Is_Initialized() && indices != nullptr)
+    {
+        const unsigned int total_bytes = iba->Get_Index_Count() * sizeof(unsigned short);
+        if (DynamicIndexWriteDirect)
+        {
+            BgfxBackend::End_Dynamic_Index_Write(iba, indices, total_bytes);
+        }
+        else
+        {
+            BgfxBackend::Capture_Dynamic_Index_Data(iba, indices, total_bytes);
+        }
+    }
 }
 
 void Renderer::Upload_Vertex_Buffer_Data(const VertexBufferClass * vb, const void * data, unsigned int size_bytes)

@@ -2289,6 +2289,120 @@ void Renderer::Submit_Sorted_Draw(const DynamicVBAccessClass & dyn_vb, const Dyn
 {
 }
 
+void * Renderer::Lock_Vertex_Buffer(VertexBufferClass * vb, unsigned int flags)
+{
+    unsigned char * vertices = nullptr;
+    DX8_Assert();
+    DX8_ErrorCode(static_cast<DX8VertexBufferClass*>(vb)->Get_DX8_Vertex_Buffer()->Lock(
+        0,
+        0,
+        &vertices,
+        flags));	//flags
+    return vertices;
+}
+
+void * Renderer::Lock_Vertex_Buffer_Range(VertexBufferClass * vb, unsigned int start_vertex, unsigned int vertex_count, unsigned int flags)
+{
+    unsigned char * vertices = nullptr;
+    DX8_Assert();
+    DX8_ErrorCode(static_cast<DX8VertexBufferClass*>(vb)->Get_DX8_Vertex_Buffer()->Lock(
+        start_vertex*vb->FVF_Info().Get_FVF_Size(),
+        vertex_count*vb->FVF_Info().Get_FVF_Size(),
+        &vertices,
+        flags));
+    return vertices;
+}
+
+void Renderer::Unlock_Vertex_Buffer(VertexBufferClass * vb, void * vertices)
+{
+    if (vb->Type() == BUFFER_TYPE_DX8)
+    {
+        DX8_Assert();
+        DX8_ErrorCode(static_cast<DX8VertexBufferClass*>(vb)->Get_DX8_Vertex_Buffer()->Unlock());
+    }
+}
+
+void Renderer::Unlock_Vertex_Buffer_Range(VertexBufferClass * vb, void * vertices, unsigned int start_vertex, unsigned int vertex_count)
+{
+    Unlock_Vertex_Buffer(vb, vertices);
+}
+
+void * Renderer::Lock_Index_Buffer(IndexBufferClass * ib, unsigned int flags)
+{
+    unsigned char * indices = nullptr;
+    DX8_Assert();
+    DX8_ErrorCode(static_cast<DX8IndexBufferClass*>(ib)->Get_DX8_Index_Buffer()->Lock(
+        0,
+        ib->Get_Index_Count()*sizeof(WORD),
+        &indices,
+        flags));
+    return indices;
+}
+
+void * Renderer::Lock_Index_Buffer_Range(IndexBufferClass * ib, unsigned int start_index, unsigned int index_count, unsigned int flags)
+{
+    unsigned char * indices = nullptr;
+    DX8_Assert();
+    DX8_ErrorCode(static_cast<DX8IndexBufferClass*>(ib)->Get_DX8_Index_Buffer()->Lock(
+        start_index*sizeof(unsigned short),
+        index_count*sizeof(unsigned short),
+        &indices,
+        flags));
+    return indices;
+}
+
+void Renderer::Unlock_Index_Buffer(IndexBufferClass * ib, void * indices)
+{
+    if (ib->Type() == BUFFER_TYPE_DX8)
+    {
+        DX8_Assert();
+        DX8_ErrorCode(static_cast<DX8IndexBufferClass*>(ib)->Get_DX8_Index_Buffer()->Unlock());
+    }
+}
+
+void Renderer::Unlock_Index_Buffer_Range(IndexBufferClass * ib, void * indices, unsigned int start_index, unsigned int index_count)
+{
+    Unlock_Index_Buffer(ib, indices);
+}
+
+void * Renderer::Lock_Dynamic_Vertex_Buffer(const DynamicVBAccessClass * vba)
+{
+    unsigned char * vertices = nullptr;
+    DX8_Assert();
+    // Lock with discard contents if the buffer offset is zero
+    DX8_ErrorCode(static_cast<DX8VertexBufferClass*>(vba->Get_Vertex_Buffer())->Get_DX8_Vertex_Buffer()->Lock(
+        vba->Get_Vertex_Buffer_Offset()*vba->Get_Vertex_Buffer()->FVF_Info().Get_FVF_Size(),
+        vba->Get_Vertex_Count()*vba->Get_Vertex_Buffer()->FVF_Info().Get_FVF_Size(),
+        &vertices,
+        D3DLOCK_NOSYSLOCK | (!vba->Get_Vertex_Buffer_Offset() ? D3DLOCK_DISCARD : D3DLOCK_NOOVERWRITE)));
+    return vertices;
+}
+
+void Renderer::Unlock_Dynamic_Vertex_Buffer(const DynamicVBAccessClass * vba, void * vertices)
+{
+    DX8_Assert();
+    DX8_ErrorCode(static_cast<DX8VertexBufferClass*>(vba->Get_Vertex_Buffer())->Get_DX8_Vertex_Buffer()->Unlock());
+}
+
+void * Renderer::Lock_Dynamic_Index_Buffer(const DynamicIBAccessClass * iba)
+{
+    unsigned char * indices = nullptr;
+    DX8_Assert();
+    DX8_ErrorCode(
+        static_cast<DX8IndexBufferClass*>(iba->Get_Index_Buffer())->Get_DX8_Index_Buffer()->Lock(
+        iba->Get_Index_Buffer_Offset()*sizeof(WORD),
+        iba->Get_Index_Count()*sizeof(WORD),
+        &indices,
+        !iba->Get_Index_Buffer_Offset() ? D3DLOCK_DISCARD : D3DLOCK_NOOVERWRITE));
+    return indices;
+}
+
+void Renderer::Unlock_Dynamic_Index_Buffer(const DynamicIBAccessClass * iba, void * indices)
+{
+    DX8_Assert();
+    DX8_ErrorCode(static_cast<DX8IndexBufferClass*>(iba->Get_Index_Buffer())->Get_DX8_Index_Buffer()->Unlock());
+}
+
 void Renderer::Upload_Vertex_Buffer_Data(const VertexBufferClass * vb, const void * data, unsigned int size_bytes)
 {
 }
