@@ -29,15 +29,18 @@
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/formconv.h"
 #include "WW3D2/surfaceclass.h"
+#include "WW3D2/bitmaphandler.h"
 #include "WW3D2/texture.h"
 #include "WW3D2/textureloader.h"
 #include "WW3D2/vertmaterial.h"
 #include "WW3D2/ww3d.h"
 #include "WWMath/matrix3d.h"
 #include "WWMath/matrix4.h"
+#include "WWMath/vector2i.h"
 #include "WWMath/vector3.h"
 #include "WWMath/vector4.h"
 #include "WWDebug/wwdebug.h"
+#include <cstring>
 
 #include <algorithm>
 
@@ -47,6 +50,8 @@ extern "C" int GGC_BgfxShadowCasterOnlyEnabled();
 extern "C" int GGC_BgfxShadowCasterPassActive();
 extern "C" void GGC_BgfxSetShadowCasterOnly(int enable);
 extern "C" int GGC_BgfxIsRotorBlurTexture(TextureBaseClass * texture);
+
+void Convert_Pixel(Vector3 &rgb, const SurfaceClass::SurfaceDescription &sd, const unsigned char * pixel);
 
 static bool Initialized = false;
 static bool Lite = false;
@@ -2152,6 +2157,566 @@ void Renderer::Set_Hardware_Cursor_Image(int hotspot_x, int hotspot_y, SurfaceCl
 
 void Renderer::Set_Hardware_Cursor_Position(int x, int y)
 {
+}
+
+namespace
+{
+    struct BgfxSurfaceState
+    {
+        SurfaceClass::SurfaceImageData ImageData;
+        bool CPULockActive;
+        TextureClass * TextureOwner;
+        unsigned TextureOwnerLevel;
+    };
+
+    BgfxSurfaceState * New_Surface_State()
+    {
+        BgfxSurfaceState * state = new BgfxSurfaceState;
+        state->ImageData.Format = WW3D_FORMAT_UNKNOWN;
+        state->ImageData.Width = 0;
+        state->ImageData.Height = 0;
+        state->ImageData.Pitch = 0;
+        state->CPULockActive = false;
+        state->TextureOwner = nullptr;
+        state->TextureOwnerLevel = 0;
+        return state;
+    }
+
+    BgfxSurfaceState & Get_Surface_State(void * backend_surface)
+    {
+        WWASSERT(backend_surface != nullptr);
+        return *static_cast<BgfxSurfaceState *>(backend_surface);
+    }
+
+    bool Is_Block_Compressed_Format(WW3DFormat format)
+    {
+        return format == WW3D_FORMAT_DXT1 ||
+            format == WW3D_FORMAT_DXT2 ||
+            format == WW3D_FORMAT_DXT3 ||
+            format == WW3D_FORMAT_DXT4 ||
+            format == WW3D_FORMAT_DXT5;
+    }
+
+    bool Can_Store_CPU_Surface_Data(unsigned width, unsigned height, WW3DFormat format)
+    {
+        return width != 0 &&
+            height != 0 &&
+            format != WW3D_FORMAT_UNKNOWN &&
+            !Is_Block_Compressed_Format(format) &&
+            ::Get_Bytes_Per_Pixel(format) != 0;
+    }
+
+    int Clamp_Coord(int value, unsigned limit)
+    {
+        if (value < 0)
+        {
+            return 0;
+        }
+        if (value > int(limit))
+        {
+            return int(limit);
+        }
+        return value;
+    }
+
+    void Allocate_CPU_Surface(SurfaceClass::SurfaceImageData & image_data, unsigned width, unsigned height, WW3DFormat format)
+    {
+        image_data.Format = format;
+        image_data.Width = width;
+        image_data.Height = height;
+        image_data.Pitch = 0;
+        image_data.Data.clear();
+        if (!Can_Store_CPU_Surface_Data(width, height, format))
+        {
+            WWASSERT_PRINT(false, "SurfaceClass: bgfx CPU surfaces cannot store this format");
+            return;
+        }
+        image_data.Pitch = width * ::Get_Bytes_Per_Pixel(format);
+        image_data.Data.assign(size_t(image_data.Pitch) * height, 0);
+    }
+}
+
+SurfaceClass::SurfaceClass(const SurfaceImageData &image):
+    D3DSurface(nullptr),
+    SurfaceFormat(image.Format),
+    BackendSurface(nullptr)
+{
+    BgfxSurfaceState * state = New_Surface_State();
+    BackendSurface = state;
+    WWASSERT(Can_Store_CPU_Surface_Data(image.Width, image.Height, image.Format));
+    const unsigned row_size = image.Width * ::Get_Bytes_Per_Pixel(image.Format);
+    WWASSERT(image.Pitch >= row_size);
+    WWASSERT(image.Data.size() >= size_t(image.Pitch) * image.Height);
+
+    state->ImageData.Format = image.Format;
+    state->ImageData.Width = image.Width;
+    state->ImageData.Height = image.Height;
+    state->ImageData.Pitch = row_size;
+    state->ImageData.Data.resize(size_t(row_size) * image.Height);
+    for (unsigned row = 0; row < image.Height; ++row)
+    {
+        memcpy(&state->ImageData.Data[row * row_size], &image.Data[row * image.Pitch], row_size);
+    }
+}
+
+const SurfaceClass::SurfaceImageData * SurfaceClass::Get_CPU_Surface_Image() const
+{
+    const BgfxSurfaceState & state = Get_Surface_State(BackendSurface);
+    return state.ImageData.Data.empty() ? nullptr : &state.ImageData;
+}
+
+void SurfaceClass::Attach_Texture_Level_Owner(TextureClass * texture, unsigned level)
+{
+    BgfxSurfaceState & state = Get_Surface_State(BackendSurface);
+    if (state.TextureOwner != texture)
+    {
+        if (state.TextureOwner != nullptr)
+        {
+            state.TextureOwner->Release_Ref();
+        }
+        state.TextureOwner = texture;
+        if (state.TextureOwner != nullptr)
+        {
+            state.TextureOwner->Add_Ref();
+        }
+    }
+    state.TextureOwnerLevel = level;
+}
+
+void SurfaceClass::Copy(const unsigned char * other, unsigned pitch)
+{
+    const BgfxSurfaceState & state = Get_Surface_State(BackendSurface);
+    if (state.ImageData.Data.empty() || other == nullptr)
+    {
+        return;
+    }
+    const unsigned row_size = state.ImageData.Width * ::Get_Bytes_Per_Pixel(state.ImageData.Format);
+    int lock_pitch;
+    unsigned char * mem = static_cast<unsigned char *>(Lock(&lock_pitch));
+    for (unsigned i = 0; i < state.ImageData.Height; i++)
+    {
+        memcpy(mem, &other[i * pitch], row_size);
+        mem += lock_pitch;
+    }
+    Unlock();
+}
+
+void Renderer::Create_Surface(SurfaceClass & surface, unsigned int width, unsigned int height, WW3DFormat format)
+{
+    BgfxSurfaceState * state = New_Surface_State();
+    surface.BackendSurface = state;
+    Allocate_CPU_Surface(state->ImageData, width, height, format);
+}
+
+void Renderer::Load_Surface(SurfaceClass & surface, const char * filename)
+{
+    BgfxSurfaceState * state = New_Surface_State();
+    surface.BackendSurface = state;
+    surface.SurfaceFormat = WW3D_FORMAT_UNKNOWN;
+    const bool loaded = TextureLoader::Load_Surface_Image_Immediate(filename, WW3D_FORMAT_UNKNOWN, false, state->ImageData);
+    WWASSERT_PRINT(loaded, "SurfaceClass(filename): CPU surface image load failed");
+    if (loaded)
+    {
+        surface.SurfaceFormat = state->ImageData.Format;
+    }
+}
+
+void Renderer::Release_Surface(SurfaceClass & surface)
+{
+    BgfxSurfaceState * state = static_cast<BgfxSurfaceState *>(surface.BackendSurface);
+    if (state == nullptr)
+    {
+        return;
+    }
+    if (state->TextureOwner != nullptr)
+    {
+        state->TextureOwner->Release_Ref();
+        state->TextureOwner = nullptr;
+    }
+    delete state;
+    surface.BackendSurface = nullptr;
+}
+
+void Renderer::Attach_Surface(SurfaceClass & surface, IDirect3DSurface8 * d3d_surface)
+{
+    WWASSERT_PRINT(d3d_surface == nullptr, "SurfaceClass::Attach: bgfx has no D3D surfaces");
+    if (surface.BackendSurface == nullptr)
+    {
+        surface.BackendSurface = New_Surface_State();
+    }
+    surface.Detach();
+}
+
+void Renderer::Detach_Surface(SurfaceClass & surface)
+{
+    surface.D3DSurface = nullptr;
+}
+
+bool Renderer::Is_Surface_Valid(const SurfaceClass & surface)
+{
+    return !Get_Surface_State(surface.BackendSurface).ImageData.Data.empty();
+}
+
+void Renderer::Get_Surface_Description(SurfaceClass & surface, WW3DFormat & format, unsigned int & width, unsigned int & height)
+{
+    const BgfxSurfaceState & state = Get_Surface_State(surface.BackendSurface);
+    format = state.ImageData.Format;
+    width = state.ImageData.Width;
+    height = state.ImageData.Height;
+}
+
+void * Renderer::Lock_Surface(SurfaceClass & surface, int * pitch)
+{
+    BgfxSurfaceState & state = Get_Surface_State(surface.BackendSurface);
+    if (state.ImageData.Data.empty())
+    {
+        *pitch = 0;
+        return nullptr;
+    }
+    *pitch = state.ImageData.Pitch;
+    state.CPULockActive = true;
+    return &state.ImageData.Data[0];
+}
+
+void * Renderer::Lock_Surface(SurfaceClass & surface, int * pitch, const Vector2i & min, const Vector2i & max)
+{
+    BgfxSurfaceState & state = Get_Surface_State(surface.BackendSurface);
+    if (state.ImageData.Data.empty())
+    {
+        *pitch = 0;
+        return nullptr;
+    }
+    *pitch = state.ImageData.Pitch;
+    state.CPULockActive = true;
+    return &state.ImageData.Data[0] + min.J * state.ImageData.Pitch + min.I * ::Get_Bytes_Per_Pixel(state.ImageData.Format);
+}
+
+void Renderer::Unlock_Surface(SurfaceClass & surface)
+{
+    BgfxSurfaceState & state = Get_Surface_State(surface.BackendSurface);
+    if (!state.CPULockActive)
+    {
+        return;
+    }
+    state.CPULockActive = false;
+    if (state.TextureOwner != nullptr)
+    {
+        state.TextureOwner->Update_Surface_Level_From_Surface(state.TextureOwnerLevel, state.ImageData);
+    }
+}
+
+void Renderer::Clear_Surface(SurfaceClass & surface)
+{
+    BgfxSurfaceState & state = Get_Surface_State(surface.BackendSurface);
+    if (state.ImageData.Data.empty())
+    {
+        return;
+    }
+    int pitch;
+    surface.Lock(&pitch);
+    memset(&state.ImageData.Data[0], 0, state.ImageData.Data.size());
+    surface.Unlock();
+}
+
+void Renderer::Copy_Surface_Bytes(SurfaceClass & surface, const unsigned char * other)
+{
+    const BgfxSurfaceState & state = Get_Surface_State(surface.BackendSurface);
+    if (state.ImageData.Data.empty())
+    {
+        return;
+    }
+    surface.Copy(other, state.ImageData.Width * ::Get_Bytes_Per_Pixel(state.ImageData.Format));
+}
+
+void Renderer::Copy_Surface_Bytes(SurfaceClass & surface, const Vector2i & min, const Vector2i & max, const unsigned char * other)
+{
+    const BgfxSurfaceState & state = Get_Surface_State(surface.BackendSurface);
+    if (state.ImageData.Data.empty())
+    {
+        return;
+    }
+    const unsigned size = ::Get_Bytes_Per_Pixel(state.ImageData.Format);
+    int pitch;
+    unsigned char * mem = static_cast<unsigned char *>(surface.Lock(&pitch, min, max));
+    const int dx = max.I - min.I;
+    for (int i = min.J; i < max.J; i++)
+    {
+        memcpy(mem, &other[(i * state.ImageData.Width + min.I) * size], size * dx);
+        mem += pitch;
+    }
+    surface.Unlock();
+}
+
+unsigned char * Renderer::Create_Surface_Copy(SurfaceClass & surface, int * width, int * height, int * size, bool flip)
+{
+    const BgfxSurfaceState & state = Get_Surface_State(surface.BackendSurface);
+    const SurfaceClass::SurfaceImageData & image = state.ImageData;
+    if (image.Data.empty())
+    {
+        *width = 0;
+        *height = 0;
+        *size = 0;
+        return nullptr;
+    }
+    const unsigned mysize = ::Get_Bytes_Per_Pixel(image.Format);
+    *width = image.Width;
+    *height = image.Height;
+    *size = mysize;
+
+    unsigned char * other = W3DNEWARRAY unsigned char [image.Height * image.Width * mysize];
+    const unsigned char * mem = &image.Data[0];
+    for (unsigned i = 0; i < image.Height; i++)
+    {
+        if (flip)
+        {
+            memcpy(&other[(image.Height - i - 1) * image.Width * mysize], mem, mysize * image.Width);
+        }
+        else
+        {
+            memcpy(&other[i * image.Width * mysize], mem, mysize * image.Width);
+        }
+        mem += image.Pitch;
+    }
+    return other;
+}
+
+void Renderer::Copy_Surface_Rect(SurfaceClass & surface, unsigned int dstx, unsigned int dsty, unsigned int srcx, unsigned int srcy,
+                                 unsigned int width, unsigned int height, const SurfaceClass * other)
+{
+    const SurfaceClass::SurfaceImageData & dst = Get_Surface_State(surface.BackendSurface).ImageData;
+    const SurfaceClass::SurfaceImageData & src = Get_Surface_State(other->BackendSurface).ImageData;
+    if (dst.Data.empty() || src.Data.empty())
+    {
+        return;
+    }
+
+    const int src_right = Clamp_Coord(int(srcx + width), src.Width);
+    const int src_bottom = Clamp_Coord(int(srcy + height), src.Height);
+    const int dst_right = Clamp_Coord(int(dstx + width), dst.Width);
+    const int dst_bottom = Clamp_Coord(int(dsty + height), dst.Height);
+    int copy_width = src_right - int(srcx);
+    int copy_height = src_bottom - int(srcy);
+    if (dst_right - int(dstx) < copy_width)
+    {
+        copy_width = dst_right - int(dstx);
+    }
+    if (dst_bottom - int(dsty) < copy_height)
+    {
+        copy_height = dst_bottom - int(dsty);
+    }
+    if (copy_width <= 0 || copy_height <= 0)
+    {
+        return;
+    }
+
+    const unsigned dst_bpp = ::Get_Bytes_Per_Pixel(dst.Format);
+    const unsigned src_bpp = ::Get_Bytes_Per_Pixel(src.Format);
+    int pitch;
+    unsigned char * dst_bits = static_cast<unsigned char *>(surface.Lock(&pitch));
+    unsigned char * dst_ptr = dst_bits + dsty * pitch + dstx * dst_bpp;
+    const unsigned char * src_ptr = &src.Data[0] + srcy * src.Pitch + srcx * src_bpp;
+    if (dst.Format == src.Format)
+    {
+        for (int row = 0; row < copy_height; ++row)
+        {
+            memmove(dst_ptr + row * pitch, src_ptr + row * src.Pitch, copy_width * dst_bpp);
+        }
+    }
+    else
+    {
+        BitmapHandlerClass::Copy_Image(
+            dst_ptr,
+            copy_width,
+            copy_height,
+            pitch,
+            dst.Format,
+            const_cast<unsigned char *>(src_ptr),
+            copy_width,
+            copy_height,
+            src.Pitch,
+            src.Format,
+            nullptr,
+            0,
+            false);
+    }
+    surface.Unlock();
+}
+
+void Renderer::Stretch_Copy_Surface(SurfaceClass & surface, unsigned int dstx, unsigned int dsty, unsigned int dstwidth, unsigned int dstheight,
+                                    unsigned int srcx, unsigned int srcy, unsigned int srcwidth, unsigned int srcheight, const SurfaceClass * other)
+{
+    const SurfaceClass::SurfaceImageData & dst = Get_Surface_State(surface.BackendSurface).ImageData;
+    const SurfaceClass::SurfaceImageData & src = Get_Surface_State(other->BackendSurface).ImageData;
+    if (dst.Data.empty() || src.Data.empty())
+    {
+        return;
+    }
+    if (dstx + dstwidth > dst.Width || dsty + dstheight > dst.Height ||
+        srcx + srcwidth > src.Width || srcy + srcheight > src.Height ||
+        dstwidth == 0 || dstheight == 0 || srcwidth == 0 || srcheight == 0)
+    {
+        return;
+    }
+
+    const unsigned dst_bpp = ::Get_Bytes_Per_Pixel(dst.Format);
+    const unsigned src_bpp = ::Get_Bytes_Per_Pixel(src.Format);
+    int pitch;
+    unsigned char * dst_bits = static_cast<unsigned char *>(surface.Lock(&pitch));
+    BitmapHandlerClass::Copy_Image(
+        dst_bits + dsty * pitch + dstx * dst_bpp,
+        dstwidth,
+        dstheight,
+        pitch,
+        dst.Format,
+        const_cast<unsigned char *>(&src.Data[0] + srcy * src.Pitch + srcx * src_bpp),
+        srcwidth,
+        srcheight,
+        src.Pitch,
+        src.Format,
+        nullptr,
+        0,
+        false);
+    surface.Unlock();
+}
+
+void Renderer::Find_Surface_Bounding_Box(SurfaceClass & surface, Vector2i * min, Vector2i * max)
+{
+    const SurfaceClass::SurfaceImageData & image = Get_Surface_State(surface.BackendSurface).ImageData;
+    if (image.Data.empty())
+    {
+        return;
+    }
+    SurfaceClass::SurfaceDescription sd;
+    surface.Get_Description(sd);
+
+    WWASSERT(Has_Alpha(sd.Format));
+
+    int alphabits=Alpha_Bits(sd.Format);
+    int mask=0;
+    switch (alphabits)
+    {
+    case 1: mask=1;
+        break;
+    case 4: mask=0xf;
+        break;
+    case 8: mask=0xff;
+        break;
+    }
+
+    int x,y;
+    unsigned int size=::Get_Bytes_Per_Pixel(sd.Format);
+    Vector2i realmin=*max;
+    Vector2i realmax=*min;
+
+    for (y = min->J; y < max->J; y++)
+    {
+        for (x = min->I; x < max->I; x++)
+        {
+            const unsigned char *alpha=&image.Data[0]+y*image.Pitch+x*size;
+            unsigned char myalpha=alpha[size-1];
+            myalpha=(myalpha>>(8-alphabits)) & mask;
+            if (myalpha)
+            {
+                realmin.I = MIN(realmin.I, x);
+                realmax.I = MAX(realmax.I, x);
+                realmin.J = MIN(realmin.J, y);
+                realmax.J = MAX(realmax.J, y);
+            }
+        }
+    }
+
+    *max=realmax;
+    *min=realmin;
+}
+
+bool Renderer::Is_Surface_Transparent_Column(SurfaceClass & surface, unsigned int column)
+{
+    const SurfaceClass::SurfaceImageData & image = Get_Surface_State(surface.BackendSurface).ImageData;
+    if (image.Data.empty())
+    {
+        return true;
+    }
+    SurfaceClass::SurfaceDescription sd;
+    surface.Get_Description(sd);
+
+    WWASSERT(column<sd.Width);
+    WWASSERT(Has_Alpha(sd.Format));
+
+    int alphabits=Alpha_Bits(sd.Format);
+    int mask=0;
+    switch (alphabits)
+    {
+    case 1: mask=1;
+        break;
+    case 4: mask=0xf;
+        break;
+    case 8: mask=0xff;
+        break;
+    }
+
+    unsigned int size=::Get_Bytes_Per_Pixel(sd.Format);
+
+    for (int y = 0; y < (int) sd.Height; y++)
+    {
+        const unsigned char *alpha=&image.Data[0]+y*image.Pitch+column*size;
+        unsigned char myalpha=alpha[size-1];
+        myalpha=(myalpha>>(8-alphabits)) & mask;
+        if (myalpha)
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+bool Renderer::Is_Surface_Monochrome(SurfaceClass & surface)
+{
+    const SurfaceClass::SurfaceImageData & image = Get_Surface_State(surface.BackendSurface).ImageData;
+    if (image.Data.empty())
+    {
+        return false;
+    }
+    unsigned int x,y;
+    SurfaceClass::SurfaceDescription sd;
+    surface.Get_Description(sd);
+
+    switch (sd.Format)
+    {
+        case WW3D_FORMAT_A8L8:
+        case WW3D_FORMAT_A8:
+        case WW3D_FORMAT_L8:
+        case WW3D_FORMAT_A4L4:
+            return true;
+        case WW3D_FORMAT_UNKNOWN:
+        case WW3D_FORMAT_A8P8:
+        case WW3D_FORMAT_P8:
+        case WW3D_FORMAT_U8V8:
+        case WW3D_FORMAT_L6V5U5:
+        case WW3D_FORMAT_X8L8V8U8:
+            return false;
+        default:
+            break;
+    }
+
+    int size=::Get_Bytes_Per_Pixel(sd.Format);
+    const unsigned char *bits=&image.Data[0];
+
+    Vector3 rgb;
+    for (y=0; y<sd.Height; y++)
+    {
+        for (x=0; x<sd.Width; x++)
+        {
+            Convert_Pixel(rgb,sd,&bits[x*size]);
+            if (rgb.X!=rgb.Y || rgb.X!=rgb.Z)
+            {
+                return false;
+            }
+        }
+        bits+=image.Pitch;
+    }
+
+    return true;
 }
 
 void Renderer::Set_Vertex_Buffer(const VertexBufferClass * vb, unsigned stream)

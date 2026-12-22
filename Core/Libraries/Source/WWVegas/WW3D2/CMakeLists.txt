@@ -268,7 +268,6 @@ if(GGC_RENDER_BACKEND STREQUAL "bgfx")
         DXTUtils.h
         WW3DDeviceInit.h
         WW3DDeviceInit.cpp
-        surfaceclass_bgfx.cpp
     )
 
     list(REMOVE_ITEM WW3D2_SRC ${GGC_BGFX_EXCLUDED_SOURCES})
