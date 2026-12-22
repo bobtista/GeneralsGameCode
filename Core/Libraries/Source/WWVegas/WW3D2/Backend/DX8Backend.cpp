@@ -3587,3 +3587,46 @@ bool Renderer::Get_Sun_Shadow_Reach(const float * center3, float radius, float *
 {
     return false;
 }
+
+bool Renderer::Supports_Superweapon_Lighting()
+{
+    return false;
+}
+
+bool Renderer::Supports_Sun_Shadow_Map()
+{
+    return false;
+}
+
+bool Renderer::Supports_Scene_Post_Process()
+{
+    return false;
+}
+
+bool Renderer::Supports_Anisotropy_Level()
+{
+    return true;
+}
+
+bool Renderer::Supports_Screen_Shot_Pixels()
+{
+    return false;
+}
+
+bool Renderer::Needs_Planar_Particles_On_Water_Surface()
+{
+    return false;
+}
+
+bool Renderer::Get_Adapter_Identifier(RenderAdapterIdentifier & adapter)
+{
+    const D3DADAPTER_IDENTIFIER8 & identifier = DX8Wrapper::Get_Current_Adapter_Identifier();
+    static_assert(sizeof(adapter.description) == sizeof(identifier.Description), "The adapter description sizes differ.");
+    static_assert(sizeof(adapter.driver) == sizeof(identifier.Driver), "The adapter driver sizes differ.");
+    memcpy(adapter.description, identifier.Description, sizeof(adapter.description));
+    memcpy(adapter.driver, identifier.Driver, sizeof(adapter.driver));
+    adapter.vendor_id = identifier.VendorId;
+    adapter.device_id = identifier.DeviceId;
+    adapter.driver_version = static_cast<std::uint64_t>(identifier.DriverVersion.QuadPart);
+    return true;
+}

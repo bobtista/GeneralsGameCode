@@ -3542,3 +3542,38 @@ void Renderer::Get_Legacy_Transform(unsigned transform, _D3DMATRIX & m)
 {
     FixedFunctionState::Cached_Transform(transform, m);
 }
+
+bool Renderer::Supports_Superweapon_Lighting()
+{
+    return true;
+}
+
+bool Renderer::Supports_Sun_Shadow_Map()
+{
+    return true;
+}
+
+bool Renderer::Supports_Scene_Post_Process()
+{
+    return true;
+}
+
+bool Renderer::Supports_Anisotropy_Level()
+{
+    return false;
+}
+
+bool Renderer::Supports_Screen_Shot_Pixels()
+{
+    return true;
+}
+
+bool Renderer::Needs_Planar_Particles_On_Water_Surface()
+{
+    return true;
+}
+
+bool Renderer::Get_Adapter_Identifier(RenderAdapterIdentifier & adapter)
+{
+    return false;
+}

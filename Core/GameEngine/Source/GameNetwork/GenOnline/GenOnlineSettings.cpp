@@ -15,6 +15,7 @@
 #include "GameNetwork/GenOnline/GenOnlineAuth.h"
 #include "Common/GlobalData.h"
 #include "GameLogic/GameLogic.h"
+#include "WW3D2/Renderer.h"
 
 #define SETTINGS_KEY_CAMERA "camera"
 #define SETTINGS_KEY_CAMERA_MIN_HEIGHT "min_height"
@@ -1239,11 +1240,7 @@ void GenOnlineSettings::Maps_PruneFavourites(const std::set<std::string>& existi
 // Superweapon effects option. Only bgfx renders them, so other builds report them off.
 static int superweaponEffectsEnabled()
 {
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	return GenOnlineServicesManager::Settings.Graphics_SuperweaponEffects() ? 1 : 0;
-#else
-	return 0;
-#endif
+	return Renderer::Supports_Superweapon_Lighting() && GenOnlineServicesManager::Settings.Graphics_SuperweaponEffects() ? 1 : 0;
 }
 
 extern "C" int GGC_GetBgfxDynamicLightShadowsEnabled()
@@ -1260,8 +1257,8 @@ extern "C" int GGC_GetPCannonEnhancedEnabled()
 // original 3D and 2D shadows, so the stencil shadows are off while it is on.
 extern "C" int GGC_GetBgfxShadowMapEnabled()
 {
-#if defined(GGC_RENDER_BACKEND_BGFX) && RTS_ZEROHOUR
-	return GenOnlineServicesManager::Settings.Graphics_SunShadows() ? 1 : 0;
+#if RTS_ZEROHOUR
+	return Renderer::Supports_Sun_Shadow_Map() && GenOnlineServicesManager::Settings.Graphics_SunShadows() ? 1 : 0;
 #else
 	return 0;
 #endif
@@ -1279,9 +1276,9 @@ extern "C" void GGC_GetBgfxPostProcessParams(float * params)
 	{
 		return;
 	}
-#if defined(GGC_RENDER_BACKEND_BGFX) && RTS_ZEROHOUR
-	const bool sharpen = GenOnlineServicesManager::Settings.Graphics_Sharpen();
-	const bool fxaa = GenOnlineServicesManager::Settings.Graphics_Fxaa();
+#if RTS_ZEROHOUR
+	const bool sharpen = Renderer::Supports_Scene_Post_Process() && GenOnlineServicesManager::Settings.Graphics_Sharpen();
+	const bool fxaa = Renderer::Supports_Scene_Post_Process() && GenOnlineServicesManager::Settings.Graphics_Fxaa();
 #else
 	const bool sharpen = false;
 	const bool fxaa = false;
