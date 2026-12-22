@@ -27,6 +27,8 @@
 #include "RenderStateDefs.h"
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/formconv.h"
+#include "WW3D2/vertmaterial.h"
+#include "WW3D2/ww3d.h"
 #include "WWMath/matrix3d.h"
 #include "WWMath/matrix4.h"
 #include "WWMath/vector3.h"
@@ -484,6 +486,89 @@ static void To_Bgfx_Light(const RenderLight & light, RenderBackendLight & out)
     out.falloff = light.falloff;
     out.theta = light.theta;
     out.phi = light.phi;
+}
+
+// GenOnline @bugfix bobtista 13/12/2026 Shared materials are changed and restored around each draw, so the bgfx sorted flush uses the material state captured at insert time.
+static RenderSortedMaterialSnapshot Make_Render_Backend_Sorted_Material_Snapshot(const RenderStateStruct& render_state)
+{
+    RenderSortedMaterialSnapshot snapshot;
+    snapshot.valid = true;
+    const VertexMaterialClass* material = render_state.material;
+    if (material == nullptr)
+    {
+        return snapshot;
+    }
+
+    Vector3 diffuse(1.0f, 1.0f, 1.0f);
+    Vector3 ambient(1.0f, 1.0f, 1.0f);
+    const VertexMaterialClass::ColorSourceType diffuse_source =
+        const_cast<VertexMaterialClass*>(material)->Get_Diffuse_Color_Source();
+    const VertexMaterialClass::ColorSourceType ambient_source =
+        const_cast<VertexMaterialClass*>(material)->Get_Ambient_Color_Source();
+    const VertexMaterialClass::ColorSourceType emissive_source =
+        const_cast<VertexMaterialClass*>(material)->Get_Emissive_Color_Source();
+    if (diffuse_source == VertexMaterialClass::MATERIAL)
+    {
+        material->Get_Diffuse(&diffuse);
+    }
+    if (ambient_source == VertexMaterialClass::MATERIAL)
+    {
+        material->Get_Ambient(&ambient);
+    }
+    snapshot.diffuse[0] = diffuse.X;
+    snapshot.diffuse[1] = diffuse.Y;
+    snapshot.diffuse[2] = diffuse.Z;
+    snapshot.diffuse[3] = material->Get_Opacity();
+    snapshot.ambient[0] = ambient.X;
+    snapshot.ambient[1] = ambient.Y;
+    snapshot.ambient[2] = ambient.Z;
+    snapshot.ambient[3] = 1.0f;
+    snapshot.vertex_color_flags[1] = (diffuse_source == VertexMaterialClass::COLOR1) ? 1.0f : 0.0f;
+    snapshot.vertex_color_flags[2] = (ambient_source == VertexMaterialClass::COLOR1) ? 1.0f : 0.0f;
+    snapshot.vertex_color_flags[3] = (emissive_source == VertexMaterialClass::COLOR1) ? 1.0f : 0.0f;
+    snapshot.lighting_enabled[0] =
+        (material->Get_Lighting() && !WW3D::Is_Coloring_Enabled()) ? 1.0f : 0.0f;
+
+    Vector3 emissive(0.0f, 0.0f, 0.0f);
+    material->Get_Emissive(&emissive);
+    snapshot.emissive[0] = emissive.X;
+    snapshot.emissive[1] = emissive.Y;
+    snapshot.emissive[2] = emissive.Z;
+    snapshot.emissive[3] = 0.0f;
+
+    Vector3 specular(0.0f, 0.0f, 0.0f);
+    material->Get_Specular(&specular);
+    snapshot.specular[0] = specular.X;
+    snapshot.specular[1] = specular.Y;
+    snapshot.specular[2] = specular.Z;
+    snapshot.specular[3] = material->Get_Shininess();
+    return snapshot;
+}
+
+// GenOnline @bugfix bobtista 13/12/2026 Nodes that share a material pointer can carry different captured material state.
+static bool Sorted_Material_Snapshots_Match(const RenderSortedMaterialSnapshot& left, const RenderSortedMaterialSnapshot& right)
+{
+    if (left.valid != right.valid)
+    {
+        return false;
+    }
+    if (!left.valid)
+    {
+        return true;
+    }
+    for (int i = 0; i < 4; ++i)
+    {
+        if (left.diffuse[i] != right.diffuse[i]
+            || left.ambient[i] != right.ambient[i]
+            || left.specular[i] != right.specular[i]
+            || left.emissive[i] != right.emissive[i]
+            || left.vertex_color_flags[i] != right.vertex_color_flags[i]
+            || left.lighting_enabled[i] != right.lighting_enabled[i])
+        {
+            return false;
+        }
+    }
+    return true;
 }
 
 static RenderBackendSortedBatchState To_Bgfx_Sorted_Batch_State(const RenderSortedBatchState & state)
@@ -1313,6 +1398,25 @@ void Renderer::Restore_Legacy_Render_State_For_Sorted_Draw(const RenderStateStru
 void Renderer::Release_Legacy_Render_State_For_Sorted_Draw()
 {
     BgfxBackend::Release_Legacy_Render_State_For_Sorted_Draw();
+}
+
+void Renderer::Capture_Sorted_Batch_Snapshot(RenderSortedBatchState & state, const RenderStateStruct & render_state)
+{
+    // GenOnline @bugfix bobtista 13/12/2026 Pass the captured sorted draw flags on, so particles stop flickering between draw routes.
+    state.material_snapshot = Make_Render_Backend_Sorted_Material_Snapshot(render_state);
+    state.draw_flags = render_state.sorted_draw_flags;
+    state.resolved_state = (static_cast<std::uint64_t>(render_state.resolved_state_hi) << 32) | render_state.resolved_state_lo;
+    state.resolved_state_valid = render_state.resolved_state_valid;
+}
+
+bool Renderer::Sorted_Render_States_Match(const RenderStateStruct & a, const RenderStateStruct & b)
+{
+    return a.sorted_draw_flags == b.sorted_draw_flags;
+}
+
+bool Renderer::Sorted_Batch_Snapshots_Match(const RenderSortedBatchState & a, const RenderSortedBatchState & b)
+{
+    return Sorted_Material_Snapshots_Match(a.material_snapshot, b.material_snapshot);
 }
 
 void Renderer::Set_Sorted_Texture_Array_Page(int page)

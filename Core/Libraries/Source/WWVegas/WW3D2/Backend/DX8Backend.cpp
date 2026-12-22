@@ -1447,6 +1447,20 @@ void Renderer::Release_Legacy_Render_State_For_Sorted_Draw()
     DX8Wrapper::Release_Render_State();
 }
 
+void Renderer::Capture_Sorted_Batch_Snapshot(RenderSortedBatchState & state, const RenderStateStruct & render_state)
+{
+}
+
+bool Renderer::Sorted_Render_States_Match(const RenderStateStruct & a, const RenderStateStruct & b)
+{
+    return true;
+}
+
+bool Renderer::Sorted_Batch_Snapshots_Match(const RenderSortedBatchState & a, const RenderSortedBatchState & b)
+{
+    return true;
+}
+
 void Renderer::Apply_Material_State(const RenderMaterialState & material)
 {
     D3DMATERIAL8 dx_material;
