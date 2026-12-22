@@ -143,6 +143,21 @@ enum RenderStencilOp
     RenderStencilOp_Decrement
 };
 
+enum RenderShadowRing
+{
+    RenderShadowRing_Volume,
+    RenderShadowRing_Decal,
+    RenderShadowRing_Count
+};
+
+enum RenderShadowDecalSet
+{
+    RenderShadowDecalSet_Shadow,
+    RenderShadowDecalSet_Blob,
+    RenderShadowDecalSet_Decal_List,
+    RenderShadowDecalSet_Count
+};
+
 // The interface holds only the methods that callers route through. The rest of
 // the DX8Wrapper API is called directly.
 
@@ -469,6 +484,27 @@ public:
     static bool Is_Rotor_Blur_Texture(TextureBaseClass * texture);
     static bool Get_Sun_Shadow_Cull_Sphere(float * center3, float * radius);
     static bool Get_Sun_Shadow_Reach(const float * center3, float radius, float * reach_center3, float * reach_radius);
+
+    // GenOnline @tweak bobtista 22/12/2026 Each backend owns the dynamic shadow volume and decal rings and binds them in its own order.
+    static void Get_Shadow_Ring_Capacity(RenderShadowRing ring, int & vertex_count, int & index_count);
+    static bool Create_Shadow_Ring(RenderShadowRing ring, unsigned fvf, unsigned vertex_size, unsigned vertex_count, unsigned index_count);
+    static void Release_Shadow_Ring(RenderShadowRing ring);
+    static bool Has_Shadow_Ring(RenderShadowRing ring);
+    static bool Shadow_Ring_Fits(RenderShadowRing ring, int vertex_count, int index_count);
+    static bool Needs_Shadow_Decal_Sets();
+    static void Select_Shadow_Decal_Set(RenderShadowDecalSet set);
+    static bool Lock_Shadow_Ring_Vertices(RenderShadowRing ring, unsigned first, unsigned count, unsigned vertex_size, bool discard, void ** vertices);
+    static void Unlock_Shadow_Ring_Vertices(RenderShadowRing ring);
+    static bool Lock_Shadow_Ring_Indices(RenderShadowRing ring, unsigned first, unsigned count, bool discard, unsigned short ** indices);
+    static void Unlock_Shadow_Ring_Indices(RenderShadowRing ring);
+    static void Set_Shadow_Ring_Indices(RenderShadowRing ring, unsigned base_vertex);
+    static void Set_Shadow_Ring_Stream(RenderShadowRing ring, unsigned vertex_size);
+    static void Set_Shadow_Ring_Stream_Cached(RenderShadowRing ring, unsigned vertex_size);
+    static void Reset_Shadow_Volume_Stream();
+    static void Set_Shadow_Volume_Stream(DX8VertexBufferClass * vb);
+    static void Set_Shadow_Volume_Buffers(DX8VertexBufferClass * vb, DX8IndexBufferClass * ib, unsigned base_vertex);
+    static void Draw_Triangles_Raw(unsigned start_index, unsigned polygon_count, unsigned min_vertex_index, unsigned vertex_count);
+    static void Unbind_Shadow_Buffers();
 
     static void Set_Transform(RenderTransform transform, const Matrix4x4 & m);
     static void Set_Transform(RenderTransform transform, const Matrix3D & m);
