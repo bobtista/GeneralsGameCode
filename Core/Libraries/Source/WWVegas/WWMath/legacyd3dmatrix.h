@@ -18,7 +18,7 @@
 
 #pragma once
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
+#if !defined(GGC_HAS_D3D8)
 #ifndef D3DMATRIX_DEFINED
 typedef struct _D3DMATRIX
 {

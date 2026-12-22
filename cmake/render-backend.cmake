@@ -11,13 +11,16 @@ endif()
 
 message(STATUS "WW3D2 render backend: ${GGC_RENDER_BACKEND}")
 
-# Code that needs the D3D8 runtime or D3DX keys on these and not on the backend choice. A bgfx build has neither.
+# Code that needs the D3D8 runtime, D3DX or bgfx keys on these and not on the backend choice. A bgfx build has neither D3D8 nor D3DX.
 if(GGC_RENDER_BACKEND STREQUAL "bgfx")
     set(GGC_HAS_D3D8 OFF)
     set(GGC_HAS_D3DX OFF)
+    set(GGC_HAS_BGFX ON)
+    add_compile_definitions(GGC_HAS_BGFX=1)
 else()
     set(GGC_HAS_D3D8 ON)
     set(GGC_HAS_D3DX ON)
+    set(GGC_HAS_BGFX OFF)
     add_compile_definitions(GGC_HAS_D3D8=1 GGC_HAS_D3DX=1)
 endif()
 

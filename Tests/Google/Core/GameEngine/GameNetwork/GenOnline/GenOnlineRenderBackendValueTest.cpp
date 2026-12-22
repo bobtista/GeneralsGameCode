@@ -26,7 +26,13 @@ TEST(GenOnlineRenderBackendValue, UnknownNameIsRejected)
 
 TEST(GenOnlineRenderBackendValue, BuildRunsItsOwnBackendForOneItLacks)
 {
-#if defined(GGC_RENDER_BACKEND_BGFX)
+#if defined(GGC_HAS_BGFX) && defined(GGC_HAS_D3D8)
+	for (GenOnlineRenderBackend backend : { GenOnlineRenderBackend::D3D9Ex, GenOnlineRenderBackend::D3D8, GenOnlineRenderBackend::Bgfx })
+	{
+		EXPECT_TRUE(Available(backend));
+		EXPECT_EQ(Running(backend), backend);
+	}
+#elif defined(GGC_HAS_BGFX)
 	EXPECT_TRUE(Available(GenOnlineRenderBackend::Bgfx));
 	EXPECT_FALSE(Available(GenOnlineRenderBackend::D3D9Ex));
 	EXPECT_FALSE(Available(GenOnlineRenderBackend::D3D8));

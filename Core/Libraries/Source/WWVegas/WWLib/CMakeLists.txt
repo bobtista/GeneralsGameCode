@@ -131,7 +131,7 @@ else()
     )
 endif()
 
-if(GGC_RENDER_BACKEND STREQUAL "bgfx")
+if(GGC_HAS_BGFX)
     list(APPEND WWLIB_SRC
         GgcRuntimeFlags.cpp
         GgcRuntimeFlags.h

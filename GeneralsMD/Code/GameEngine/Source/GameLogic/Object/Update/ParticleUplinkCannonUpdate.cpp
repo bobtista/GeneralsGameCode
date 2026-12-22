@@ -702,7 +702,7 @@ UpdateSleepTime ParticleUplinkCannonUpdate::update()
 			// intensity follows the logic-owned laser radius rather than the client drawable's current
 			// width, so the light/shadow envelope decays smoothly with the beam instead of snapping on
 			// client update ordering.
-#if defined(GGC_RENDER_BACKEND_BGFX)
+#if defined(GGC_HAS_BGFX)
 			if( TheDisplay != nullptr && GGC_GetBgfxDynamicLightShadowsEnabled() != 0 )
 			{
 				Real intensity = (templateLaserRadius > 0.0f) ? (logicalLaserRadius / templateLaserRadius) : 1.0f;
