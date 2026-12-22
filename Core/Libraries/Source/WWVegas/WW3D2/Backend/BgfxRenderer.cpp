@@ -1303,6 +1303,16 @@ void Renderer::Set_Grayscale_Mode(bool enable)
     BgfxBackend::Set_Grayscale_Mode(enable);
 }
 
+bool Renderer::Supports_Asm_Pixel_Shaders()
+{
+    return false;
+}
+
+unsigned int Renderer::Road_Texture_Mip_Levels()
+{
+    return MIP_LEVELS_1;
+}
+
 void Renderer::Set_Render_Target_With_Z(TextureClass * texture, ZTextureClass * ztexture)
 {
     BgfxBackend::Set_Render_Target_With_Z(texture, ztexture);

@@ -2500,6 +2500,16 @@ void Renderer::Set_Grayscale_Mode(bool enable)
 {
 }
 
+bool Renderer::Supports_Asm_Pixel_Shaders()
+{
+    return true;
+}
+
+unsigned int Renderer::Road_Texture_Mip_Levels()
+{
+    return MIP_LEVELS_3;
+}
+
 void Renderer::Copy_Render_Target_To_Texture(TextureClass * dst_texture, TextureClass * src_render_target)
 {
 }

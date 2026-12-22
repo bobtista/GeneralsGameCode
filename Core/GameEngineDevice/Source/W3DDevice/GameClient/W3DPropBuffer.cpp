@@ -59,6 +59,7 @@
 #include "WW3D2/light.h"
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/dx8renderer.h"
+#include "WW3D2/Renderer.h"
 #include "W3DDevice/GameClient/Module/W3DPropDraw.h"
 #include "W3DDevice/GameClient/W3DShroud.h"
 #include "W3DDevice/GameClient/BaseHeightMap.h"
@@ -72,16 +73,12 @@
 //         Private Functions
 //-----------------------------------------------------------------------------
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
-extern "C" int GGC_GetBgfxSunShadowCullBox(float * center3, float * radius);
-extern "C" int GGC_GetBgfxSunShadowReach(const float * center3, float radius, float * reachCenter3, float * reachRadius);
-
 // GenOnline @bugfix bobtista 16/12/2026 An off camera prop inside the sun shadow cull sphere stays visible so its shadow reaches the visible ground.
 static Bool isInSunShadowCull(const SphereClass &bounds, const CameraClass *camera)
 {
 	float center[3] = { 0.0f, 0.0f, 0.0f };
 	float radius = 0.0f;
-	if (GGC_GetBgfxSunShadowCullBox(center, &radius) == 0 || radius <= 0.0f)
+	if (!Renderer::Get_Sun_Shadow_Cull_Sphere(center, &radius) || radius <= 0.0f)
 	{
 		return false;
 	}
@@ -97,13 +94,12 @@ static Bool isInSunShadowCull(const SphereClass &bounds, const CameraClass *came
 	const float casterCenter[3] = { bounds.Center.X, bounds.Center.Y, bounds.Center.Z };
 	float reachCenter[3];
 	float reachRadius = 0.0f;
-	if (GGC_GetBgfxSunShadowReach(casterCenter, bounds.Radius, reachCenter, &reachRadius) == 0)
+	if (!Renderer::Get_Sun_Shadow_Reach(casterCenter, bounds.Radius, reachCenter, &reachRadius))
 	{
 		return true;
 	}
 	return !camera->Cull_Sphere(SphereClass(Vector3(reachCenter[0], reachCenter[1], reachCenter[2]), reachRadius));
 }
-#endif
 
 //=============================================================================
 // W3DPropBuffer::cull
@@ -117,12 +113,10 @@ void W3DPropBuffer::cull(CameraClass * camera)
 
 	for (curProp=0; curProp<m_numProps; curProp++) {
 		Bool visible = !camera->Cull_Sphere(m_props[curProp].bounds);
-#if defined(GGC_RENDER_BACKEND_BGFX)
 		if (!visible)
 		{
 			visible = isInSunShadowCull(m_props[curProp].bounds, camera);
 		}
-#endif
 		m_props[curProp].visible=visible;
 	}
 }
