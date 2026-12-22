@@ -2156,3 +2156,32 @@ bool Renderer::Needs_Closed_Shadow_Volumes()
 {
     return false;
 }
+
+bool Renderer::Is_Shadow_Caster_Pass_Active()
+{
+    return false;
+}
+
+bool Renderer::Is_Shadow_Caster_Only_Enabled()
+{
+    return false;
+}
+
+void Renderer::Set_Shadow_Caster_Only(bool enable)
+{
+}
+
+bool Renderer::Is_Rotor_Blur_Texture(TextureBaseClass * texture)
+{
+    return false;
+}
+
+bool Renderer::Get_Sun_Shadow_Cull_Sphere(float * center3, float * radius)
+{
+    return false;
+}
+
+bool Renderer::Get_Sun_Shadow_Reach(const float * center3, float radius, float * reach_center3, float * reach_radius)
+{
+    return false;
+}
