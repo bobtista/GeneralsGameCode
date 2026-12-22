@@ -39,7 +39,7 @@
 #include "dx8wrapper.h"
 #include "WWMath/vector2i.h"
 #include "colorspace.h"
-#include <d3dx8.h>
+#include "Renderer.h"
 
 void Convert_Pixel(Vector3 &rgb, const SurfaceClass::SurfaceDescription &sd, const unsigned char * pixel)
 {
@@ -143,30 +143,29 @@ void Convert_Pixel(unsigned char * pixel,const SurfaceClass::SurfaceDescription 
 	}
 }
 
-#if !defined(GGC_RENDER_BACKEND_BGFX)
 /*************************************************************************
 **                             SurfaceClass
 *************************************************************************/
 SurfaceClass::SurfaceClass(unsigned width, unsigned height, WW3DFormat format):
 	D3DSurface(nullptr),
-	SurfaceFormat(format)
+	SurfaceFormat(format),
+	BackendSurface(nullptr)
 {
 	WWASSERT(width);
 	WWASSERT(height);
-	D3DSurface = DX8Wrapper::_Create_DX8_Surface(width, height, format);
+	Renderer::Create_Surface(*this, width, height, format);
 }
 
 SurfaceClass::SurfaceClass(const char *filename):
-	D3DSurface(nullptr)
+	D3DSurface(nullptr),
+	BackendSurface(nullptr)
 {
-	D3DSurface = DX8Wrapper::_Create_DX8_Surface(filename);
-	SurfaceDescription desc;
-	Get_Description(desc);
-	SurfaceFormat=desc.Format;
+	Renderer::Load_Surface(*this, filename);
 }
 
 SurfaceClass::SurfaceClass(IDirect3DSurface8 *d3d_surface)	:
-	D3DSurface (nullptr)
+	D3DSurface (nullptr),
+	BackendSurface(nullptr)
 {
 	Attach (d3d_surface);
 	SurfaceDescription desc;
@@ -176,30 +175,19 @@ SurfaceClass::SurfaceClass(IDirect3DSurface8 *d3d_surface)	:
 
 SurfaceClass::~SurfaceClass()
 {
-	if (D3DSurface) {
-		D3DSurface->Release();
-		D3DSurface = nullptr;
-	}
+	Renderer::Release_Surface(*this);
 }
 
-void SurfaceClass::Get_Description(SurfaceDescription &surface_desc)
-{
 #if defined(GENONLINE)
-	// Check if the D3D surface is valid before attempting to get description
-	if (D3DSurface == NULL) {
-		surface_desc.Format = WW3D_FORMAT_UNKNOWN;
-		surface_desc.Height = 0;
-		surface_desc.Width = 0;
-		return;
-	}
+bool SurfaceClass::Is_Valid() const
+{
+	return Renderer::Is_Surface_Valid(*this);
+}
 
 #endif
-	D3DSURFACE_DESC d3d_desc;
-	::ZeroMemory(&d3d_desc, sizeof(D3DSURFACE_DESC));
-	DX8_ErrorCode(D3DSurface->GetDesc(&d3d_desc));
-	surface_desc.Format = D3DFormat_To_WW3DFormat(d3d_desc.Format);
-	surface_desc.Height = d3d_desc.Height;
-	surface_desc.Width = d3d_desc.Width;
+void SurfaceClass::Get_Description(SurfaceDescription &surface_desc)
+{
+	Renderer::Get_Surface_Description(*this, surface_desc.Format, surface_desc.Width, surface_desc.Height);
 }
 
 unsigned int SurfaceClass::Get_Bytes_Per_Pixel()
@@ -211,184 +199,40 @@ unsigned int SurfaceClass::Get_Bytes_Per_Pixel()
 
 SurfaceClass::LockedSurfacePtr SurfaceClass::Lock(int *pitch)
 {
-	D3DLOCKED_RECT lock_rect;
-	::ZeroMemory(&lock_rect, sizeof(D3DLOCKED_RECT));
-	DX8_ErrorCode(D3DSurface->LockRect(&lock_rect, nullptr, 0));
-	*pitch = lock_rect.Pitch;
-	return static_cast<LockedSurfacePtr>(lock_rect.pBits);
+	return Renderer::Lock_Surface(*this, pitch);
 }
 
 SurfaceClass::LockedSurfacePtr SurfaceClass::Lock(int *pitch, const Vector2i &min, const Vector2i &max)
 {
-	D3DLOCKED_RECT lock_rect;
-	::ZeroMemory(&lock_rect, sizeof(D3DLOCKED_RECT));
-
-	RECT rect;
-	rect.left = min.I;
-	rect.top = min.J;
-	rect.right = max.I;
-	rect.bottom = max.J;
-	DX8_ErrorCode(D3DSurface->LockRect(&lock_rect, &rect, 0));
-
-	*pitch = lock_rect.Pitch;
-	return static_cast<LockedSurfacePtr>(lock_rect.pBits);
+	return Renderer::Lock_Surface(*this, pitch, min, max);
 }
 
 void SurfaceClass::Unlock()
 {
-#if defined(GENONLINE)
-	// Check if the D3D surface is valid before attempting to unlock
-	if (D3DSurface == NULL) {
-		return;
-	}
-#endif
-	DX8_ErrorCode(D3DSurface->UnlockRect());
+	Renderer::Unlock_Surface(*this);
 }
 
 void SurfaceClass::Clear()
 {
-#if defined(GENONLINE)
-	// Check if the D3D surface is valid
-	if (D3DSurface == NULL) {
-		return;
-	}
-
-#endif
-	SurfaceDescription sd;
-	Get_Description(sd);
-
-	// size of each pixel in bytes
-	unsigned int size=::Get_Bytes_Per_Pixel(sd.Format);
-
-	D3DLOCKED_RECT lock_rect;
-	::ZeroMemory(&lock_rect, sizeof(D3DLOCKED_RECT));
-	DX8_ErrorCode(D3DSurface->LockRect(&lock_rect,nullptr,0));
-	unsigned int i;
-	unsigned char *mem=(unsigned char *) lock_rect.pBits;
-
-	for (i=0; i<sd.Height; i++)
-	{
-		memset(mem,0,size*sd.Width);
-		mem+=lock_rect.Pitch;
-	}
-
-	DX8_ErrorCode(D3DSurface->UnlockRect());
+	Renderer::Clear_Surface(*this);
 }
 
 
 void SurfaceClass::Copy(const unsigned char *other)
 {
-#if defined(GENONLINE)
-	// Check if the D3D surface is valid
-	if (D3DSurface == NULL) {
-		return;
-	}
-
-#endif
-	SurfaceDescription sd;
-	Get_Description(sd);
-
-	// size of each pixel in bytes
-	unsigned int size=::Get_Bytes_Per_Pixel(sd.Format);
-
-	D3DLOCKED_RECT lock_rect;
-	::ZeroMemory(&lock_rect, sizeof(D3DLOCKED_RECT));
-	DX8_ErrorCode(D3DSurface->LockRect(&lock_rect,nullptr,0));
-	unsigned int i;
-	unsigned char *mem=(unsigned char *) lock_rect.pBits;
-
-	for (i=0; i<sd.Height; i++)
-	{
-		memcpy(mem,&other[i*sd.Width*size],size*sd.Width);
-		mem+=lock_rect.Pitch;
-	}
-
-	DX8_ErrorCode(D3DSurface->UnlockRect());
+	Renderer::Copy_Surface_Bytes(*this, other);
 }
 
 
 void SurfaceClass::Copy(const Vector2i &min, const Vector2i &max, const unsigned char *other)
 {
-#if defined(GENONLINE)
-	// Check if the D3D surface is valid
-	if (D3DSurface == NULL) {
-		return;
-	}
-
-#endif
-	SurfaceDescription sd;
-	Get_Description(sd);
-
-	// size of each pixel in bytes
-	unsigned int size=::Get_Bytes_Per_Pixel(sd.Format);
-
-	D3DLOCKED_RECT lock_rect;
-	::ZeroMemory(&lock_rect, sizeof(D3DLOCKED_RECT));
-	RECT rect;
-	rect.left=min.I;
-	rect.right=max.I;
-	rect.top=min.J;
-	rect.bottom=max.J;
-	DX8_ErrorCode(D3DSurface->LockRect(&lock_rect,&rect,0));
-	int i;
-	unsigned char *mem=(unsigned char *) lock_rect.pBits;
-	int dx=max.I-min.I;
-
-	for (i=min.J; i<max.J; i++)
-	{
-		memcpy(mem,&other[(i*sd.Width+min.I)*size],size*dx);
-		mem+=lock_rect.Pitch;
-	}
-
-	DX8_ErrorCode(D3DSurface->UnlockRect());
+	Renderer::Copy_Surface_Bytes(*this, min, max, other);
 }
 
 
 unsigned char *SurfaceClass::CreateCopy(int *width,int *height,int*size,bool flip)
 {
-#if defined(GENONLINE)
-	// Check if the D3D surface is valid
-	if (D3DSurface == NULL) {
-		*width = 0;
-		*height = 0;
-		*size = 0;
-		return NULL;
-	}
-
-#endif
-	SurfaceDescription sd;
-	Get_Description(sd);
-
-	// size of each pixel in bytes
-	unsigned int mysize=::Get_Bytes_Per_Pixel(sd.Format);
-
-	*width=sd.Width;
-	*height=sd.Height;
-	*size=mysize;
-
-	unsigned char *other=W3DNEWARRAY unsigned char [sd.Height*sd.Width*mysize];
-
-	D3DLOCKED_RECT lock_rect;
-	::ZeroMemory(&lock_rect, sizeof(D3DLOCKED_RECT));
-	DX8_ErrorCode(D3DSurface->LockRect(&lock_rect,nullptr,D3DLOCK_READONLY));
-	unsigned int i;
-	unsigned char *mem=(unsigned char *) lock_rect.pBits;
-
-	for (i=0; i<sd.Height; i++)
-	{
-		if (flip)
-		{
-			memcpy(&other[(sd.Height-i-1)*sd.Width*mysize],mem,mysize*sd.Width);
-		} else
-		{
-			memcpy(&other[i*sd.Width*mysize],mem,mysize*sd.Width);
-		}
-		mem+=lock_rect.Pitch;
-	}
-
-	DX8_ErrorCode(D3DSurface->UnlockRect());
-
-	return other;
+	return Renderer::Create_Surface_Copy(*this, width, height, size, flip);
 }
 
 
@@ -402,46 +246,7 @@ void SurfaceClass::Copy(
 	WWASSERT(width);
 	WWASSERT(height);
 
-#if defined(GENONLINE)
-	// Check if either D3D surface is invalid
-	if (D3DSurface == NULL || other->D3DSurface == NULL) {
-		return;
-	}
-
-#endif
-	SurfaceDescription sd,osd;
-	Get_Description(sd);
-	const_cast <SurfaceClass*>(other)->Get_Description(osd);
-
-	RECT src;
-	src.left=srcx;
-	src.right=srcx+width;
-	src.top=srcy;
-	src.bottom=srcy+height;
-
-	if (src.right>int(osd.Width)) src.right=int(osd.Width);
-	if (src.bottom>int(osd.Height)) src.bottom=int(osd.Height);
-
-	if (sd.Format==osd.Format && sd.Width==osd.Width && sd.Height==osd.Height)
-	{
-		POINT dst;
-		dst.x=dstx;
-		dst.y=dsty;
-		DX8Wrapper::_Copy_DX8_Rects(other->D3DSurface,&src,1,D3DSurface,&dst);
-	}
-	else
-	{
-		RECT dest;
-		dest.left=dstx;
-		dest.right=dstx+width;
-		dest.top=dsty;
-		dest.bottom=dsty+height;
-
-		if (dest.right>int(sd.Width)) dest.right=int(sd.Width);
-		if (dest.bottom>int(sd.Height)) dest.bottom=int(sd.Height);
-
-		DX8_ErrorCode(D3DXLoadSurfaceFromSurface(D3DSurface,nullptr,&dest,other->D3DSurface,nullptr,&src,D3DX_FILTER_NONE,0));
-	}
+	Renderer::Copy_Surface_Rect(*this, dstx, dsty, srcx, srcy, width, height, other);
 }
 
 void SurfaceClass::Stretch_Copy(
@@ -451,158 +256,19 @@ void SurfaceClass::Stretch_Copy(
 {
 	WWASSERT(other);
 
-#if defined(GENONLINE)
-	// Check if either D3D surface is invalid
-	if (D3DSurface == NULL || other->D3DSurface == NULL) {
-		return;
-	}
-
-#endif
-	SurfaceDescription sd,osd;
-	Get_Description(sd);
-	const_cast <SurfaceClass*>(other)->Get_Description(osd);
-
-	RECT src;
-	src.left=srcx;
-	src.right=srcx+srcwidth;
-	src.top=srcy;
-	src.bottom=srcy+srcheight;
-
-	RECT dest;
-	dest.left=dstx;
-	dest.right=dstx+dstwidth;
-	dest.top=dsty;
-	dest.bottom=dsty+dstheight;
-
-	DX8_ErrorCode(D3DXLoadSurfaceFromSurface(D3DSurface,nullptr,&dest,other->D3DSurface,nullptr,&src,D3DX_FILTER_TRIANGLE ,0));
+	Renderer::Stretch_Copy_Surface(*this, dstx, dsty, dstwidth, dstheight, srcx, srcy, srcwidth, srcheight, other);
 }
 
 // Finds the bounding box of non zero pixels in the region.
 void SurfaceClass::FindBB(Vector2i *min,Vector2i*max)
 {
-#if defined(GENONLINE)
-	// Check if the D3D surface is valid
-	if (D3DSurface == NULL) {
-		return;
-	}
-
-#endif
-	SurfaceDescription sd;
-	Get_Description(sd);
-
-	WWASSERT(Has_Alpha(sd.Format));
-
-	int alphabits=Alpha_Bits(sd.Format);
-	int mask=0;
-	switch (alphabits)
-	{
-	case 1: mask=1;
-		break;
-	case 4: mask=0xf;
-		break;
-	case 8: mask=0xff;
-		break;
-	}
-
-	D3DLOCKED_RECT lock_rect;
-	::ZeroMemory(&lock_rect, sizeof(D3DLOCKED_RECT));
-	RECT rect;
-	::ZeroMemory(&rect, sizeof(RECT));
-
-	rect.bottom=max->J;
-	rect.top=min->J;
-	rect.left=min->I;
-	rect.right=max->I;
-
-	DX8_ErrorCode(D3DSurface->LockRect(&lock_rect,&rect,D3DLOCK_READONLY));
-
-	int x,y;
-	unsigned int size=::Get_Bytes_Per_Pixel(sd.Format);
-	Vector2i realmin=*max;
-	Vector2i realmax=*min;
-
-	// the assumption here is that whenever a pixel has alpha it's in the MSB
-	for (y = min->J; y < max->J; y++) {
-		for (x = min->I; x < max->I; x++) {
-
-			// HY - this is not endian safe
-			unsigned char *alpha=(unsigned char*) ((uintptr_t)lock_rect.pBits+(y-min->J)*lock_rect.Pitch+(x-min->I)*size);
-			unsigned char myalpha=alpha[size-1];
-			myalpha=(myalpha>>(8-alphabits)) & mask;
-			if (myalpha) {
-				realmin.I = MIN(realmin.I, x);
-				realmax.I = MAX(realmax.I, x);
-				realmin.J = MIN(realmin.J, y);
-				realmax.J = MAX(realmax.J, y);
-			}
-		}
-	}
-
-	DX8_ErrorCode(D3DSurface->UnlockRect());
-
-	*max=realmax;
-	*min=realmin;
+	Renderer::Find_Surface_Bounding_Box(*this, min, max);
 }
 
 
 bool SurfaceClass::Is_Transparent_Column(unsigned int column)
 {
-#if defined(GENONLINE)
-	// Check if the D3D surface is valid
-	if (D3DSurface == NULL) {
-		return true;
-	}
-
-#endif
-	SurfaceDescription sd;
-	Get_Description(sd);
-
-	WWASSERT(column<sd.Width);
-	WWASSERT(Has_Alpha(sd.Format));
-
-	int alphabits=Alpha_Bits(sd.Format);
-	int mask=0;
-	switch (alphabits)
-	{
-	case 1: mask=1;
-		break;
-	case 4: mask=0xf;
-		break;
-	case 8: mask=0xff;
-		break;
-	}
-
-	unsigned int size=::Get_Bytes_Per_Pixel(sd.Format);
-
-	D3DLOCKED_RECT lock_rect;
-	::ZeroMemory(&lock_rect, sizeof(D3DLOCKED_RECT));
-	RECT rect;
-	::ZeroMemory(&rect, sizeof(RECT));
-
-	rect.bottom=sd.Height;
-	rect.top=0;
-	rect.left=column;
-	rect.right=column+1;
-
-	DX8_ErrorCode(D3DSurface->LockRect(&lock_rect,&rect,D3DLOCK_READONLY));
-
-	int y;
-
-	// the assumption here is that whenever a pixel has alpha it's in the MSB
-	for (y = 0; y < (int) sd.Height; y++)
-	{
-		// HY - this is not endian safe
-		unsigned char *alpha=(unsigned char*) ((uintptr_t)lock_rect.pBits+y*lock_rect.Pitch);
-		unsigned char myalpha=alpha[size-1];
-		myalpha=(myalpha>>(8-alphabits)) & mask;
-		if (myalpha) {
-			DX8_ErrorCode(D3DSurface->UnlockRect());
-			return false;
-		}
-	}
-
-	DX8_ErrorCode(D3DSurface->UnlockRect());
-	return true;
+	return Renderer::Is_Surface_Transparent_Column(*this, column);
 }
 
 // TheSuperHackers @performance Added bits and pitch to the argument list.
@@ -610,7 +276,7 @@ void SurfaceClass::Get_Pixel(Vector3 &rgb, int x, int y, LockedSurfacePtr pBits,
 {
 #if defined(GENONLINE)
 	// Check if the D3D surface is valid
-	if (D3DSurface == NULL) {
+	if (!Is_Valid()) {
 		rgb.Set(0, 0, 0);
 		return;
 	}
@@ -626,29 +292,14 @@ void SurfaceClass::Get_Pixel(Vector3 &rgb, int x, int y, LockedSurfacePtr pBits,
 
 void SurfaceClass::Attach (IDirect3DSurface8 *surface)
 {
-	Detach ();
-	D3DSurface = surface;
-
-	//
-	//	Lock a reference onto the object
-	//
-	if (D3DSurface != nullptr) {
-		D3DSurface->AddRef ();
-	}
+	Renderer::Attach_Surface(*this, surface);
 }
 
 
 // Releases the reference on the internal surface ptr, and NULLs it.
 void SurfaceClass::Detach ()
 {
-	//
-	//	Release the hold we have on the D3D object
-	//
-	if (D3DSurface != nullptr) {
-		D3DSurface->Release ();
-	}
-
-	D3DSurface = nullptr;
+	Renderer::Detach_Surface(*this);
 }
 
 
@@ -678,91 +329,14 @@ void SurfaceClass::Draw_H_Line(const unsigned int y, const unsigned int x1, cons
 
 bool SurfaceClass::Is_Monochrome()
 {
-#if defined(GENONLINE)
-	// Check if the D3D surface is valid
-	if (D3DSurface == NULL) {
-		return false;
-	}
-
-#endif
-	unsigned int x,y;
-	SurfaceDescription sd;
-	Get_Description(sd);
-	bool is_compressed = false;
-
-	switch (sd.Format)
-	{
-		// these formats are always monochrome
-		case WW3D_FORMAT_A8L8:
-		case WW3D_FORMAT_A8:
-		case WW3D_FORMAT_L8:
-		case WW3D_FORMAT_A4L4:
-			return true;
-		break;
-		// these formats cannot be determined to be monochrome or not
-		case WW3D_FORMAT_UNKNOWN:
-		case WW3D_FORMAT_A8P8:
-		case WW3D_FORMAT_P8:
-		case WW3D_FORMAT_U8V8:		// Bumpmap
-		case WW3D_FORMAT_L6V5U5:	// Bumpmap
-		case WW3D_FORMAT_X8L8V8U8:	// Bumpmap
-			return false;
-		break;
-		// these formats need decompression first
-		case WW3D_FORMAT_DXT1:
-		case WW3D_FORMAT_DXT2:
-		case WW3D_FORMAT_DXT3:
-		case WW3D_FORMAT_DXT4:
-		case WW3D_FORMAT_DXT5:
-			is_compressed = true;
-		break;
-	}
-
-	// if it's in some compressed texture format, be sure to decompress first
-	if (is_compressed) {
-		WW3DFormat new_format = Get_Valid_Texture_Format(sd.Format, false);
-		SurfaceClass *new_surf = NEW_REF( SurfaceClass, (sd.Width, sd.Height, new_format) );
-		new_surf->Copy(0, 0, 0, 0, sd.Width, sd.Height, this);
-		bool result = new_surf->Is_Monochrome();
-		REF_PTR_RELEASE(new_surf);
-		return result;
-	}
-
-	int pitch,size;
-
-	size=::Get_Bytes_Per_Pixel(sd.Format);
-	unsigned char *bits=(unsigned char*) Lock(&pitch);
-
-	Vector3 rgb;
-	bool mono=true;
-
-	for (y=0; y<sd.Height; y++)
-	{
-		for (x=0; x<sd.Width; x++)
-		{
-			Convert_Pixel(rgb,sd,&bits[x*size]);
-			mono&=(rgb.X==rgb.Y);
-			mono&=(rgb.X==rgb.Z);
-			mono&=(rgb.Z==rgb.Y);
-			if (!mono)
-			{
-				Unlock();
-				return false;
-			}
-		}
-		bits+=pitch;
-	}
-
-	Unlock();
-
-	return true;
+	return Renderer::Is_Surface_Monochrome(*this);
 }
 
 void SurfaceClass::Hue_Shift(const Vector3 &hsv_shift)
 {
 #if defined(GENONLINE)
 	// Check if the D3D surface is valid
-	if (D3DSurface == NULL) {
+	if (!Is_Valid()) {
 		return;
 	}
 
@@ -793,4 +367,3 @@ void SurfaceClass::Hue_Shift(const Vector3 &hsv_shift)
 
 	Unlock();
 }
-#endif

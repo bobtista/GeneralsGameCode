@@ -43,12 +43,14 @@ class ShaderClass;
 class TextureBaseClass;
 class TextureClass;
 class TextureLoadTaskClass;
+class Vector2i;
 class Vector3;
 class VertexBufferClass;
 class VertexMaterialClass;
 class VolumeTextureClass;
 class ZTextureClass;
 struct _D3DMATRIX;
+struct IDirect3DSurface8;
 
 struct RenderViewport
 {
@@ -367,6 +369,29 @@ public:
     static void Show_Hardware_Cursor(bool show);
     static void Set_Hardware_Cursor_Image(int hotspot_x, int hotspot_y, SurfaceClass * surface);
     static void Set_Hardware_Cursor_Position(int x, int y);
+
+    // GenOnline @tweak bobtista 22/12/2026 SurfaceClass keeps its interface and each backend owns the surface storage.
+    static void Create_Surface(SurfaceClass & surface, unsigned int width, unsigned int height, WW3DFormat format);
+    static void Load_Surface(SurfaceClass & surface, const char * filename);
+    static void Release_Surface(SurfaceClass & surface);
+    static void Attach_Surface(SurfaceClass & surface, IDirect3DSurface8 * d3d_surface);
+    static void Detach_Surface(SurfaceClass & surface);
+    static bool Is_Surface_Valid(const SurfaceClass & surface);
+    static void Get_Surface_Description(SurfaceClass & surface, WW3DFormat & format, unsigned int & width, unsigned int & height);
+    static void * Lock_Surface(SurfaceClass & surface, int * pitch);
+    static void * Lock_Surface(SurfaceClass & surface, int * pitch, const Vector2i & min, const Vector2i & max);
+    static void Unlock_Surface(SurfaceClass & surface);
+    static void Clear_Surface(SurfaceClass & surface);
+    static void Copy_Surface_Bytes(SurfaceClass & surface, const unsigned char * other);
+    static void Copy_Surface_Bytes(SurfaceClass & surface, const Vector2i & min, const Vector2i & max, const unsigned char * other);
+    static unsigned char * Create_Surface_Copy(SurfaceClass & surface, int * width, int * height, int * size, bool flip);
+    static void Copy_Surface_Rect(SurfaceClass & surface, unsigned int dstx, unsigned int dsty, unsigned int srcx, unsigned int srcy,
+                                  unsigned int width, unsigned int height, const SurfaceClass * other);
+    static void Stretch_Copy_Surface(SurfaceClass & surface, unsigned int dstx, unsigned int dsty, unsigned int dstwidth, unsigned int dstheight,
+                                     unsigned int srcx, unsigned int srcy, unsigned int srcwidth, unsigned int srcheight, const SurfaceClass * other);
+    static void Find_Surface_Bounding_Box(SurfaceClass & surface, Vector2i * min, Vector2i * max);
+    static bool Is_Surface_Transparent_Column(SurfaceClass & surface, unsigned int column);
+    static bool Is_Surface_Monochrome(SurfaceClass & surface);
 
     static void Set_Vertex_Buffer(const VertexBufferClass * vb, unsigned stream = 0);
     static void Set_Vertex_Buffer(const DynamicVBAccessClass & vba);
