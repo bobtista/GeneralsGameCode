@@ -1836,6 +1836,26 @@ void Renderer::Set_Pixel_Shader_Constant(int reg, const void * data, int count)
     DX8Wrapper::_Get_D3D_Device8()->SetPixelShaderConstant(reg, data, count);
 }
 
+void Renderer::Set_Legacy_Render_State(unsigned state, unsigned value)
+{
+    DX8Wrapper::Set_DX8_Render_State(static_cast<D3DRENDERSTATETYPE>(state), value);
+}
+
+void Renderer::Set_Legacy_Texture_Stage_State(unsigned stage, unsigned state, unsigned value)
+{
+    DX8Wrapper::Set_DX8_Texture_Stage_State(stage, static_cast<D3DTEXTURESTAGESTATETYPE>(state), value);
+}
+
+void Renderer::Set_Legacy_Transform(unsigned transform, const _D3DMATRIX & m)
+{
+    DX8Wrapper::_Set_DX8_Transform(static_cast<D3DTRANSFORMSTATETYPE>(transform), m);
+}
+
+void Renderer::Get_Legacy_Transform(unsigned transform, _D3DMATRIX & m)
+{
+    DX8Wrapper::_Get_DX8_Transform(static_cast<D3DTRANSFORMSTATETYPE>(transform), m);
+}
+
 bool Renderer::Has_Shader_Pipeline()
 {
     return false;

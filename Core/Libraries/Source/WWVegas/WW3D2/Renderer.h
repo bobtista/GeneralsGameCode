@@ -43,6 +43,7 @@ class Vector3;
 class VertexBufferClass;
 class VertexMaterialClass;
 class ZTextureClass;
+struct _D3DMATRIX;
 
 struct RenderViewport
 {
@@ -447,4 +448,10 @@ public:
     static void Set_Pixel_Shader_Raw(DWORD pixel_shader);
     static void Set_Vertex_Shader_Constant(int reg, const void * data, int count);
     static void Set_Pixel_Shader_Constant(int reg, const void * data, int count);
+
+    // GenOnline @tweak bobtista 22/12/2026 The legacy methods take D3D8 render state, texture stage state and transform values.
+    static void Set_Legacy_Render_State(unsigned state, unsigned value);
+    static void Set_Legacy_Texture_Stage_State(unsigned stage, unsigned state, unsigned value);
+    static void Set_Legacy_Transform(unsigned transform, const _D3DMATRIX & m);
+    static void Get_Legacy_Transform(unsigned transform, _D3DMATRIX & m);
 };
