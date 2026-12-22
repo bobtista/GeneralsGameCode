@@ -1313,6 +1313,11 @@ unsigned int Renderer::Road_Texture_Mip_Levels()
     return MIP_LEVELS_1;
 }
 
+bool Renderer::Supports_Water_Reflection()
+{
+    return false;
+}
+
 void Renderer::Set_Render_Target_With_Z(TextureClass * texture, ZTextureClass * ztexture)
 {
     BgfxBackend::Set_Render_Target_With_Z(texture, ztexture);
@@ -2996,7 +3001,7 @@ static RenderBackendWaterSurface To_Bgfx_Water_Surface(RenderWaterSurface surfac
     }
 }
 
-void Renderer::Draw_Water(const RenderWaterDraw & water, unsigned int start_index, unsigned int polygon_count,
+bool Renderer::Draw_Water(const RenderWaterDraw & water, unsigned int start_index, unsigned int polygon_count,
                           unsigned int min_vertex_index, unsigned int vertex_count)
 {
     RenderBackendWaterDraw bgfx_water;
@@ -3012,6 +3017,7 @@ void Renderer::Draw_Water(const RenderWaterDraw & water, unsigned int start_inde
     bgfx_water.soft_edge = water.soft_edge;
     BgfxBackend::Draw_Water(bgfx_water, static_cast<unsigned short>(start_index), static_cast<unsigned short>(polygon_count),
                             static_cast<unsigned short>(min_vertex_index), static_cast<unsigned short>(vertex_count));
+    return true;
 }
 
 void Renderer::Set_Projected_Decal_Mode(RenderProjectedDecal mode)

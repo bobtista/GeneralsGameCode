@@ -2510,6 +2510,11 @@ unsigned int Renderer::Road_Texture_Mip_Levels()
     return MIP_LEVELS_3;
 }
 
+bool Renderer::Supports_Water_Reflection()
+{
+    return true;
+}
+
 void Renderer::Copy_Render_Target_To_Texture(TextureClass * dst_texture, TextureClass * src_render_target)
 {
 }
@@ -2577,9 +2582,10 @@ void Renderer::Release_Effect_Resources()
 {
 }
 
-void Renderer::Draw_Water(const RenderWaterDraw & water, unsigned int start_index, unsigned int polygon_count,
+bool Renderer::Draw_Water(const RenderWaterDraw & water, unsigned int start_index, unsigned int polygon_count,
                           unsigned int min_vertex_index, unsigned int vertex_count)
 {
+    return false;
 }
 
 void Renderer::Set_Projected_Decal_Mode(RenderProjectedDecal mode)
