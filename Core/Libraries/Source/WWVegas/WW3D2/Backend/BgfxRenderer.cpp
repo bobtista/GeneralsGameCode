@@ -27,6 +27,7 @@
 #include "RenderStateDefs.h"
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/formconv.h"
+#include "WW3D2/surfaceclass.h"
 #include "WW3D2/vertmaterial.h"
 #include "WW3D2/ww3d.h"
 #include "WWMath/matrix3d.h"
@@ -1113,6 +1114,17 @@ bool Renderer::Requires_Delayed_Object_Shroud_Pass()
     return BgfxBackend::Requires_Delayed_Object_Shroud_Pass();
 }
 
+bool Renderer::Needs_Thin_Strip_UV_Fixup()
+{
+    return true;
+}
+
+unsigned int Renderer::Get_Default_Skin_Diffuse()
+{
+    // GenOnline @bugfix bobtista 13/12/2026 The bgfx shader multiplies by the vertex diffuse of a skin, so a skin without a color array needs opaque white.
+    return 0xFFFFFFFF;
+}
+
 RenderTextureLimits Renderer::Get_Texture_Limits()
 {
     const RenderBackendTextureLimits bgfx_limits = BgfxBackend::Get_Texture_Limits();
@@ -1297,6 +1309,11 @@ TextureClass * Renderer::Create_Render_Target(int width, int height, WW3DFormat 
 void Renderer::Copy_Render_Target_To_Texture(TextureClass * dst_texture, TextureClass * src_render_target)
 {
     BgfxBackend::Copy_Render_Target_To_Texture(dst_texture, src_render_target);
+}
+
+void Renderer::Copy_Surface(SurfaceClass * dst_surface, SurfaceClass * src_surface, unsigned int width, unsigned int height)
+{
+    dst_surface->Copy(0, 0, 0, 0, width, height, src_surface);
 }
 
 void Renderer::Invalidate_Cached_Texture(TextureBaseClass * texture)

@@ -203,6 +203,8 @@ public:
     static bool Supports_Hardware_Transform_And_Lighting();
     static bool Supports_Instancing();
     static bool Requires_Delayed_Object_Shroud_Pass();
+    static bool Needs_Thin_Strip_UV_Fixup();
+    static unsigned int Get_Default_Skin_Diffuse();
     static RenderTextureLimits Get_Texture_Limits();
 
     static void Set_Gamma(float gamma, float bright, float contrast, bool calibrate = true, bool uselimit = true);
@@ -250,6 +252,7 @@ public:
     static bool Is_Render_To_Texture();
     static TextureClass * Create_Render_Target(int width, int height, WW3DFormat format = WW3D_FORMAT_UNKNOWN);
     static void Copy_Render_Target_To_Texture(TextureClass * dst_texture, TextureClass * src_render_target);
+    static void Copy_Surface(SurfaceClass * dst_surface, SurfaceClass * src_surface, unsigned int width, unsigned int height);
     static void Invalidate_Cached_Texture(TextureBaseClass * texture);
     static void Release_Cached_Texture(TextureBaseClass * texture);
     static RenderResource Create_Texture(const TextureDesc & desc);

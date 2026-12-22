@@ -46,6 +46,7 @@
 #include "WWLib/simplevec.h"
 #include "WWLib/realcrc.h"
 #include "dx8wrapper.h"
+#include "Renderer.h"
 
 #ifdef _UNIX
 #include "osdep/osdep.h"
@@ -1322,9 +1323,9 @@ WW3DErrorType MeshModelClass::read_prelit_material (ChunkLoadClass &cload, MeshL
 // Includes static sort postprocessing.
 void MeshModelClass::post_process()
 {
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	// GenOnline @bugfix bobtista 14/12/2026 The pad sides map the whole slab texture onto a strip one unit tall, which D3D9 draws as one solid colour and bgfx draws speckled, so they sample a plain 24 by 24 texel cell.
-	if (stricmp(Get_Name(), "ABSTRATEGY.AC BOX") == 0
+	if (Renderer::Needs_Thin_Strip_UV_Fixup()
+		&& stricmp(Get_Name(), "ABSTRATEGY.AC BOX") == 0
 		&& Get_Vertex_Count() > 59
 		&& DefMatDesc->Get_UV_Array(0, 0) != nullptr)
 	{
@@ -1348,7 +1349,6 @@ void MeshModelClass::post_process()
 			uv[side_vertices[face][3]].Set(u1, v0);
 		}
 	}
-#endif
 
 #if 0
 	// we want to allow this now due to usage of the static sort
