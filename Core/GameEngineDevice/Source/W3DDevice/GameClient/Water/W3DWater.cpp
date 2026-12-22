@@ -315,21 +315,14 @@ void WaterRenderObjClass::setupJbaWaterShader()
 		Renderer::Set_Texture_Transform(2, To_Matrix4x4(destMatrix));
 
 	}
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	Renderer::Set_Texture_Min_Mag_Filter(0, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
-	Renderer::Set_Texture_Min_Mag_Filter(1, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
-	Renderer::Set_Texture_Min_Mag_Filter(2, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
-	Renderer::Set_Texture_Min_Mag_Filter(3, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
-#else
-	m_pDev->SetTextureStageState( 0, D3DTSS_MINFILTER, D3DTEXF_LINEAR );
-	m_pDev->SetTextureStageState( 0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR );
-	m_pDev->SetTextureStageState( 1, D3DTSS_MINFILTER, D3DTEXF_LINEAR );
-	m_pDev->SetTextureStageState( 1, D3DTSS_MAGFILTER, D3DTEXF_LINEAR );
-	m_pDev->SetTextureStageState( 2, D3DTSS_MINFILTER, D3DTEXF_LINEAR );
-	m_pDev->SetTextureStageState( 2, D3DTSS_MAGFILTER, D3DTEXF_LINEAR );
-	m_pDev->SetTextureStageState( 3, D3DTSS_MINFILTER, D3DTEXF_LINEAR );
-	m_pDev->SetTextureStageState( 3, D3DTSS_MAGFILTER, D3DTEXF_LINEAR );
-#endif
+	Renderer::Set_Texture_Stage_State_Raw( 0, D3DTSS_MINFILTER, D3DTEXF_LINEAR );
+	Renderer::Set_Texture_Stage_State_Raw( 0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR );
+	Renderer::Set_Texture_Stage_State_Raw( 1, D3DTSS_MINFILTER, D3DTEXF_LINEAR );
+	Renderer::Set_Texture_Stage_State_Raw( 1, D3DTSS_MAGFILTER, D3DTEXF_LINEAR );
+	Renderer::Set_Texture_Stage_State_Raw( 2, D3DTSS_MINFILTER, D3DTEXF_LINEAR );
+	Renderer::Set_Texture_Stage_State_Raw( 2, D3DTSS_MAGFILTER, D3DTEXF_LINEAR );
+	Renderer::Set_Texture_Stage_State_Raw( 3, D3DTSS_MINFILTER, D3DTEXF_LINEAR );
+	Renderer::Set_Texture_Stage_State_Raw( 3, D3DTSS_MAGFILTER, D3DTEXF_LINEAR );
 	if (m_riverWaterPixelShader){
 		Renderer::Set_Pixel_Shader_Constant(0,   D3DXVECTOR4(REFLECTION_FACTOR, REFLECTION_FACTOR, REFLECTION_FACTOR, 1.0f), 1);
 		Renderer::Set_Pixel_Shader_Raw(m_riverWaterPixelShader);
@@ -2997,14 +2990,9 @@ void WaterRenderObjClass::drawRiverWater(PolygonTrigger *pTrig)
 		Renderer::Set_Blend_Factors(RenderBlend_SrcAlpha, RenderBlend_One);
 
 	if (m_riverWaterPixelShader) Renderer::Set_Pixel_Shader_Raw(m_riverWaterPixelShader);
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	const RenderCull cull = Renderer::Get_Cull_Mode();
-	Renderer::Set_Cull_Mode(RenderCull_None);
-#else
  	DWORD cull;
-	DX8Wrapper::_Get_D3D_Device8()->GetRenderState(D3DRS_CULLMODE, &cull);
-	DX8Wrapper::_Get_D3D_Device8()->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
-#endif
+	cull = Renderer::Get_Render_State_Raw(D3DRS_CULLMODE);
+	Renderer::Set_Render_State_Raw(D3DRS_CULLMODE, D3DCULL_NONE);
 
 
 
@@ -3022,11 +3010,7 @@ void WaterRenderObjClass::drawRiverWater(PolygonTrigger *pTrig)
 	if (TheWaterTransparency->m_additiveBlend)
 		Renderer::Set_Blend_Factors(RenderBlend_One, RenderBlend_One);
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	Renderer::Set_Cull_Mode(cull);
-#else
-	DX8Wrapper::_Get_D3D_Device8()->SetRenderState(D3DRS_CULLMODE, cull);
-#endif
+	Renderer::Set_Render_State_Raw(D3DRS_CULLMODE, cull);
 
 
 }
@@ -3058,11 +3042,7 @@ void WaterRenderObjClass::setupFlatWaterShader()
 			W3DShaderManager::setShader(W3DShaderManager::ST_SHROUD_TEXTURE, 3);
 			//Shroud shader uses z-compare of EQUAL which wouldn't work on water because it doesn't
 			//write to the zbuffer.  Change to LESSEQUAL.
-#if defined(GGC_RENDER_BACKEND_BGFX)
-			Renderer::Set_Depth_Compare(RenderCompare_LessEqual);
-#else
-			DX8Wrapper::_Get_D3D_Device8()->SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
-#endif
+			Renderer::Set_Render_State_Raw(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
 		}
 		else
 		{
@@ -3120,18 +3100,12 @@ void WaterRenderObjClass::setupFlatWaterShader()
 		Renderer::Set_Texture_Transform(2, To_Matrix4x4(destMatrix));
 
 	}
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	Renderer::Set_Texture_Min_Mag_Filter(0, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
-	Renderer::Set_Texture_Min_Mag_Filter(1, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
-	Renderer::Set_Texture_Min_Mag_Filter(2, RenderTextureFilter_Linear, RenderTextureFilter_Linear);
-#else
-	m_pDev->SetTextureStageState( 0, D3DTSS_MINFILTER, D3DTEXF_LINEAR );
-	m_pDev->SetTextureStageState( 0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR );
-	m_pDev->SetTextureStageState( 1, D3DTSS_MINFILTER, D3DTEXF_LINEAR );
-	m_pDev->SetTextureStageState( 1, D3DTSS_MAGFILTER, D3DTEXF_LINEAR );
-	m_pDev->SetTextureStageState( 2, D3DTSS_MINFILTER, D3DTEXF_LINEAR );
-	m_pDev->SetTextureStageState( 2, D3DTSS_MAGFILTER, D3DTEXF_LINEAR );
-#endif
+	Renderer::Set_Texture_Stage_State_Raw( 0, D3DTSS_MINFILTER, D3DTEXF_LINEAR );
+	Renderer::Set_Texture_Stage_State_Raw( 0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR );
+	Renderer::Set_Texture_Stage_State_Raw( 1, D3DTSS_MINFILTER, D3DTEXF_LINEAR );
+	Renderer::Set_Texture_Stage_State_Raw( 1, D3DTSS_MAGFILTER, D3DTEXF_LINEAR );
+	Renderer::Set_Texture_Stage_State_Raw( 2, D3DTSS_MINFILTER, D3DTEXF_LINEAR );
+	Renderer::Set_Texture_Stage_State_Raw( 2, D3DTSS_MAGFILTER, D3DTEXF_LINEAR );
 	if (m_trapezoidWaterPixelShader){
 		Renderer::Set_Pixel_Shader_Constant(0,   D3DXVECTOR4(REFLECTION_FACTOR, REFLECTION_FACTOR, REFLECTION_FACTOR, 1.0f), 1);
 		Renderer::Set_Pixel_Shader_Raw(m_trapezoidWaterPixelShader);
@@ -3398,14 +3372,9 @@ void WaterRenderObjClass::drawTrapezoidWater(Vector3 points[4])
 	}
 
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	const RenderCull cull = Renderer::Get_Cull_Mode();
-	Renderer::Set_Cull_Mode(RenderCull_None);
-#else
  	DWORD cull;
-	DX8Wrapper::_Get_D3D_Device8()->GetRenderState(D3DRS_CULLMODE, &cull);
-	DX8Wrapper::_Get_D3D_Device8()->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
-#endif
+	cull = Renderer::Get_Render_State_Raw(D3DRS_CULLMODE);
+	Renderer::Set_Render_State_Raw(D3DRS_CULLMODE, D3DCULL_NONE);
 
 
 
@@ -3433,15 +3402,13 @@ void WaterRenderObjClass::drawTrapezoidWater(Vector3 points[4])
 
 
 
-#if !defined(GGC_RENDER_BACKEND_BGFX)
 	if (false) {
 		Renderer::Set_Fill_Mode(RenderFillMode_Wireframe);
-		m_pDev->SetRenderState(D3DRS_ALPHABLENDENABLE , false);
+		Renderer::Set_Render_State_Raw(D3DRS_ALPHABLENDENABLE , false);
 		Renderer::Draw_Triangles(	0,rectangleCount*2, 0,	(rectangleCount+1)*2);
-		m_pDev->SetRenderState(D3DRS_ALPHABLENDENABLE , true);
+		Renderer::Set_Render_State_Raw(D3DRS_ALPHABLENDENABLE , true);
 		Renderer::Set_Fill_Mode(RenderFillMode_Solid);
 	}
-#endif
 
 	if (m_riverWaterPixelShader) Renderer::Set_Pixel_Shader_Raw(0);
 	//Restore alpha blend to default values since we may have changed them to feather edges.
@@ -3460,38 +3427,23 @@ void WaterRenderObjClass::drawTrapezoidWater(Vector3 points[4])
 			//shroud was applied in stage3 of main pass so just need to restore state here.
 			W3DShaderManager::resetShader(W3DShaderManager::ST_SHROUD_TEXTURE);
 			Renderer::Bind_Texture_Raw(3, nullptr);	//free possible reference to shroud texture
-#if defined(GGC_RENDER_BACKEND_BGFX)
-			Renderer::Set_Depth_Compare(RenderCompare_Equal);
-#else
-			DX8Wrapper::_Get_D3D_Device8()->SetRenderState(D3DRS_ZFUNC, D3DCMP_EQUAL);
-#endif
+			Renderer::Set_Render_State_Raw(D3DRS_ZFUNC, D3DCMP_EQUAL);
 		}
 		else
 		{
 			//do second pass to apply the shroud on water plane for cards that can't do it in main pass.
 			W3DShaderManager::setTexture(0,TheTerrainRenderObject->getShroud()->getShroudTexture());
 			W3DShaderManager::setShader(W3DShaderManager::ST_SHROUD_TEXTURE, 0);
-#if defined(GGC_RENDER_BACKEND_BGFX)
-			Renderer::Set_Cull_Mode(RenderCull_None);
-			Renderer::Set_Depth_Compare(RenderCompare_LessEqual);
-			Renderer::Draw_Triangles(	0,rectangleCount*2, 0,	(rectangleCount+1)*2);
-			Renderer::Set_Depth_Compare(RenderCompare_Equal);
-#else
-			DX8Wrapper::_Get_D3D_Device8()->SetRenderState(D3DRS_CULLMODE, D3DCULL_NONE);
+			Renderer::Set_Render_State_Raw(D3DRS_CULLMODE, D3DCULL_NONE);
 			//Shroud shader uses z-compare of EQUAL which wouldn't work on water because it doesn't
 			//write to the zbuffer.  Change to LESSEQUAL.
-			DX8Wrapper::_Get_D3D_Device8()->SetRenderState(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
+			Renderer::Set_Render_State_Raw(D3DRS_ZFUNC, D3DCMP_LESSEQUAL);
 			Renderer::Draw_Triangles(	0,rectangleCount*2, 0,	(rectangleCount+1)*2);
-			DX8Wrapper::_Get_D3D_Device8()->SetRenderState(D3DRS_ZFUNC, D3DCMP_EQUAL);
-#endif
+			Renderer::Set_Render_State_Raw(D3DRS_ZFUNC, D3DCMP_EQUAL);
 			W3DShaderManager::resetShader(W3DShaderManager::ST_SHROUD_TEXTURE);
 		}
 	}
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	Renderer::Set_Cull_Mode(cull);
-#else
-	DX8Wrapper::_Get_D3D_Device8()->SetRenderState(D3DRS_CULLMODE, cull);
-#endif
+	Renderer::Set_Render_State_Raw(D3DRS_CULLMODE, cull);
 }
 
 
