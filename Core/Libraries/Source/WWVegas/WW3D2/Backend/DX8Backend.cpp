@@ -2414,6 +2414,15 @@ void Renderer::Set_Render_State_Raw(unsigned state, unsigned value)
     DX8Wrapper::_Get_D3D_Device8()->SetRenderState(static_cast<D3DRENDERSTATETYPE>(state), value);
 }
 
+void Renderer::Record_Main_Thread()
+{
+}
+
+unsigned Renderer::Get_Main_Thread_ID()
+{
+    return DX8Wrapper::_Get_Main_Thread_ID();
+}
+
 unsigned Renderer::Get_Render_State_Raw(unsigned state)
 {
     DWORD value;
