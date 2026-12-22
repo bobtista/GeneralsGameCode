@@ -2669,7 +2669,6 @@ static RenderWorldProjection getCloudProjection()
 	return projection;
 }
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
 // GenOnline @feature bobtista 14/12/2026 Gives the bgfx water draw the terrain shroud texture and its world projection.
 RenderShroud W3DShaderManager::getShroud()
 {
@@ -2690,7 +2689,6 @@ RenderShroud W3DShaderManager::getShroud()
 	}
 	return shroud;
 }
-#endif
 
 RenderGroundMaps W3DShaderManager::getGroundMaps(TextureClass *cloudTexture, TextureClass *lightMapTexture)
 {

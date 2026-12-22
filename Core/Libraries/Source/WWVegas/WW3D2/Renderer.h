@@ -259,6 +259,7 @@ public:
     // GenOnline @tweak bobtista 22/12/2026 The W3D device code picks its paths from these backend capabilities.
     static bool Supports_Asm_Pixel_Shaders();
     static unsigned int Road_Texture_Mip_Levels();
+    static bool Supports_Water_Reflection();
 
     static void Set_Render_Target_With_Z(TextureClass * texture, ZTextureClass * ztexture = nullptr);
     static void Set_Default_Render_Target();
@@ -433,7 +434,8 @@ public:
                           unsigned int min_vertex_index, unsigned int vertex_count);
     static void Create_Effect_Resources(bool allow_pixel_shaders);
     static void Release_Effect_Resources();
-    static void Draw_Water(const RenderWaterDraw & water, unsigned int start_index, unsigned int polygon_count,
+    // GenOnline @tweak bobtista 22/12/2026 Returns false when the backend leaves the water draw to the fixed function path of the caller.
+    static bool Draw_Water(const RenderWaterDraw & water, unsigned int start_index, unsigned int polygon_count,
                            unsigned int min_vertex_index, unsigned int vertex_count);
     static void Set_Projected_Decal_Mode(RenderProjectedDecal mode);
     static void Set_Shadow_Volume_Shader_Active(bool active);

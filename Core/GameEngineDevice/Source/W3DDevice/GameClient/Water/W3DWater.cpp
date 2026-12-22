@@ -234,7 +234,6 @@ void doSkyBoxSet(Bool startDraw)
 
 #define NOISE_REPEAT_FACTOR ((float)(1.0f/(16.0f)))
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
 // GenOnline @feature bobtista 14/12/2026 The bgfx water backend runs the water pixel shader stages from these settings.
 void WaterRenderObjClass::fillWaterDraw(RenderWaterDraw &water)
 {
@@ -253,7 +252,6 @@ void WaterRenderObjClass::fillWaterDraw(RenderWaterDraw &water)
 	water.additive = TheWaterTransparency->m_additiveBlend;
 	water.soft_edge = false;
 }
-#endif
 
 
 static Bool wireframeForDebug = 0;
@@ -1504,11 +1502,13 @@ void WaterRenderObjClass::loadSetting( Setting *setting, TimeOfDay timeOfDay )
 //-------------------------------------------------------------------------------------------------
 void WaterRenderObjClass::updateRenderTargetTextures(CameraClass *cam)
 {
-#if !defined(GGC_RENDER_BACKEND_BGFX)
+	if (!Renderer::Supports_Water_Reflection())
+	{
+		return;
+	}
 	if (m_waterType == WATER_TYPE_2_PVSHADER && getClippedWaterPlane(cam, nullptr) &&
 		TheTerrainRenderObject && TheTerrainRenderObject->getMap())
 		renderMirror(cam);	//generate texture containing reflected scene
-#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -2975,17 +2975,17 @@ void WaterRenderObjClass::drawRiverWater(PolygonTrigger *pTrig)
 	Renderer::Set_Transform(RenderTransform_World,tm);	//position the water surface
 	Renderer::Set_Index_Buffer(ib_access,0);
 	Renderer::Set_Vertex_Buffer(vb_access);
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	// GenOnline @feature bobtista 14/12/2026 The bgfx water backend gives rivers the sparkle, noise and edge alpha stages that the legacy pixel shader handles cannot select on bgfx.
 	{
 		RenderWaterDraw water;
 		fillWaterDraw(water);
 		water.surface = RenderWaterSurface_River;
 		water.shroud.texture = nullptr;
-		Renderer::Draw_Water(water, 0, rectangleCount*2, 0, (rectangleCount+1)*2);
-		return;
+		if (Renderer::Draw_Water(water, 0, rectangleCount*2, 0, (rectangleCount+1)*2))
+		{
+			return;
+		}
 	}
-#endif
 	Renderer::Set_Texture(0,m_riverTexture);	//set to blue
 
 	setupJbaWaterShader();
@@ -3369,17 +3369,17 @@ void WaterRenderObjClass::drawTrapezoidWater(Vector3 points[4])
 	Renderer::Set_Index_Buffer(ib_access,0);
 	Renderer::Set_Vertex_Buffer(vb_access);
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	// GenOnline @feature bobtista 14/12/2026 The bgfx water backend gives standing water the sparkle, noise and shroud stages that the legacy pixel shader handles cannot select on bgfx.
 	{
 		RenderWaterDraw water;
 		fillWaterDraw(water);
 		water.surface = RenderWaterSurface_Standing;
 		water.soft_edge = Renderer::Get_Back_Buffer_Format() == WW3D_FORMAT_A8R8G8B8 && TheGlobalData->m_showSoftWaterEdge && TheWaterTransparency->m_transparentWaterDepth !=0;
-		Renderer::Draw_Water(water, 0, rectangleCount*2, 0, (rectangleCount+1)*2);
-		return;
+		if (Renderer::Draw_Water(water, 0, rectangleCount*2, 0, (rectangleCount+1)*2))
+		{
+			return;
+		}
 	}
-#endif
 	setupFlatWaterShader();// lorenzen sez use the alpha shader
 
 	//If video card supports it and it's enabled, feather the water edge using destination alpha
