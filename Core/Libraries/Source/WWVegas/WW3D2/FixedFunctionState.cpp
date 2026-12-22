@@ -27,34 +27,41 @@
 
 namespace
 {
+	RenderStateStruct s_renderState;
+	unsigned s_renderStateChanged;
+	LegacyRawTexture * s_rawTextures[FixedFunctionState::TEXTURE_STAGE_COUNT];
+	unsigned s_renderStateValues[FixedFunctionState::RENDER_STATE_COUNT];
+	unsigned s_textureStageStateValues[FixedFunctionState::TEXTURE_STAGE_COUNT][FixedFunctionState::TEXTURE_STAGE_STATE_COUNT];
+	LegacyTransformMatrix s_transforms[FixedFunctionState::TRANSFORM_COUNT];
+
 	RenderStateStruct & RenderStateStorage()
 	{
-		return DX8Wrapper::_Bgfx_Render_State();
+		return s_renderState;
 	}
 
 	unsigned & ChangedMaskStorage()
 	{
-		return DX8Wrapper::_Bgfx_Render_State_Changed();
+		return s_renderStateChanged;
 	}
 
 	LegacyRawTexture ** RawTextureStorage()
 	{
-		return DX8Wrapper::_Bgfx_Raw_Textures();
+		return s_rawTextures;
 	}
 
 	unsigned * RenderStateValues()
 	{
-		return DX8Wrapper::_Bgfx_Render_State_Values();
+		return s_renderStateValues;
 	}
 
 	unsigned (*TextureStageStateValues())[FixedFunctionState::TEXTURE_STAGE_STATE_COUNT]
 	{
-		return DX8Wrapper::_Bgfx_Texture_Stage_State_Values();
+		return s_textureStageStateValues;
 	}
 
 	LegacyTransformMatrix * TransformStorage()
 	{
-		return DX8Wrapper::_Bgfx_Transforms();
+		return s_transforms;
 	}
 
 	struct SemanticRenderState

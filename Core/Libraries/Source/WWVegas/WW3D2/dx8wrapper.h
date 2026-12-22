@@ -581,14 +581,6 @@ public:
 
 	static IDirect3DDevice8* _Get_D3D_Device8() { return D3DDevice; }
 	static IDirect3D8* _Get_D3D8() { return D3DInterface; }
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	static RenderStateStruct& _Bgfx_Render_State() { return render_state; }
-	static unsigned& _Bgfx_Render_State_Changed() { return render_state_changed; }
-	static unsigned* _Bgfx_Render_State_Values() { return RenderStates; }
-	static unsigned (*_Bgfx_Texture_Stage_State_Values())[32] { return TextureStageStates; }
-	static D3DMATRIX* _Bgfx_Transforms() { return DX8Transforms; }
-	static IDirect3DBaseTexture8** _Bgfx_Raw_Textures() { return Textures; }
-#endif
 	/// Returns the display format - added by TR for video playback - not part of W3D
 	static WW3DFormat	getBackBufferFormat();
 #if defined(GENONLINE)
