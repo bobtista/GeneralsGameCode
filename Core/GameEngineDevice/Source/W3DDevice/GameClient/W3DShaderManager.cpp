@@ -2109,7 +2109,7 @@ Int CloudTextureShader::init()
 Int CloudTextureShader::set(Int stage)
 {
 	D3DXMATRIX curView;
-	DX8Wrapper::_Get_DX8_Transform(D3DTS_VIEW, curView);
+	Renderer::Get_Legacy_Transform(D3DTS_VIEW, curView);
 
 	D3DXMATRIX inv;
 	float det;
