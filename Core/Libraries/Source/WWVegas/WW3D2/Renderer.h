@@ -29,6 +29,7 @@
 // Forward declarations keep this header includable without pulling in the full
 // WW3D2 header graph. All W3D classes below are passed by pointer or reference.
 
+class CubeTextureClass;
 class DX8IndexBufferClass;
 class DX8VertexBufferClass;
 class DynamicIBAccessClass;
@@ -44,6 +45,7 @@ class TextureClass;
 class Vector3;
 class VertexBufferClass;
 class VertexMaterialClass;
+class VolumeTextureClass;
 class ZTextureClass;
 struct _D3DMATRIX;
 
@@ -277,6 +279,11 @@ public:
     static SurfaceClass * Get_Texture_Surface_Level(const TextureClass * texture, unsigned int level);
     static bool Get_Texture_Level_Description(const TextureClass * texture, unsigned int level, WW3DFormat & format, unsigned int & width, unsigned int & height);
     static unsigned Get_Texture_Memory_Usage(const TextureClass * texture);
+    static void Create_Procedural_Texture(TextureClass * texture, bool render_target);
+    static void Create_Texture_From_Surface(TextureClass * texture, SurfaceClass * surface);
+    static void Create_Depth_Texture(ZTextureClass * texture);
+    static void Create_Cube_Texture(CubeTextureClass * texture, bool render_target);
+    static void Create_Volume_Texture(VolumeTextureClass * texture, unsigned int depth, bool render_target);
 
     static void Set_Shader(const ShaderClass & shader);
     static void Set_Material(const VertexMaterialClass * material);

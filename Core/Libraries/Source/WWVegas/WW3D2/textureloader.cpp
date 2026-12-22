@@ -62,6 +62,7 @@
 #include "GenOnlineD3D8To9.h"
 #endif
 #if defined(GGC_RENDER_BACKEND_BGFX)
+#include "Backend/BgfxTextureData.h"
 #include "DXTUtils.h"
 #include <algorithm>
 #include <cstring>
@@ -833,7 +834,7 @@ bool TextureLoader::Load_Surface_Image_Immediate(
 	if (!loaded || src_format==WW3D_FORMAT_UNKNOWN)
 	{
 		std::vector<TextureBaseClass::TextureMipSnapshot> mips;
-		MissingTexture::Build_CPU_Texture_Mips(mips);
+		BgfxBuildMissingTextureMips(mips);
 		image.Format = mips[0].Format;
 		image.Width = mips[0].Width;
 		image.Height = mips[0].Height;
@@ -1218,7 +1219,7 @@ void TextureLoader::Load_Thumbnail(TextureBaseClass *tc)
 		const bool has_thumbnail = Build_CPU_Texture_Thumbnail(tc->Get_Full_Path(), tc->Get_HSV_Shift(), mips);
 		if (!has_thumbnail)
 		{
-			MissingTexture::Build_CPU_Texture_Mips(mips);
+			BgfxBuildMissingTextureMips(mips);
 		}
 		tc->Set_CPU_Texture_Snapshot(std::move(mips));
 		tc->Mark_Missing_Texture(!has_thumbnail);
@@ -2284,7 +2285,7 @@ void TextureLoadTaskClass::Apply_CPU_Missing_Texture(bool initialize)
 	WWASSERT(Texture != nullptr);
 
 	std::vector<TextureBaseClass::TextureMipSnapshot> mips;
-	MissingTexture::Build_CPU_Texture_Mips(mips);
+	BgfxBuildMissingTextureMips(mips);
 	WWASSERT(!mips.empty());
 	TextureClass *texture = Texture->As_TextureClass();
 	if (initialize)
