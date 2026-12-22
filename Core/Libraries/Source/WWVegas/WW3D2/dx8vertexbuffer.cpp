@@ -248,18 +248,7 @@ VertexBufferClass::WriteLockClass::WriteLockClass(VertexBufferClass* VertexBuffe
 			fvf_name));
 		}
 #endif
-#if defined(GGC_RENDER_BACKEND_BGFX)
-		Vertices = VertexBuffer->Lock_CPU_Buffer_Data(
-			0,
-			VertexBuffer->Get_Vertex_Count() * VertexBuffer->FVF_Info().Get_FVF_Size());
-#else
-		DX8_Assert();
-		DX8_ErrorCode(static_cast<DX8VertexBufferClass*>(VertexBuffer)->Get_DX8_Vertex_Buffer()->Lock(
-			0,
-			0,
-			(unsigned char**)&Vertices,
-			flags));	//flags
-#endif
+		Vertices = Renderer::Lock_Vertex_Buffer(VertexBuffer, flags);
 		break;
 	case BUFFER_TYPE_SORTING:
 		Vertices=static_cast<SortingVertexBufferClass*>(VertexBuffer)->VertexBuffer;
@@ -275,29 +264,15 @@ VertexBufferClass::WriteLockClass::WriteLockClass(VertexBufferClass* VertexBuffe
 VertexBufferClass::WriteLockClass::~WriteLockClass()
 {
 	DX8_THREAD_ASSERT();
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	if (Vertices != nullptr &&
-		(VertexBuffer->Type() == BUFFER_TYPE_DX8 || VertexBuffer->Type() == BUFFER_TYPE_SORTING))
-	{
-		const unsigned int total_bytes = VertexBuffer->Get_Vertex_Count() * VertexBuffer->FVF_Info().Get_FVF_Size();
-		VertexBuffer->Update_CPU_Buffer_Data(0, Vertices, total_bytes);
-		if (Renderer::Is_Initialized())
-		{
-			Renderer::Upload_Vertex_Buffer_Data(VertexBuffer, Vertices, total_bytes);
-		}
-	}
-#endif
 	switch (VertexBuffer->Type()) {
 	case BUFFER_TYPE_DX8:
 #ifdef VERTEX_BUFFER_LOG
 		WWDEBUG_SAY(("VertexBuffer->Unlock()"));
 #endif
-#if !defined(GGC_RENDER_BACKEND_BGFX)
-		DX8_Assert();
-		DX8_ErrorCode(static_cast<DX8VertexBufferClass*>(VertexBuffer)->Get_DX8_Vertex_Buffer()->Unlock());
-#endif
+		Renderer::Unlock_Vertex_Buffer(VertexBuffer, Vertices);
 		break;
 	case BUFFER_TYPE_SORTING:
+		Renderer::Unlock_Vertex_Buffer(VertexBuffer, Vertices);
 		break;
 	default:
 		WWASSERT(0);
@@ -320,10 +295,8 @@ VertexBufferClass::AppendLockClass::AppendLockClass(VertexBufferClass* VertexBuf
 	WWASSERT(VertexBuffer);
 	WWASSERT(!VertexBuffer->Engine_Refs());
 	WWASSERT(start_index+index_range<=VertexBuffer->Get_Vertex_Count());
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	AppendStartIndex=start_index;
 	AppendIndexRange=index_range;
-#endif
 	VertexBuffer->Add_Ref();
 	switch (VertexBuffer->Type()) {
 	case BUFFER_TYPE_DX8:
@@ -338,18 +311,7 @@ VertexBufferClass::AppendLockClass::AppendLockClass(VertexBufferClass* VertexBuf
 			fvf_name));
 		}
 #endif
-#if defined(GGC_RENDER_BACKEND_BGFX)
-		Vertices = VertexBuffer->Lock_CPU_Buffer_Data(
-			start_index*VertexBuffer->FVF_Info().Get_FVF_Size(),
-			index_range*VertexBuffer->FVF_Info().Get_FVF_Size());
-#else
-		DX8_Assert();
-		DX8_ErrorCode(static_cast<DX8VertexBufferClass*>(VertexBuffer)->Get_DX8_Vertex_Buffer()->Lock(
-			start_index*VertexBuffer->FVF_Info().Get_FVF_Size(),
-			index_range*VertexBuffer->FVF_Info().Get_FVF_Size(),
-			(unsigned char**)&Vertices,
-			0));	// Default (no) flags
-#endif
+		Vertices = Renderer::Lock_Vertex_Buffer_Range(VertexBuffer, start_index, index_range, 0);	// Default (no) flags
 		break;
 	case BUFFER_TYPE_SORTING:
 		Vertices=static_cast<SortingVertexBufferClass*>(VertexBuffer)->VertexBuffer+start_index;
@@ -365,30 +327,15 @@ VertexBufferClass::AppendLockClass::AppendLockClass(VertexBufferClass* VertexBuf
 VertexBufferClass::AppendLockClass::~AppendLockClass()
 {
 	DX8_THREAD_ASSERT();
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	if (Vertices != nullptr &&
-		(VertexBuffer->Type() == BUFFER_TYPE_DX8 || VertexBuffer->Type() == BUFFER_TYPE_SORTING))
-	{
-		const unsigned int fvf_size = VertexBuffer->FVF_Info().Get_FVF_Size();
-		const unsigned int size_bytes = AppendIndexRange * fvf_size;
-		VertexBuffer->Update_CPU_Buffer_Data(AppendStartIndex * fvf_size, Vertices, size_bytes);
-		if (Renderer::Is_Initialized())
-		{
-			Renderer::Upload_Vertex_Buffer_Sub_Range(VertexBuffer, Vertices, AppendStartIndex, size_bytes);
-		}
-	}
-#endif
 	switch (VertexBuffer->Type()) {
 	case BUFFER_TYPE_DX8:
-#if !defined(GGC_RENDER_BACKEND_BGFX)
-		DX8_Assert();
 #ifdef VERTEX_BUFFER_LOG
 		WWDEBUG_SAY(("VertexBuffer->Unlock()"));
 #endif
-		DX8_ErrorCode(static_cast<DX8VertexBufferClass*>(VertexBuffer)->Get_DX8_Vertex_Buffer()->Unlock());
-#endif
+		Renderer::Unlock_Vertex_Buffer_Range(VertexBuffer, Vertices, AppendStartIndex, AppendIndexRange);
 		break;
 	case BUFFER_TYPE_SORTING:
+		Renderer::Unlock_Vertex_Buffer_Range(VertexBuffer, Vertices, AppendStartIndex, AppendIndexRange);
 		break;
 	default:
 		WWASSERT(0);
@@ -893,10 +840,6 @@ DynamicVBAccessClass::WriteLockClass::WriteLockClass(DynamicVBAccessClass* dynam
 	:
 	DynamicVBAccess(dynamic_vb_access_)
 {
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	Vertices=nullptr;
-	DirectBackendWrite=false;
-#endif
 	DX8_THREAD_ASSERT();
 	switch (DynamicVBAccess->Get_Type()) {
 	case BUFFER_TYPE_DYNAMIC_DX8:
@@ -916,35 +859,7 @@ DynamicVBAccessClass::WriteLockClass::WriteLockClass(DynamicVBAccessClass* dynam
 		WWASSERT(_DynamicDX8VertexBuffer);
 //		WWASSERT(!_DynamicDX8VertexBuffer->Engine_Refs());
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
-		{
-			const unsigned int vb_bytes = DynamicVBAccess->Get_Vertex_Count() *
-				DynamicVBAccess->VertexBuffer->FVF_Info().Get_FVF_Size();
-			if (Renderer::Is_Initialized())
-			{
-				Vertices = static_cast<VertexFormatXYZNDUV2 *>(
-					Renderer::Begin_Dynamic_Vertex_Write(DynamicVBAccess, vb_bytes));
-			}
-			if (Vertices != nullptr)
-			{
-				DirectBackendWrite = true;
-			}
-			else
-			{
-				Vertices = static_cast<VertexFormatXYZNDUV2 *>(DynamicVBAccess->VertexBuffer->Lock_CPU_Buffer_Data(
-					DynamicVBAccess->VertexBufferOffset*_DynamicDX8VertexBuffer->FVF_Info().Get_FVF_Size(),
-					vb_bytes));
-			}
-		}
-#else
-		DX8_Assert();
-		// Lock with discard contents if the buffer offset is zero
-		DX8_ErrorCode(static_cast<DX8VertexBufferClass*>(DynamicVBAccess->VertexBuffer)->Get_DX8_Vertex_Buffer()->Lock(
-			DynamicVBAccess->VertexBufferOffset*_DynamicDX8VertexBuffer->FVF_Info().Get_FVF_Size(),
-			DynamicVBAccess->Get_Vertex_Count()*DynamicVBAccess->VertexBuffer->FVF_Info().Get_FVF_Size(),
-			(unsigned char**)&Vertices,
-			D3DLOCK_NOSYSLOCK | (!DynamicVBAccess->VertexBufferOffset ? D3DLOCK_DISCARD : D3DLOCK_NOOVERWRITE)));
-#endif
+		Vertices = static_cast<VertexFormatXYZNDUV2 *>(Renderer::Lock_Dynamic_Vertex_Buffer(DynamicVBAccess));
 		break;
 	case BUFFER_TYPE_DYNAMIC_SORTING:
 		Vertices=static_cast<SortingVertexBufferClass*>(DynamicVBAccess->VertexBuffer)->VertexBuffer;
@@ -969,24 +884,7 @@ DynamicVBAccessClass::WriteLockClass::~WriteLockClass()
 		WWASSERT(!dx8_lock);
 		WWDEBUG_SAY(("DynamicVertexBuffer->Unlock()"));
 #endif
-#if defined(GGC_RENDER_BACKEND_BGFX)
-		if (Renderer::Is_Initialized() && Vertices != nullptr)
-		{
-			const unsigned int total_bytes = DynamicVBAccess->Get_Vertex_Count() *
-				DynamicVBAccess->VertexBuffer->FVF_Info().Get_FVF_Size();
-			if (DirectBackendWrite)
-			{
-				Renderer::End_Dynamic_Vertex_Write(DynamicVBAccess, Vertices, total_bytes);
-			}
-			else
-			{
-				Renderer::Capture_Dynamic_Vertex_Data(DynamicVBAccess, Vertices, total_bytes);
-			}
-		}
-#else
-		DX8_Assert();
-		DX8_ErrorCode(static_cast<DX8VertexBufferClass*>(DynamicVBAccess->VertexBuffer)->Get_DX8_Vertex_Buffer()->Unlock());
-#endif
+		Renderer::Unlock_Dynamic_Vertex_Buffer(DynamicVBAccess, Vertices);
 		break;
 	case BUFFER_TYPE_DYNAMIC_SORTING:
 		break;
