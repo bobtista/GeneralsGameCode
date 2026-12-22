@@ -33,6 +33,13 @@
 #include "WWMath/vector4.h"
 #include "WWDebug/wwdebug.h"
 
+extern "C" int GGC_GetBgfxSunShadowCullBox(float * center3, float * radius);
+extern "C" int GGC_GetBgfxSunShadowReach(const float * center3, float radius, float * reachCenter3, float * reachRadius);
+extern "C" int GGC_BgfxShadowCasterOnlyEnabled();
+extern "C" int GGC_BgfxShadowCasterPassActive();
+extern "C" void GGC_BgfxSetShadowCasterOnly(int enable);
+extern "C" int GGC_BgfxIsRotorBlurTexture(TextureBaseClass * texture);
+
 static bool Initialized = false;
 static bool Lite = false;
 
@@ -1726,6 +1733,36 @@ void Renderer::Apply_Stencil_Shadow_Darken(unsigned shadow_color, unsigned stenc
 bool Renderer::Needs_Closed_Shadow_Volumes()
 {
     return BgfxBackend::Needs_Closed_Shadow_Volumes();
+}
+
+bool Renderer::Is_Shadow_Caster_Pass_Active()
+{
+    return GGC_BgfxShadowCasterPassActive() != 0;
+}
+
+bool Renderer::Is_Shadow_Caster_Only_Enabled()
+{
+    return GGC_BgfxShadowCasterOnlyEnabled() != 0;
+}
+
+void Renderer::Set_Shadow_Caster_Only(bool enable)
+{
+    GGC_BgfxSetShadowCasterOnly(enable ? 1 : 0);
+}
+
+bool Renderer::Is_Rotor_Blur_Texture(TextureBaseClass * texture)
+{
+    return GGC_BgfxIsRotorBlurTexture(texture) != 0;
+}
+
+bool Renderer::Get_Sun_Shadow_Cull_Sphere(float * center3, float * radius)
+{
+    return GGC_GetBgfxSunShadowCullBox(center3, radius) != 0;
+}
+
+bool Renderer::Get_Sun_Shadow_Reach(const float * center3, float radius, float * reach_center3, float * reach_radius)
+{
+    return GGC_GetBgfxSunShadowReach(center3, radius, reach_center3, reach_radius) != 0;
 }
 
 void Renderer::Set_Transform(RenderTransform transform, const Matrix4x4 & m)

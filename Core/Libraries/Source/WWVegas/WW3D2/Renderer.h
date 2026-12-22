@@ -363,6 +363,12 @@ public:
     static void Apply_Stencil_Shadow_Darken(unsigned shadow_color, unsigned stencil_read_mask, unsigned stencil_ref,
                                             int x, int y, int width, int height);
     static bool Needs_Closed_Shadow_Volumes();
+    static bool Is_Shadow_Caster_Pass_Active();
+    static bool Is_Shadow_Caster_Only_Enabled();
+    static void Set_Shadow_Caster_Only(bool enable);
+    static bool Is_Rotor_Blur_Texture(TextureBaseClass * texture);
+    static bool Get_Sun_Shadow_Cull_Sphere(float * center3, float * radius);
+    static bool Get_Sun_Shadow_Reach(const float * center3, float radius, float * reach_center3, float * reach_radius);
 
     static void Set_Transform(RenderTransform transform, const Matrix4x4 & m);
     static void Set_Transform(RenderTransform transform, const Matrix3D & m);
