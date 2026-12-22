@@ -260,6 +260,8 @@ public:
     static bool Supports_Asm_Pixel_Shaders();
     static unsigned int Road_Texture_Mip_Levels();
     static bool Supports_Water_Reflection();
+    static bool Supports_Smudge_Distortion();
+    static bool Supports_Native_Screen_Shot();
 
     static void Set_Render_Target_With_Z(TextureClass * texture, ZTextureClass * ztexture = nullptr);
     static void Set_Default_Render_Target();

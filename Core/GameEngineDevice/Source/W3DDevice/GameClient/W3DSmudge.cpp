@@ -76,25 +76,51 @@ void W3DSmudgeManager::ReleaseResources()
 
 static_assert(SMUDGE_DRAW_SIZE * 5 < 0x10000, "Vertex index exceeds 16-bit limit");
 
+// GenOnline @tweak bobtista 22/12/2026 A backend with native smudge distortion reads no back buffer surface, so the smudges use the display size.
+static void getSmudgeSurfaceDescription(SurfaceClass *backBuffer, SurfaceClass::SurfaceDescription &surface_desc)
+{
+	if (Renderer::Supports_Smudge_Distortion())
+	{
+		surface_desc.Format = WW3D_FORMAT_UNKNOWN;
+		surface_desc.Width = TheDisplay ? TheDisplay->getWidth() : 0;
+		surface_desc.Height = TheDisplay ? TheDisplay->getHeight() : 0;
+		return;
+	}
+	backBuffer->Get_Description(surface_desc);
+}
+
+static TextureClass *createSmudgeBackgroundTexture(const SurfaceClass::SurfaceDescription &surface_desc)
+{
+	if (Renderer::Supports_Smudge_Distortion())
+	{
+		return nullptr;
+	}
+	return MSGNEW("TextureClass") TextureClass(surface_desc.Width,surface_desc.Height,surface_desc.Format,MIP_LEVELS_1,TextureClass::POOL_DEFAULT, true);
+}
+
+// GenOnline @tweak bobtista 22/12/2026 A backend with native smudge distortion starts its distortion pass where the back buffer copy is made.
+static Bool copySmudgeBackground(SurfaceClass *background, SurfaceClass *backBuffer, const SurfaceClass::SurfaceDescription &surface_desc, Real texClampX, Real texClampY)
+{
+	if (Renderer::Supports_Smudge_Distortion())
+	{
+		return Renderer::Is_Initialized() && Renderer::Begin_Smudge_Distortion(texClampX, texClampY);
+	}
+	background->Copy(0,0,0,0,surface_desc.Width,surface_desc.Height,backBuffer);
+	return TRUE;
+}
+
 
 void W3DSmudgeManager::ReAcquireResources()
 {
 	ReleaseResources();
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	SurfaceClass::SurfaceDescription surface_desc;
-	surface_desc.Format = WW3D_FORMAT_UNKNOWN;
-	surface_desc.Width = TheDisplay ? TheDisplay->getWidth() : 0;
-	surface_desc.Height = TheDisplay ? TheDisplay->getHeight() : 0;
-#else
-	SurfaceClass *surface=Renderer::Get_Back_Buffer();
+	SurfaceClass *surface=Renderer::Supports_Smudge_Distortion() ? nullptr : Renderer::Get_Back_Buffer();
 	SurfaceClass::SurfaceDescription surface_desc;
 
-	surface->Get_Description(surface_desc);
+	getSmudgeSurfaceDescription(surface, surface_desc);
 	REF_PTR_RELEASE(surface);
 
-	m_backgroundTexture = MSGNEW("TextureClass") TextureClass(surface_desc.Width,surface_desc.Height,surface_desc.Format,MIP_LEVELS_1,TextureClass::POOL_DEFAULT, true);
-#endif
+	m_backgroundTexture = createSmudgeBackgroundTexture(surface_desc);
 
 	m_backBufferWidth = surface_desc.Width;
 	m_backBufferHeight = surface_desc.Height;
@@ -210,10 +236,12 @@ error:
 
 Bool W3DSmudgeManager::testHardwareSupport()
 {
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	m_hardwareSupportStatus = SMUDGE_SUPPORT_YES;
-	return TRUE;
-#else
+	if (Renderer::Supports_Smudge_Distortion())
+	{
+		m_hardwareSupportStatus = SMUDGE_SUPPORT_YES;
+		return TRUE;
+	}
+
 	if (m_hardwareSupportStatus == SMUDGE_SUPPORT_UNKNOWN)
 	{
 		//we have not done the test yet.
@@ -318,7 +346,6 @@ Bool W3DSmudgeManager::testHardwareSupport()
 	}
 
 	return (SMUDGE_SUPPORT_YES == m_hardwareSupportStatus);
-#endif
 }
 
 void W3DSmudgeManager::render(RenderInfoClass &rinfo)
@@ -335,28 +362,22 @@ void W3DSmudgeManager::render(RenderInfoClass &rinfo)
 		return;
 	}
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	SurfaceClass::SurfaceDescription surface_desc;
-	surface_desc.Format = WW3D_FORMAT_UNKNOWN;
-	surface_desc.Width = TheDisplay->getWidth();
-	surface_desc.Height = TheDisplay->getHeight();
-#else
-	SurfaceClass *backBuffer = Renderer::Get_Back_Buffer();
+	const Bool nativeDistortion = Renderer::Supports_Smudge_Distortion();
+	SurfaceClass *backBuffer = nativeDistortion ? nullptr : Renderer::Get_Back_Buffer();
 
-	if (!backBuffer)
+	if (!backBuffer && !nativeDistortion)
 		return;
 
 	SurfaceClass *background=m_backgroundTexture ? m_backgroundTexture->Get_Surface_Level() : nullptr;
 
-	if (!background)
+	if (!background && !nativeDistortion)
 	{
 		REF_PTR_RELEASE(backBuffer);
 		return;
 	}
 
 	SurfaceClass::SurfaceDescription surface_desc;
-	backBuffer->Get_Description(surface_desc);
-#endif
+	getSmudgeSurfaceDescription(backBuffer, surface_desc);
 
 	CameraClass &camera=rinfo.Camera;
 	Vector3 vsVert;
@@ -369,11 +390,8 @@ void W3DSmudgeManager::render(RenderInfoClass &rinfo)
 		Vector3(0.5f, 0.5f, 0.0f)
 	};
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
-#define THE_COLOR (0x00ffffff)
-#else
-#define THE_COLOR (0x00ffeedd)
-#endif
+	const UnsignedInt smudgeColor = nativeDistortion ? 0x00ffffff : 0x00ffeedd;
+#define THE_COLOR (smudgeColor)
 
 	UnsignedInt vertexDiffuse[5]={THE_COLOR,THE_COLOR,THE_COLOR,THE_COLOR,THE_COLOR};
 
@@ -385,11 +403,12 @@ void W3DSmudgeManager::render(RenderInfoClass &rinfo)
 
 	Real texClampX = (Real)TheTacticalView->getWidth()/(Real)surface_desc.Width;
 	Real texClampY = (Real)TheTacticalView->getHeight()/(Real)surface_desc.Height;
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	const ViewportClass &viewport = camera.Get_Viewport();
-	texClampX = viewport.Max.X;
-	texClampY = viewport.Max.Y;
-#endif
+	if (nativeDistortion)
+	{
+		const ViewportClass &viewport = camera.Get_Viewport();
+		texClampX = viewport.Max.X;
+		texClampY = viewport.Max.Y;
+	}
 
 	Real texScaleX = texClampX*0.5f;
 	Real texScaleY = texClampY*0.5f;
@@ -439,18 +458,20 @@ void W3DSmudgeManager::render(RenderInfoClass &rinfo)
 
 				Vector2 &thisUV=verts[i].uv;
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
-				// GenOnline @bugfix bobtista 13/12/2026 Clamp the corner samples to the view so smudges at the view edge keep their distortion.
-				thisUV.X = WWMath::Clamp(thisUV.X, 0.0f, texClampX);
-				thisUV.Y = WWMath::Clamp(thisUV.Y, 0.0f, texClampY);
-#else
+				if (nativeDistortion)
+				{
+					// GenOnline @bugfix bobtista 13/12/2026 Clamp the corner samples to the view so smudges at the view edge keep their distortion.
+					thisUV.X = WWMath::Clamp(thisUV.X, 0.0f, texClampX);
+					thisUV.Y = WWMath::Clamp(thisUV.Y, 0.0f, texClampY);
+					continue;
+				}
+
 				// Zero coordinates that fall outside valid texel bounds
 				if (thisUV.X < 0 || thisUV.X > texClampX)
 					offset.X = 0;
 
 				if (thisUV.Y < 0 || thisUV.Y > texClampY)
 					offset.Y = 0;
-#endif
 			}
 
 			//Finish center vertex
@@ -466,17 +487,6 @@ void W3DSmudgeManager::render(RenderInfoClass &rinfo)
 
 	m_smudgeCountLastFrame = count;
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	if (!count)
-	{
-		return;	//nothing to render.
-	}
-
-	if (!Renderer::Is_Initialized() || !Renderer::Begin_Smudge_Distortion(texClampX, texClampY))
-	{
-		return;
-	}
-#else
 	if (!count)
 	{
 		REF_PTR_RELEASE(background);
@@ -485,11 +495,15 @@ void W3DSmudgeManager::render(RenderInfoClass &rinfo)
 	}
 
 	//Copy the area of backbuffer occupied by smudges into an alternate buffer.
-	background->Copy(0,0,0,0,surface_desc.Width,surface_desc.Height,backBuffer);
+	const Bool copied = copySmudgeBackground(background, backBuffer, surface_desc, texClampX, texClampY);
 
 	REF_PTR_RELEASE(background);
 	REF_PTR_RELEASE(backBuffer);
-#endif
+
+	if (!copied)
+	{
+		return;
+	}
 
 	Matrix4x4 identity(true);
 	Renderer::Set_Transform(RenderTransform_World,identity);
@@ -500,11 +514,7 @@ void W3DSmudgeManager::render(RenderInfoClass &rinfo)
 
 	Renderer::Set_Shader(ShaderClass::_PresetAlphaShader);
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	Renderer::Set_Texture(0,nullptr);
-#else
 	Renderer::Set_Texture(0,m_backgroundTexture);
-#endif
 	//Need these states in case texture is non-power-of-2
 	Renderer::Set_Texture_Address_Mode( 0, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp, RenderTextureAddress_Clamp);
 	Renderer::Set_Texture_Sample_Filter( 0, RenderTextureFilter_Linear, RenderTextureFilter_Linear, RenderTextureFilter_None);
@@ -606,7 +616,8 @@ flushSmudges:
 	Renderer::Set_Texture_Color_Operation(0,RenderTextureOp_Modulate);
 	Renderer::Set_Texture_Alpha_Operation(0,RenderTextureOp_Modulate);
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	Renderer::End_Smudge_Distortion();
-#endif
+	if (nativeDistortion)
+	{
+		Renderer::End_Smudge_Distortion();
+	}
 }

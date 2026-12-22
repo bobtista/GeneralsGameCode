@@ -1318,6 +1318,16 @@ bool Renderer::Supports_Water_Reflection()
     return false;
 }
 
+bool Renderer::Supports_Smudge_Distortion()
+{
+    return true;
+}
+
+bool Renderer::Supports_Native_Screen_Shot()
+{
+    return true;
+}
+
 void Renderer::Set_Render_Target_With_Z(TextureClass * texture, ZTextureClass * ztexture)
 {
     BgfxBackend::Set_Render_Target_With_Z(texture, ztexture);
