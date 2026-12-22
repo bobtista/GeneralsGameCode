@@ -256,6 +256,10 @@ public:
     static void End_Water_Overlay();
     static void Set_Grayscale_Mode(bool enable);
 
+    // GenOnline @tweak bobtista 22/12/2026 The W3D device code picks its paths from these backend capabilities.
+    static bool Supports_Asm_Pixel_Shaders();
+    static unsigned int Road_Texture_Mip_Levels();
+
     static void Set_Render_Target_With_Z(TextureClass * texture, ZTextureClass * ztexture = nullptr);
     static void Set_Default_Render_Target();
     static bool Is_Render_To_Texture();

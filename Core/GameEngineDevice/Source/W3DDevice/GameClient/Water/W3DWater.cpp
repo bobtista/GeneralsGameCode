@@ -70,7 +70,6 @@
 
 
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
 // GenOnline @feature bobtista 14/12/2026 The shader pipeline fades standing water at the shore by vertex alpha because its destination alpha mask treats mesh rocks as deep water.
 static inline UnsignedInt W3DWater_ScaleDiffuseAlpha(UnsignedInt diffuse, Real scale)
 {
@@ -104,7 +103,6 @@ static inline Real W3DWater_GetShoreAlpha(Real x, Real y, Real waterZ)
 	const Real alpha = WWMath::Clamp(depth / fadeDepth, 0.0f, 1.0f);
 	return alpha * alpha * (3.0f - 2.0f * alpha);
 }
-#endif
 
 #define MIPMAP_BUMP_TEXTURE
 
@@ -716,12 +714,10 @@ HRESULT WaterRenderObjClass::generateVertexBuffer( Int sizeX, Int sizeY, Int ver
 		m_numVertices=sizeX*sizeY;
 	}
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	if (m_pDev == nullptr)
 	{
 		return E_FAIL;
 	}
-#endif
 	if (m_vertexBufferD3D == nullptr)
 	{
 		// Create vertex buffer
@@ -791,12 +787,10 @@ HRESULT WaterRenderObjClass::generateIndexBuffer(Int sizeX, Int sizeY)
 	// Create index buffer
 	WORD* pIndices;
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	if (m_pDev == nullptr)
 	{
 		return E_FAIL;
 	}
-#endif
 	if (FAILED(hr=m_pDev->CreateIndexBuffer
 	(
 		(m_numIndices+2)*sizeof(WORD),
@@ -896,7 +890,6 @@ void WaterRenderObjClass::ReleaseResources()
 	if (m_waterTrackSystem)
 		m_waterTrackSystem->ReleaseResources();
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	if (m_dwWavePixelShader)
 		Renderer::Delete_Pixel_Shader(m_dwWavePixelShader);
 
@@ -911,22 +904,6 @@ void WaterRenderObjClass::ReleaseResources()
 
 	if (m_riverWaterPixelShader)
 		Renderer::Delete_Pixel_Shader(m_riverWaterPixelShader);
-#else
-	if (m_dwWavePixelShader)
-		m_pDev->DeletePixelShader(m_dwWavePixelShader);
-
-	if (m_dwWaveVertexShader)
-		m_pDev->DeleteVertexShader(m_dwWaveVertexShader);
-
-	if (m_waterPixelShader)
-		m_pDev->DeletePixelShader(m_waterPixelShader);
-
-	if (m_trapezoidWaterPixelShader)
-		m_pDev->DeletePixelShader(m_trapezoidWaterPixelShader);
-
-	if (m_riverWaterPixelShader)
-		m_pDev->DeletePixelShader(m_riverWaterPixelShader);
-#endif
 
 	m_dwWavePixelShader=0;
 	m_dwWaveVertexShader=0;
@@ -1875,12 +1852,10 @@ void WaterRenderObjClass::drawSea(RenderInfoClass & rinfo)
 
 	if (!getClippedWaterPlane(&rinfo.Camera,&seaBox))
 		return;	//the sea is not visible
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	if (m_pDev == nullptr || m_vertexBufferD3D == nullptr || m_indexBufferD3D == nullptr)
 	{
 		return;
 	}
-#endif
 
 	D3DXMATRIX matProj, matView, matWW3D;
 
@@ -2330,12 +2305,10 @@ void WaterRenderObjClass::renderWaterMesh()
 
 	if (!m_doWaterGrid)
 		return;	//the water grid is disabled.
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	if (m_pDev == nullptr || m_vertexBufferD3D == nullptr || m_indexBufferD3D == nullptr)
 	{
 		return;
 	}
-#endif
 
 	//According to Nvidia there's a D3D bug that happens if you don't start with a
 	//new dynamic VB each frame - so we force a DISCARD by overflowing the counter.
@@ -3324,11 +3297,7 @@ void WaterRenderObjClass::drawTrapezoidWater(Vector3 points[4])
 				wave = (sin(phase) - 1.0f) * amplitude;
 
 				vb->z = (vertex.Z + wave);
-#if defined(GGC_RENDER_BACKEND_BGFX)
 				vb->diffuse = W3DWater_ScaleDiffuseAlpha(customDiffuse, W3DWater_GetShoreAlpha(vertex.X, vertex.Y, vertex.Z));
-#else
-				vb->diffuse = customDiffuse;
-#endif
 				vb->u1 = (vertex.X/waterFactor) + 0.02*cos(11*m_riverVOrigin)*wave;
 				vb->v1 = (vertex.Y/waterFactor) + 0.02*cos(5*m_riverVOrigin)*wave;
 				vb->u2 = vertex.X/BUMP_SIZE;
@@ -3372,11 +3341,7 @@ void WaterRenderObjClass::drawTrapezoidWater(Vector3 points[4])
 				vb->y=vertex.Y;
 				vb->z=vertex.Z;
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
 				vb->diffuse= W3DWater_ScaleDiffuseAlpha(diffuse, W3DWater_GetShoreAlpha(vertex.X, vertex.Y, vertex.Z));
-#else
-				vb->diffuse= diffuse;
-#endif
 				//Old slower version
  				//vb->u1=(vertex.X/waterFactor) + 0.02*cos(11*m_riverVOrigin)*sin(25*m_riverVOrigin+vertex.X*PI/(4*MAP_XY_FACTOR));
  				//vb->v1=(vertex.Y/waterFactor) + 0.02*cos(5*m_riverVOrigin)*sin(25*m_riverVOrigin+vertex.Y*PI/(4*MAP_XY_FACTOR));
@@ -3418,12 +3383,8 @@ void WaterRenderObjClass::drawTrapezoidWater(Vector3 points[4])
 	setupFlatWaterShader();// lorenzen sez use the alpha shader
 
 	//If video card supports it and it's enabled, feather the water edge using destination alpha
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	// GenOnline @feature bobtista 14/12/2026 The shader pipeline uses the vertex alpha shore fade instead of the destination alpha soft edge.
 	if (Renderer::Get_Back_Buffer_Format() == WW3D_FORMAT_A8R8G8B8 && TheGlobalData->m_showSoftWaterEdge && TheWaterTransparency->m_transparentWaterDepth !=0 && !Renderer::Has_Shader_Pipeline())
-#else
-	if (Renderer::Get_Back_Buffer_Format() == WW3D_FORMAT_A8R8G8B8 && TheGlobalData->m_showSoftWaterEdge && TheWaterTransparency->m_transparentWaterDepth !=0)
-#endif
 	{
 			if (!TheWaterTransparency->m_additiveBlend)
 			{

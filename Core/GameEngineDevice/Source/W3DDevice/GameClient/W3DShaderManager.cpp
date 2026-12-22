@@ -2191,10 +2191,12 @@ Int RoadShaderPixelShader::shutdown()
 
 Int RoadShaderPixelShader::init()
 {
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	roadShader2Stage.init();
-	return FALSE;
-#else
+	if (!Renderer::Supports_Asm_Pixel_Shaders())
+	{
+		roadShader2Stage.init();
+		return FALSE;
+	}
+
 	Int res;
 
 	//this shader will also use the 2Stage shader for some of the passes so initialize it too.
@@ -2226,7 +2228,6 @@ Int RoadShaderPixelShader::init()
 		}
 	}
 	return FALSE;
-#endif
 }
 
 Int RoadShaderPixelShader::set(Int pass)
@@ -2563,10 +2564,8 @@ void W3DShaderManager::init()
 		Renderer::Initialize_View_Capture(RenderViewCapture_Tactical);
 	}
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	// GenOnline @feature bobtista 14/12/2026 The bgfx water draws need the water pixel shader modes created up front.
-	Renderer::Create_Effect_Resources(getChipset() >= DC_GENERIC_PIXEL_SHADER_1_1);
-#endif
+	Renderer::Create_Effect_Resources(res >= DC_GENERIC_PIXEL_SHADER_1_1);
 
 	W3DShaderInterface **shaders;
 
@@ -2603,10 +2602,8 @@ void W3DShaderManager::shutdown()
 	m_renderingToTexture = false;
 	m_currentShader = ST_INVALID;
 	m_currentFilter = FT_NULL_FILTER;
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	// GenOnline @feature bobtista 14/12/2026 Releases the water pixel shader modes created in init.
 	Renderer::Release_Effect_Resources();
-#endif
 	//release any assets associated with a shader (vertex/pixel shaders, textures, etc.)
 	Int i=0;
 	for (; i<W3DShaderManager::ST_MAX; i++) {
