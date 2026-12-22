@@ -32,11 +32,27 @@ const status = document.getElementById('status');
 const presentChannel = 'genonline-present-' + crypto.randomUUID();
 const screen = document.getElementById('screen');
 const screenContext = screen.getContext('bitmaprenderer');
+const game = document.getElementById('game');
+
+// The game box keeps the aspect ratio of the frames and fills the browser window with bars on the sides that are left over.
+function fitGame() {
+	const aspect = screen.width / screen.height;
+	const width = Math.floor(Math.min(window.innerWidth, window.innerHeight * aspect));
+	const height = Math.floor(width / aspect);
+	game.style.width = width + 'px';
+	game.style.height = height + 'px';
+	game.style.marginTop = Math.floor((window.innerHeight - height) / 2) + 'px';
+}
+
+// The browser menu takes the release of a right click on the game away from the game.
+document.getElementById('canvas').addEventListener('contextmenu', (event) => event.preventDefault());
+
 new BroadcastChannel(presentChannel).onmessage = (event) => {
 	const { bitmap, inFlight } = event.data;
 	if (screen.width !== bitmap.width || screen.height !== bitmap.height) {
 		screen.width = bitmap.width;
 		screen.height = bitmap.height;
+		fitGame();
 	}
 	screenContext.transferFromImageBitmap(bitmap);
 	Atomics.sub(new Int32Array(wasmMemory.buffer), inFlight >> 2, 1);
@@ -146,6 +162,8 @@ function start(args) {
 	busy = true;
 	buttons.forEach((button) => button.disabled = true);
 	document.getElementById('setup').style.display = 'none';
+	fitGame();
+	window.addEventListener('resize', fitGame);
 	let lastError = '';
 	window.Module = {
 		canvas: document.getElementById('canvas'),
