@@ -262,6 +262,14 @@ public:
     static bool Supports_Water_Reflection();
     static bool Supports_Smudge_Distortion();
     static bool Supports_Native_Screen_Shot();
+    // GenOnline @tweak bobtista 22/12/2026 The present options of settings.client.json reach the backend through these methods.
+    static void Set_Present_Device_Options(bool d3d9ex, bool borderless);
+    static void Set_Present_Borderless(bool borderless);
+    static bool Is_Present_Borderless();
+    static void Set_Present_VSync(bool vsync);
+    static bool Is_Present_VSync();
+    static void Set_Present_MSAA_Level(unsigned int level);
+    static bool Supports_Windowed_Gamma();
 
     static void Set_Render_Target_With_Z(TextureClass * texture, ZTextureClass * ztexture = nullptr);
     static void Set_Default_Render_Target();
