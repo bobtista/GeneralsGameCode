@@ -3341,6 +3341,86 @@ void Renderer::Invalidate_Texture_Name(TextureBaseClass * texture)
 {
 }
 
+bool Renderer::Describe_Texture_Level(TextureClass * texture, unsigned int level, RenderTextureLevel & data)
+{
+    IDirect3DSurface8 * surface_level = nullptr;
+    D3DSURFACE_DESC surface_desc;
+    DX8_ErrorCode(texture->Peek_D3D_Texture()->GetSurfaceLevel(level, &surface_level));
+    DX8_ErrorCode(surface_level->GetDesc(&surface_desc));
+    data.format = D3DFormat_To_WW3DFormat(surface_desc.Format);
+    data.width = surface_desc.Width;
+    data.height = surface_desc.Height;
+    data.pitch = 0;
+    data.data = nullptr;
+    data.surface = surface_level;
+    return true;
+}
+
+void Renderer::Lock_Described_Texture_Level(TextureClass * texture, unsigned int level, RenderTextureLevel & data)
+{
+    IDirect3DSurface8 * surface_level = static_cast<IDirect3DSurface8 *>(data.surface);
+    D3DLOCKED_RECT locked_rect;
+    DX8_ErrorCode(surface_level->LockRect(&locked_rect, nullptr, 0));
+    data.pitch = locked_rect.Pitch;
+    data.data = static_cast<unsigned char *>(locked_rect.pBits);
+}
+
+void Renderer::Release_Described_Texture_Level(TextureClass * texture, unsigned int level, RenderTextureLevel & data)
+{
+    IDirect3DSurface8 * surface_level = static_cast<IDirect3DSurface8 *>(data.surface);
+    surface_level->Release();
+    data.data = nullptr;
+    data.surface = nullptr;
+}
+
+void Renderer::Abandon_Described_Texture_Level(TextureClass * texture, unsigned int level, RenderTextureLevel & data)
+{
+    // GenOnline @tweak bobtista 22/12/2026 The original updateFlat keeps the surface reference on its size mismatch return.
+    data.surface = nullptr;
+}
+
+bool Renderer::Lock_Texture_Level_Then_Describe(TextureClass * texture, unsigned int level, RenderTextureLevel & data)
+{
+    IDirect3DSurface8 * surface_level = nullptr;
+    D3DSURFACE_DESC surface_desc;
+    D3DLOCKED_RECT locked_rect;
+    DX8_ErrorCode(texture->Peek_D3D_Texture()->GetSurfaceLevel(level, &surface_level));
+    DX8_ErrorCode(surface_level->LockRect(&locked_rect, nullptr, 0));
+    DX8_ErrorCode(surface_level->GetDesc(&surface_desc));
+    data.format = D3DFormat_To_WW3DFormat(surface_desc.Format);
+    data.width = surface_desc.Width;
+    data.height = surface_desc.Height;
+    data.pitch = locked_rect.Pitch;
+    data.data = static_cast<unsigned char *>(locked_rect.pBits);
+    data.surface = surface_level;
+    return true;
+}
+
+void Renderer::Unlock_Texture_Level_Checked(TextureClass * texture, unsigned int level, RenderTextureLevel & data)
+{
+    IDirect3DSurface8 * surface_level = static_cast<IDirect3DSurface8 *>(data.surface);
+    DX8_ErrorCode(surface_level->UnlockRect());
+    surface_level->Release();
+    data.data = nullptr;
+    data.surface = nullptr;
+}
+
+void Renderer::Set_Texture_LOD(TextureClass * texture, unsigned int lod)
+{
+    if (texture->Peek_D3D_Texture())
+    {
+        texture->Peek_D3D_Texture()->SetLOD(lod);
+    }
+}
+
+void Renderer::Set_Texture_LOD_Checked(TextureClass * texture, unsigned int lod)
+{
+    if (texture->Peek_D3D_Texture())
+    {
+        DX8_ErrorCode(texture->Peek_D3D_Texture()->SetLOD(lod));
+    }
+}
+
 void Renderer::Set_Sorted_Texture_Array_Page(int page)
 {
 }

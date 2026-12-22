@@ -317,6 +317,16 @@ public:
     static bool Supports_Texture_Level_Copy(const TextureClass * texture);
     static void Invalidate_Texture_Name(TextureBaseClass * texture);
 
+    // GenOnline @tweak bobtista 22/12/2026 The described level calls keep the D3D8 order of the terrain and tree texture updates.
+    static bool Describe_Texture_Level(TextureClass * texture, unsigned int level, RenderTextureLevel & data);
+    static void Lock_Described_Texture_Level(TextureClass * texture, unsigned int level, RenderTextureLevel & data);
+    static void Release_Described_Texture_Level(TextureClass * texture, unsigned int level, RenderTextureLevel & data);
+    static void Abandon_Described_Texture_Level(TextureClass * texture, unsigned int level, RenderTextureLevel & data);
+    static bool Lock_Texture_Level_Then_Describe(TextureClass * texture, unsigned int level, RenderTextureLevel & data);
+    static void Unlock_Texture_Level_Checked(TextureClass * texture, unsigned int level, RenderTextureLevel & data);
+    static void Set_Texture_LOD(TextureClass * texture, unsigned int lod);
+    static void Set_Texture_LOD_Checked(TextureClass * texture, unsigned int lod);
+
     static void Set_Shader(const ShaderClass & shader);
     static void Set_Material(const VertexMaterialClass * material);
     static void Apply_Material_State(const RenderMaterialState & material);

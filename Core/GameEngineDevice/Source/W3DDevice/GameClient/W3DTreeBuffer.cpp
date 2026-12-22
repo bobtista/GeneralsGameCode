@@ -89,9 +89,7 @@ enum
 #include "WW3D2/mesh.h"
 #include "WW3D2/meshmdl.h"
 #include "d3dx8tex.h"
-#if defined(GGC_RENDER_BACKEND_BGFX)
 #include "WW3D2/formconv.h"
-#endif
 #include <algorithm>
 
 
@@ -137,27 +135,18 @@ int W3DTreeBuffer::W3DTreeTextureClass::update(W3DTreeBuffer *buffer)
 	Get_Filter().Set_U_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_CLAMP);
 	Get_Filter().Set_V_Addr_Mode(TextureFilterClass::TEXTURE_ADDRESS_CLAMP);
 
-	IDirect3DSurface8 *surface_level;
 	D3DSURFACE_DESC surface_desc;
 	D3DLOCKED_RECT locked_rect;
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	RenderTextureLevel mip;
 	if (!Renderer::Lock_Texture_Level(this, 0, mip))
 	{
 		return 0;
 	}
-	surface_level = nullptr;
 	surface_desc.Format = WW3DFormat_To_D3DFormat(mip.format);
 	surface_desc.Width = mip.width;
 	surface_desc.Height = mip.height;
 	locked_rect.pBits = mip.data;
 	locked_rect.Pitch = mip.pitch;
-#else
-	DX8_ErrorCode(Peek_D3D_Texture()->GetSurfaceLevel(0, &surface_level));
-	DX8_ErrorCode(surface_level->GetDesc(&surface_desc));
-
-	DX8_ErrorCode(surface_level->LockRect(&locked_rect, nullptr, 0));
-#endif
 
 	Int tilePixelExtent = TILE_PIXEL_EXTENT;
 //	Int numRows = surface_desc.Height/(tilePixelExtent+TILE_OFFSET);
@@ -206,17 +195,11 @@ int W3DTreeBuffer::W3DTreeTextureClass::update(W3DTreeBuffer *buffer)
 		}
 
 	}
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	Renderer::Unlock_Texture_Level(this, 0, mip);
+	Renderer::Unlock_Texture_Level_Checked(this, 0, mip);
 	Renderer::Generate_Texture_Mip_Levels(this);
-#else
-	DX8_ErrorCode(surface_level->UnlockRect());
-	surface_level->Release();
-	DX8_ErrorCode(D3DXFilterTexture(Peek_D3D_Texture(), nullptr, (UINT)0, D3DX_FILTER_BOX));
 	if (WW3D::Get_Texture_Reduction()) {
-		DX8_ErrorCode(Peek_D3D_Texture()->SetLOD((DWORD)WW3D::Get_Texture_Reduction()));
+		Renderer::Set_Texture_LOD_Checked(this, WW3D::Get_Texture_Reduction());
 	}
-#endif
 	return(surface_desc.Height);
 }
 

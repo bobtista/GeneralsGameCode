@@ -1909,6 +1909,43 @@ void Renderer::Invalidate_Texture_Name(TextureBaseClass * texture)
     BgfxResetTextureNameFlags(texture);
 }
 
+bool Renderer::Describe_Texture_Level(TextureClass * texture, unsigned int level, RenderTextureLevel & data)
+{
+    return Lock_Texture_Level(texture, level, data);
+}
+
+void Renderer::Lock_Described_Texture_Level(TextureClass * texture, unsigned int level, RenderTextureLevel & data)
+{
+}
+
+void Renderer::Release_Described_Texture_Level(TextureClass * texture, unsigned int level, RenderTextureLevel & data)
+{
+    Unlock_Texture_Level(texture, level, data);
+}
+
+void Renderer::Abandon_Described_Texture_Level(TextureClass * texture, unsigned int level, RenderTextureLevel & data)
+{
+    Unlock_Texture_Level(texture, level, data);
+}
+
+bool Renderer::Lock_Texture_Level_Then_Describe(TextureClass * texture, unsigned int level, RenderTextureLevel & data)
+{
+    return Lock_Texture_Level(texture, level, data);
+}
+
+void Renderer::Unlock_Texture_Level_Checked(TextureClass * texture, unsigned int level, RenderTextureLevel & data)
+{
+    Unlock_Texture_Level(texture, level, data);
+}
+
+void Renderer::Set_Texture_LOD(TextureClass * texture, unsigned int lod)
+{
+}
+
+void Renderer::Set_Texture_LOD_Checked(TextureClass * texture, unsigned int lod)
+{
+}
+
 void Renderer::Set_Shader(const ShaderClass & shader)
 {
     BgfxBackend::Set_Shader(shader);
