@@ -1328,6 +1328,39 @@ bool Renderer::Supports_Native_Screen_Shot()
     return true;
 }
 
+void Renderer::Set_Present_Device_Options(bool d3d9ex, bool borderless)
+{
+}
+
+void Renderer::Set_Present_Borderless(bool borderless)
+{
+}
+
+bool Renderer::Is_Present_Borderless()
+{
+    return false;
+}
+
+void Renderer::Set_Present_VSync(bool vsync)
+{
+    Set_Swap_Interval(vsync ? 1 : 0);
+}
+
+bool Renderer::Is_Present_VSync()
+{
+    return Get_Swap_Interval() != 0;
+}
+
+void Renderer::Set_Present_MSAA_Level(unsigned int level)
+{
+    WW3D::Set_MSAA_Mode(static_cast<WW3D::MultiSampleModeEnum>(level));
+}
+
+bool Renderer::Supports_Windowed_Gamma()
+{
+    return true;
+}
+
 void Renderer::Set_Render_Target_With_Z(TextureClass * texture, ZTextureClass * ztexture)
 {
     BgfxBackend::Set_Render_Target_With_Z(texture, ztexture);
