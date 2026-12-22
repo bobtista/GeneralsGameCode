@@ -306,9 +306,7 @@ TextureBaseClass::~TextureBaseClass()
 	delete ThumbnailLoadTask;
 	ThumbnailLoadTask=nullptr;
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	Release_Backend_Texture();
-#endif
+	Renderer::Release_Texture(this);
 
 	if (D3DTexture)
 	{
@@ -392,11 +390,7 @@ void TextureBaseClass::Invalidate()
 		return;
 	}
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	Release_Backend_Texture();
-	Release_CPU_Texture_Mips();
-	IsMissingTexture=false;
-#endif
+	Renderer::Invalidate_Texture(this);
 
 	if (D3DTexture)
 	{
@@ -494,22 +488,7 @@ void TextureBaseClass::Load_Locked_Surface()
 */
 bool TextureBaseClass::Is_Missing_Texture()
 {
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	return IsMissingTexture;
-#else
-	bool flag = false;
-	IDirect3DBaseTexture8 *missing_texture = MissingTexture::_Get_Missing_Texture();
-
-	if (D3DTexture == missing_texture)
-		flag = true;
-
-	if (missing_texture)
-	{
-		missing_texture->Release();
-	}
-
-	return flag;
-#endif
+	return Renderer::Is_Missing_Texture(this);
 }
 
 
@@ -534,16 +513,7 @@ void TextureBaseClass::Set_Texture_Name(const char * name)
 */
 unsigned int TextureBaseClass::Get_Priority()
 {
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	return 0;
-#endif
-	if (!D3DTexture)
-	{
-		WWASSERT_PRINT(0, "Get_Priority: D3DTexture is null!");
-		return 0;
-	}
-
-	return D3DTexture->GetPriority();
+	return Renderer::Get_Texture_Priority(this);
 }
 
 
@@ -553,16 +523,7 @@ unsigned int TextureBaseClass::Get_Priority()
 */
 unsigned int TextureBaseClass::Set_Priority(unsigned int priority)
 {
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	return 0;
-#endif
-	if (!D3DTexture)
-	{
-		WWASSERT_PRINT(0, "Set_Priority: D3DTexture is null!");
-		return 0;
-	}
-
-	return D3DTexture->SetPriority(priority);
+	return Renderer::Set_Texture_Priority(this, priority);
 }
 
 
@@ -598,11 +559,7 @@ unsigned TextureBaseClass::Get_Reduction() const
 void TextureBaseClass::Apply_Null(unsigned int stage)
 {
 	// This function sets the render states for a "null" texture
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	Renderer::Bind_Texture_Immediate(stage, nullptr);
-#else
-	DX8Wrapper::Set_DX8_Texture(stage, nullptr);
-#endif
 }
 
 // ----------------------------------------------------------------------------
@@ -1094,11 +1051,7 @@ void TextureClass::Init()
 	}
 
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	if (!Has_CPU_Texture_Mips())
-#else
-	if (!Peek_D3D_Base_Texture())
-#endif
+	if (!Renderer::Has_Texture_Data(this))
 	{
 		if (!WW3D::Get_Thumbnail_Enabled() || MipLevelCount==MIP_LEVELS_1)
 		{
@@ -1201,7 +1154,6 @@ void TextureClass::Apply(unsigned int stage)
 	DX8_RECORD_TEXTURE(this);
 
 	// Set texture itself
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	if (WW3D::Is_Texturing_Enabled())
 	{
 		Renderer::Bind_Texture_Immediate(stage, this);
@@ -1210,16 +1162,6 @@ void TextureClass::Apply(unsigned int stage)
 	{
 		Renderer::Bind_Texture_Immediate(stage, nullptr);
 	}
-#else
-	if (WW3D::Is_Texturing_Enabled())
-	{
-		DX8Wrapper::Set_DX8_Texture(stage, Peek_D3D_Base_Texture());
-	}
-	else
-	{
-		DX8Wrapper::Set_DX8_Texture(stage, nullptr);
-	}
-#endif
 
 	Filter.Apply(stage);
 }
@@ -1230,45 +1172,7 @@ void TextureClass::Apply(unsigned int stage)
 */
 SurfaceClass *TextureClass::Get_Surface_Level(unsigned int level) const
 {
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	const std::vector<TextureMipSnapshot> &mips = Get_CPU_Texture_Mips();
-	if (level < mips.size())
-	{
-		const TextureMipSnapshot &mip = mips[level];
-		if (mip.Format != WW3D_FORMAT_UNKNOWN &&
-			!Is_Block_Compressed_Texture_Format(mip.Format) &&
-			!mip.Data.empty() &&
-			mip.Width != 0 &&
-			mip.Height != 0 &&
-			mip.Pitch >= mip.Width * ::Get_Bytes_Per_Pixel(mip.Format) &&
-			mip.Data.size() >= size_t(mip.Pitch) * mip.Height)
-		{
-			SurfaceClass::SurfaceImageData image;
-			image.Format = mip.Format;
-			image.Width = mip.Width;
-			image.Height = mip.Height;
-			image.Pitch = mip.Pitch;
-			image.Data = mip.Data;
-			SurfaceClass *surface = new SurfaceClass(image);
-			surface->Attach_Texture_Level_Owner(const_cast<TextureClass *>(this), level);
-			return surface;
-		}
-	}
-	WWASSERT_PRINT(0, "Get_Surface_Level: bgfx texture has no CPU level");
-	return nullptr;
-#endif
-	if (!Peek_D3D_Texture())
-	{
-		WWASSERT_PRINT(0, "Get_Surface_Level: D3DTexture is null!");
-		return nullptr;
-	}
-
-	IDirect3DSurface8 *d3d_surface = nullptr;
-	DX8_ErrorCode(Peek_D3D_Texture()->GetSurfaceLevel(level, &d3d_surface));
-	SurfaceClass *surface = new SurfaceClass(d3d_surface);
-	d3d_surface->Release();
-
-	return surface;
+	return Renderer::Get_Texture_Surface_Level(this, level);
 }
 
 //**********************************************************************************************
@@ -1277,22 +1181,10 @@ SurfaceClass *TextureClass::Get_Surface_Level(unsigned int level) const
 */
 void TextureClass::Get_Level_Description( SurfaceClass::SurfaceDescription & desc, unsigned int level )
 {
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	const std::vector<TextureMipSnapshot> &mips = Get_CPU_Texture_Mips();
-	if (level < mips.size())
+	if (Renderer::Get_Texture_Level_Description(this, level, desc.Format, desc.Width, desc.Height))
 	{
-		desc.Format = mips[level].Format;
-		desc.Width = mips[level].Width;
-		desc.Height = mips[level].Height;
+		return;
 	}
-	else
-	{
-		desc.Format = WW3D_FORMAT_UNKNOWN;
-		desc.Width = 0;
-		desc.Height = 0;
-	}
-	return;
-#endif
 	SurfaceClass * surf = Get_Surface_Level(level);
 	if (surf != nullptr) {
 		surf->Get_Description(desc);
@@ -1323,22 +1215,7 @@ IDirect3DSurface8 *TextureClass::Get_D3D_Surface_Level(unsigned int level)
 */
 unsigned TextureClass::Get_Texture_Memory_Usage() const
 {
-	int size=0;
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	for (unsigned i=0;i<CPUTextureMips.size();++i)
-	{
-		size+=CPUTextureMips[i].Data.size();
-	}
-	return size;
-#endif
-	if (!Peek_D3D_Texture()) return 0;
-	for (unsigned i=0;i<Peek_D3D_Texture()->GetLevelCount();++i)
-	{
-		D3DSURFACE_DESC desc;
-		DX8_ErrorCode(Peek_D3D_Texture()->GetLevelDesc(i,&desc));
-		size+=desc.Size;
-	}
-	return size;
+	return Renderer::Get_Texture_Memory_Usage(this);
 }
 
 
@@ -1562,11 +1439,7 @@ ZTextureClass::ZTextureClass
 */
 void ZTextureClass::Apply(unsigned int stage)
 {
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	Renderer::Bind_Texture_Immediate(stage, nullptr);
-#else
-	DX8Wrapper::Set_DX8_Texture(stage, Peek_D3D_Base_Texture());
-#endif
+	Renderer::Bind_Depth_Texture(stage, this);
 }
 
 //**********************************************************************************************

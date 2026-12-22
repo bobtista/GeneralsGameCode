@@ -891,16 +891,9 @@ void TextureLoader::Request_Thumbnail(TextureBaseClass *tc)
 	FastCriticalSectionClass::LockClass lock(_ForegroundCriticalSection);
 
 	// Has a Direct3D texture already been loaded?
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	if (tc->Has_CPU_Texture_Mips())
-	{
+	if (Renderer::Has_Texture_Data(tc)) {
 		return;
 	}
-#else
-	if (tc->Peek_D3D_Base_Texture()) {
-		return;
-	}
-#endif
 
 	TextureLoadTaskClass *task = tc->ThumbnailLoadTask;
 
