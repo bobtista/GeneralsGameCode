@@ -2409,6 +2409,28 @@ void Renderer::Get_Legacy_Transform(unsigned transform, _D3DMATRIX & m)
     DX8Wrapper::_Get_DX8_Transform(static_cast<D3DTRANSFORMSTATETYPE>(transform), m);
 }
 
+void Renderer::Set_Render_State_Raw(unsigned state, unsigned value)
+{
+    DX8Wrapper::_Get_D3D_Device8()->SetRenderState(static_cast<D3DRENDERSTATETYPE>(state), value);
+}
+
+void Renderer::Set_Texture_Stage_State_Raw(unsigned stage, unsigned state, unsigned value)
+{
+    DX8Wrapper::_Get_D3D_Device8()->SetTextureStageState(stage, static_cast<D3DTEXTURESTAGESTATETYPE>(state), value);
+}
+
+void Renderer::Set_Transform_Raw(RenderTransform transform, const Matrix4x4 & m)
+{
+    D3DMATRIX dxm = To_D3DMATRIX(m);
+    DX8Wrapper::_Get_D3D_Device8()->SetTransform(To_D3D_Transform(transform), &dxm);
+}
+
+void Renderer::Set_Transform_Raw(RenderTransform transform, const Matrix3D & m)
+{
+    D3DMATRIX dxm = To_D3DMATRIX(m);
+    DX8Wrapper::_Get_D3D_Device8()->SetTransform(To_D3D_Transform(transform), &dxm);
+}
+
 bool Renderer::Has_Shader_Pipeline()
 {
     return false;
