@@ -3625,6 +3625,160 @@ bool Renderer::Get_Sun_Shadow_Reach(const float * center3, float radius, float *
     return false;
 }
 
+static IDirect3DVertexBuffer8 * ShadowRingVertexBuffers[RenderShadowRing_Count];
+static IDirect3DIndexBuffer8 * ShadowRingIndexBuffers[RenderShadowRing_Count];
+static IDirect3DVertexBuffer8 * ShadowVolumeStream;
+
+void Renderer::Get_Shadow_Ring_Capacity(RenderShadowRing ring, int & vertex_count, int & index_count)
+{
+    if (ring == RenderShadowRing_Volume)
+    {
+        vertex_count = 4096;
+        index_count = 8192;
+    }
+    else
+    {
+        vertex_count = 32768;
+        index_count = 65536;
+    }
+}
+
+bool Renderer::Create_Shadow_Ring(RenderShadowRing ring, unsigned fvf, unsigned vertex_size, unsigned vertex_count, unsigned index_count)
+{
+    IDirect3DDevice8 * device = DX8Wrapper::_Get_D3D_Device8();
+
+    if (FAILED(device->CreateIndexBuffer
+    (
+        index_count*sizeof(WORD),
+        D3DUSAGE_WRITEONLY|D3DUSAGE_DYNAMIC,
+        D3DFMT_INDEX16,
+        D3DPOOL_DEFAULT,
+        &ShadowRingIndexBuffers[ring]
+    )))
+    {
+        return false;
+    }
+
+    if (ShadowRingVertexBuffers[ring] == nullptr)
+    {
+        if (FAILED(device->CreateVertexBuffer
+        (
+            vertex_count*vertex_size,
+            D3DUSAGE_WRITEONLY|D3DUSAGE_DYNAMIC,
+            0,
+            D3DPOOL_DEFAULT,
+            &ShadowRingVertexBuffers[ring]
+        )))
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+void Renderer::Release_Shadow_Ring(RenderShadowRing ring)
+{
+    if (ShadowRingIndexBuffers[ring])
+    {
+        ShadowRingIndexBuffers[ring]->Release();
+    }
+    if (ShadowRingVertexBuffers[ring])
+    {
+        ShadowRingVertexBuffers[ring]->Release();
+    }
+    ShadowRingIndexBuffers[ring] = nullptr;
+    ShadowRingVertexBuffers[ring] = nullptr;
+}
+
+bool Renderer::Has_Shadow_Ring(RenderShadowRing ring)
+{
+    return ShadowRingVertexBuffers[ring] != nullptr && ShadowRingIndexBuffers[ring] != nullptr;
+}
+
+bool Renderer::Shadow_Ring_Fits(RenderShadowRing ring, int vertex_count, int index_count)
+{
+    return true;
+}
+
+bool Renderer::Needs_Shadow_Decal_Sets()
+{
+    return false;
+}
+
+void Renderer::Select_Shadow_Decal_Set(RenderShadowDecalSet set)
+{
+}
+
+bool Renderer::Lock_Shadow_Ring_Vertices(RenderShadowRing ring, unsigned first, unsigned count, unsigned vertex_size, bool discard, void ** vertices)
+{
+    return ShadowRingVertexBuffers[ring]->Lock(first*vertex_size, count*vertex_size, reinterpret_cast<unsigned char **>(vertices),
+        discard ? D3DLOCK_DISCARD : D3DLOCK_NOOVERWRITE) == D3D_OK;
+}
+
+void Renderer::Unlock_Shadow_Ring_Vertices(RenderShadowRing ring)
+{
+    ShadowRingVertexBuffers[ring]->Unlock();
+}
+
+bool Renderer::Lock_Shadow_Ring_Indices(RenderShadowRing ring, unsigned first, unsigned count, bool discard, unsigned short ** indices)
+{
+    return ShadowRingIndexBuffers[ring]->Lock(first*sizeof(short), count*sizeof(short), reinterpret_cast<unsigned char **>(indices),
+        discard ? D3DLOCK_DISCARD : D3DLOCK_NOOVERWRITE) == D3D_OK;
+}
+
+void Renderer::Unlock_Shadow_Ring_Indices(RenderShadowRing ring)
+{
+    ShadowRingIndexBuffers[ring]->Unlock();
+}
+
+void Renderer::Set_Shadow_Ring_Indices(RenderShadowRing ring, unsigned base_vertex)
+{
+    DX8Wrapper::_Get_D3D_Device8()->SetIndices(ShadowRingIndexBuffers[ring], base_vertex);
+}
+
+void Renderer::Set_Shadow_Ring_Stream(RenderShadowRing ring, unsigned vertex_size)
+{
+    DX8Wrapper::_Get_D3D_Device8()->SetStreamSource(0, ShadowRingVertexBuffers[ring], vertex_size);
+}
+
+void Renderer::Set_Shadow_Ring_Stream_Cached(RenderShadowRing ring, unsigned vertex_size)
+{
+    if (ShadowRingVertexBuffers[ring] != ShadowVolumeStream)
+    {
+        DX8Wrapper::_Get_D3D_Device8()->SetStreamSource(0, ShadowRingVertexBuffers[ring], vertex_size);
+        ShadowVolumeStream = ShadowRingVertexBuffers[ring];
+    }
+}
+
+void Renderer::Reset_Shadow_Volume_Stream()
+{
+    ShadowVolumeStream = nullptr;
+}
+
+void Renderer::Set_Shadow_Volume_Stream(DX8VertexBufferClass * vb)
+{
+    if (vb->Get_DX8_Vertex_Buffer() != ShadowVolumeStream)
+    {
+        ShadowVolumeStream = vb->Get_DX8_Vertex_Buffer();
+        DX8Wrapper::_Get_D3D_Device8()->SetStreamSource(0, ShadowVolumeStream, vb->FVF_Info().Get_FVF_Size());
+    }
+}
+
+void Renderer::Set_Shadow_Volume_Buffers(DX8VertexBufferClass * vb, DX8IndexBufferClass * ib, unsigned base_vertex)
+{
+    DX8Wrapper::_Get_D3D_Device8()->SetIndices(ib->Get_DX8_Index_Buffer(), base_vertex);
+}
+
+void Renderer::Draw_Triangles_Raw(unsigned start_index, unsigned polygon_count, unsigned min_vertex_index, unsigned vertex_count)
+{
+    DX8Wrapper::_Get_D3D_Device8()->DrawIndexedPrimitive(D3DPT_TRIANGLELIST, min_vertex_index, vertex_count, start_index, polygon_count);
+}
+
+void Renderer::Unbind_Shadow_Buffers()
+{
+}
+
 bool Renderer::Supports_Superweapon_Lighting()
 {
     return false;

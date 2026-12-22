@@ -43,6 +43,7 @@
 #include <cstring>
 
 #include <algorithm>
+#include <optional>
 
 extern "C" int GGC_GetBgfxSunShadowCullBox(float * center3, float * radius);
 extern "C" int GGC_GetBgfxSunShadowReach(const float * center3, float radius, float * reachCenter3, float * reachRadius);
@@ -3154,6 +3155,170 @@ bool Renderer::Get_Sun_Shadow_Cull_Sphere(float * center3, float * radius)
 bool Renderer::Get_Sun_Shadow_Reach(const float * center3, float radius, float * reach_center3, float * reach_radius)
 {
     return GGC_GetBgfxSunShadowReach(center3, radius, reach_center3, reach_radius) != 0;
+}
+
+namespace
+{
+struct BgfxShadowRing
+{
+    DX8VertexBufferClass * vertex_buffers[RenderShadowDecalSet_Count];
+    DX8IndexBufferClass * index_buffers[RenderShadowDecalSet_Count];
+};
+
+BgfxShadowRing ShadowRings[RenderShadowRing_Count];
+int ActiveShadowDecalSet = RenderShadowDecalSet_Shadow;
+std::optional<VertexBufferClass::AppendLockClass> ShadowRingVertexLock;
+std::optional<IndexBufferClass::AppendLockClass> ShadowRingIndexLock;
+
+int Shadow_Ring_Set_Count(RenderShadowRing ring)
+{
+    return ring == RenderShadowRing_Decal ? RenderShadowDecalSet_Count : 1;
+}
+
+int Active_Shadow_Ring_Set(RenderShadowRing ring)
+{
+    return ring == RenderShadowRing_Decal ? ActiveShadowDecalSet : 0;
+}
+
+DX8VertexBufferClass * Shadow_Ring_Vertex_Buffer(RenderShadowRing ring)
+{
+    return ShadowRings[ring].vertex_buffers[Active_Shadow_Ring_Set(ring)];
+}
+
+DX8IndexBufferClass * Shadow_Ring_Index_Buffer(RenderShadowRing ring)
+{
+    return ShadowRings[ring].index_buffers[Active_Shadow_Ring_Set(ring)];
+}
+}
+
+void Renderer::Get_Shadow_Ring_Capacity(RenderShadowRing ring, int & vertex_count, int & index_count)
+{
+    // TheSuperHackers @tweak bobtista 04/12/2026 bgfx applies buffer updates before the frame's draws,
+    // so the dynamic shadow ring must hold a whole frame of volumes without wrapping.
+    vertex_count = 32768;
+    index_count = 65535;
+}
+
+bool Renderer::Create_Shadow_Ring(RenderShadowRing ring, unsigned fvf, unsigned vertex_size, unsigned vertex_count, unsigned index_count)
+{
+    for (int i = 0; i < Shadow_Ring_Set_Count(ring); i++)
+    {
+        if (ShadowRings[ring].index_buffers[i] == nullptr)
+        {
+            ShadowRings[ring].index_buffers[i] = NEW_REF(DX8IndexBufferClass, (static_cast<unsigned short>(index_count), DX8IndexBufferClass::USAGE_DYNAMIC));
+            if (ShadowRings[ring].index_buffers[i] == nullptr)
+            {
+                return false;
+            }
+        }
+
+        if (ShadowRings[ring].vertex_buffers[i] == nullptr)
+        {
+            ShadowRings[ring].vertex_buffers[i] = NEW_REF(DX8VertexBufferClass, (fvf, static_cast<unsigned short>(vertex_count), DX8VertexBufferClass::USAGE_DYNAMIC));
+            if (ShadowRings[ring].vertex_buffers[i] == nullptr)
+            {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+void Renderer::Release_Shadow_Ring(RenderShadowRing ring)
+{
+    for (int i = 0; i < Shadow_Ring_Set_Count(ring); i++)
+    {
+        REF_PTR_RELEASE(ShadowRings[ring].index_buffers[i]);
+        REF_PTR_RELEASE(ShadowRings[ring].vertex_buffers[i]);
+    }
+}
+
+bool Renderer::Has_Shadow_Ring(RenderShadowRing ring)
+{
+    return Shadow_Ring_Vertex_Buffer(ring) != nullptr && Shadow_Ring_Index_Buffer(ring) != nullptr;
+}
+
+bool Renderer::Shadow_Ring_Fits(RenderShadowRing ring, int vertex_count, int index_count)
+{
+    int max_vertices = 0;
+    int max_indices = 0;
+    Get_Shadow_Ring_Capacity(ring, max_vertices, max_indices);
+    return vertex_count <= max_vertices && index_count <= max_indices;
+}
+
+bool Renderer::Needs_Shadow_Decal_Sets()
+{
+    return true;
+}
+
+void Renderer::Select_Shadow_Decal_Set(RenderShadowDecalSet set)
+{
+    ActiveShadowDecalSet = set;
+}
+
+bool Renderer::Lock_Shadow_Ring_Vertices(RenderShadowRing ring, unsigned first, unsigned count, unsigned vertex_size, bool discard, void ** vertices)
+{
+    ShadowRingVertexLock.emplace(Shadow_Ring_Vertex_Buffer(ring), first, count);
+    *vertices = ShadowRingVertexLock->Get_Vertex_Array();
+    return true;
+}
+
+void Renderer::Unlock_Shadow_Ring_Vertices(RenderShadowRing ring)
+{
+    ShadowRingVertexLock.reset();
+}
+
+bool Renderer::Lock_Shadow_Ring_Indices(RenderShadowRing ring, unsigned first, unsigned count, bool discard, unsigned short ** indices)
+{
+    ShadowRingIndexLock.emplace(Shadow_Ring_Index_Buffer(ring), first, count);
+    *indices = ShadowRingIndexLock->Get_Index_Array();
+    return true;
+}
+
+void Renderer::Unlock_Shadow_Ring_Indices(RenderShadowRing ring)
+{
+    ShadowRingIndexLock.reset();
+}
+
+void Renderer::Set_Shadow_Ring_Indices(RenderShadowRing ring, unsigned base_vertex)
+{
+    Renderer::Set_Index_Buffer(Shadow_Ring_Index_Buffer(ring), base_vertex);
+}
+
+void Renderer::Set_Shadow_Ring_Stream(RenderShadowRing ring, unsigned vertex_size)
+{
+    Renderer::Set_Vertex_Buffer(Shadow_Ring_Vertex_Buffer(ring), 0);
+}
+
+void Renderer::Set_Shadow_Ring_Stream_Cached(RenderShadowRing ring, unsigned vertex_size)
+{
+    Renderer::Set_Vertex_Buffer(Shadow_Ring_Vertex_Buffer(ring), 0);
+}
+
+void Renderer::Reset_Shadow_Volume_Stream()
+{
+}
+
+void Renderer::Set_Shadow_Volume_Stream(DX8VertexBufferClass * vb)
+{
+}
+
+void Renderer::Set_Shadow_Volume_Buffers(DX8VertexBufferClass * vb, DX8IndexBufferClass * ib, unsigned base_vertex)
+{
+    Renderer::Set_Vertex_Buffer(vb, 0);
+    Renderer::Set_Index_Buffer(ib, base_vertex);
+}
+
+void Renderer::Draw_Triangles_Raw(unsigned start_index, unsigned polygon_count, unsigned min_vertex_index, unsigned vertex_count)
+{
+    Renderer::Draw_Triangles(start_index, polygon_count, min_vertex_index, vertex_count);
+}
+
+void Renderer::Unbind_Shadow_Buffers()
+{
+    Renderer::Set_Vertex_Buffer(nullptr, 0);
+    Renderer::Set_Index_Buffer(nullptr, 0);
 }
 
 void Renderer::Set_Transform(RenderTransform transform, const Matrix4x4 & m)
