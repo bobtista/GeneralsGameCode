@@ -110,9 +110,7 @@ public:
 		Renderer(p_renderer),
 		Mesh(p_mesh),
 		NextVisible(nullptr)
-#if defined(GGC_RENDER_BACKEND_BGFX)
 		,ShadowCasterOnly(false)
-#endif
 	{
 		WWASSERT(Renderer != nullptr);
 		WWASSERT(Mesh != nullptr);
@@ -130,19 +128,15 @@ public:
 	PolyRenderTaskClass *		Get_Next_Visible()									{ return NextVisible; }
 	void								Set_Next_Visible(PolyRenderTaskClass * prtc)		{ NextVisible = prtc; }
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	bool								Is_Shadow_Caster_Only() const						{ return ShadowCasterOnly; }
 	void								Set_Shadow_Caster_Only(bool enable)				{ ShadowCasterOnly = enable; }
-#endif
 
 protected:
 
 	DX8PolygonRendererClass *	Renderer;
 	MeshClass *						Mesh;
 	PolyRenderTaskClass *		NextVisible;
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	bool								ShadowCasterOnly;
-#endif
 
 };
 
@@ -349,13 +343,11 @@ void DX8TextureCategoryClass::Add_Render_Task(DX8PolygonRendererClass * p_render
 	container->Add_Visible_Texture_Category(this,pass);
 }
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
 void DX8TextureCategoryClass::Add_Render_Task(DX8PolygonRendererClass * p_renderer,MeshClass * p_mesh,bool shadow_caster_only)
 {
 	Add_Render_Task(p_renderer,p_mesh);
 	render_task_head->Set_Shadow_Caster_Only(shadow_caster_only);
 }
-#endif
 
 void DX8TextureCategoryClass::Add_Polygon_Renderer(DX8PolygonRendererClass* p_renderer,DX8PolygonRendererClass* add_after_this)
 {

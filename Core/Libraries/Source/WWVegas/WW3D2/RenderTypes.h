@@ -188,7 +188,6 @@ struct RenderDeviceIdentity
     int pixel_shader_minor;
 };
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
 struct RenderSortedMaterialSnapshot
 {
     float diffuse[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
@@ -207,7 +206,6 @@ enum RenderSortedDrawFlags
     RenderSortedDraw_Streak = 1 << 1,
     RenderSortedDraw_Mesh = 1 << 2
 };
-#endif
 
 struct RenderSortedBatchState
 {
@@ -217,12 +215,10 @@ struct RenderSortedBatchState
     const Matrix4x4 * world;
     const Matrix4x4 * view;
     RenderLightState lights;
-#if defined(GGC_RENDER_BACKEND_BGFX)
     RenderSortedMaterialSnapshot material_snapshot;
     unsigned int draw_flags;
     std::uint64_t resolved_state;
     bool resolved_state_valid;
-#endif
 };
 
 enum RenderMaterialColorSource
