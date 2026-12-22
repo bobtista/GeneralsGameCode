@@ -25,7 +25,7 @@
 
 namespace GenOnlineReleaseBuild
 {
-// The service checks the executable checksum of the Windows release, so a build for another platform takes it from the
+// The service checks the executable checksum of the x86 Windows release, so every other build takes it from the
 // service once per process. It then calls next, also when the service names no release.
 void ApplyOnce(const std::string& origin, std::function<void()> next);
 }

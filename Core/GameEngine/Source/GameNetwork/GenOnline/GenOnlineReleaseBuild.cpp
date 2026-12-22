@@ -32,16 +32,16 @@
 #include "GameNetwork/GenOnline/HTTP/HTTPManager.h"
 #include "GameNetwork/GenOnline/json.hpp"
 
-#include <map>
-#include <vector>
-
-#if !defined(_WIN32)
 #include <cstdio>
-#include <openssl/evp.h>
 #if defined(__APPLE__)
 #include <mach-o/dyld.h>
 #endif
+#include <openssl/evp.h>
 
+#include <map>
+#include <vector>
+
+#if !defined(_WIN32) || !defined(_M_IX86)
 // Adds bytes the way CRC::computeCRC does.
 static uint32_t AddToCRC(uint32_t crc, const void* bytes, size_t length)
 {
@@ -72,34 +72,27 @@ static uint32_t AddFileToCRC(uint32_t crc, const char* path)
 	return crc;
 }
 
-static bool GetExecutablePath(std::string& outPath)
+static FILE* OpenExecutable()
 {
-#if defined(__APPLE__)
-	char buffer[4096];
-	uint32_t size = sizeof(buffer);
-	if (_NSGetExecutablePath(buffer, &size) != 0)
-	{
-		return false;
-	}
-	outPath = buffer;
-	return true;
+#if defined(_WIN32)
+	wchar_t path[MAX_PATH];
+	const DWORD length = GetModuleFileNameW(nullptr, path, MAX_PATH);
+	return length > 0 && length < MAX_PATH ? _wfopen(path, L"rb") : nullptr;
+#elif defined(__APPLE__)
+	char path[4096];
+	uint32_t size = sizeof(path);
+	return _NSGetExecutablePath(path, &size) == 0 ? fopen(path, "rb") : nullptr;
 #elif defined(__EMSCRIPTEN__)
-	return false;
+	return nullptr;
 #else
-	outPath = "/proc/self/exe";
-	return true;
+	return fopen("/proc/self/exe", "rb");
 #endif
 }
 
 // The service hands out the release checksum only to a binary whose hash it has registered for the release.
 static bool HashExecutable(std::string& outHex)
 {
-	std::string path;
-	if (!GetExecutablePath(path))
-	{
-		return false;
-	}
-	FILE* file = fopen(path.c_str(), "rb");
+	FILE* file = OpenExecutable();
 	if (file == nullptr)
 	{
 		return false;
@@ -149,7 +142,7 @@ static uint32_t ReleaseExeCRC(uint32_t executableCRC)
 
 void GenOnlineReleaseBuild::ApplyOnce(const std::string& origin, std::function<void()> next)
 {
-#if defined(_WIN32)
+#if defined(_WIN32) && defined(_M_IX86)
 	next();
 #else
 	GenOnlineServicesManager* pManager = GenOnlineServicesManager::GetInstance();
