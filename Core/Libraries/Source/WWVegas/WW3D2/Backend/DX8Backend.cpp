@@ -3779,6 +3779,11 @@ void Renderer::Unbind_Shadow_Buffers()
 {
 }
 
+bool Renderer::Supports_Draped_Blob_Shadows()
+{
+    return false;
+}
+
 bool Renderer::Supports_Superweapon_Lighting()
 {
     return false;
