@@ -271,6 +271,9 @@ public:
     static void Capture_Legacy_Render_State_For_Sorted_Draw(RenderStateStruct & state);
     static void Restore_Legacy_Render_State_For_Sorted_Draw(const RenderStateStruct & state);
     static void Release_Legacy_Render_State_For_Sorted_Draw();
+    static void Capture_Sorted_Batch_Snapshot(RenderSortedBatchState & state, const RenderStateStruct & render_state);
+    static bool Sorted_Render_States_Match(const RenderStateStruct & a, const RenderStateStruct & b);
+    static bool Sorted_Batch_Snapshots_Match(const RenderSortedBatchState & a, const RenderSortedBatchState & b);
     static void Set_Sorted_Texture_Array_Page(int page);
     static bool Submit_Sorted_Packet(const RenderSortedBatchState & packet, unsigned int start_index, unsigned int polygon_count,
                                      unsigned int vertex_count, int array_page);
