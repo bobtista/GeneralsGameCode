@@ -3625,6 +3625,14 @@ bool Renderer::Get_Sun_Shadow_Reach(const float * center3, float radius, float *
     return false;
 }
 
+void Renderer::Set_Shadow_Caster_Pass_Active(bool active)
+{
+}
+
+void Renderer::Set_Point_Shadow_Light_Query(RenderPointShadowLightQuery query)
+{
+}
+
 static IDirect3DVertexBuffer8 * ShadowRingVertexBuffers[RenderShadowRing_Count];
 static IDirect3DIndexBuffer8 * ShadowRingIndexBuffers[RenderShadowRing_Count];
 static IDirect3DVertexBuffer8 * ShadowVolumeStream;

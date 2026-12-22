@@ -158,6 +158,16 @@ enum RenderShadowDecalSet
     RenderShadowDecalSet_Count
 };
 
+struct RenderPointShadowLight
+{
+    float position_range[4];
+    float diffuse_bias[4];
+    float shadow_strength;
+    bool is_tracking_light;
+};
+
+typedef bool (*RenderPointShadowLightQuery)(unsigned int slot, RenderPointShadowLight & light);
+
 // The interface holds only the methods that callers route through. The rest of
 // the DX8Wrapper API is called directly.
 
@@ -484,6 +494,9 @@ public:
     static bool Is_Rotor_Blur_Texture(TextureBaseClass * texture);
     static bool Get_Sun_Shadow_Cull_Sphere(float * center3, float * radius);
     static bool Get_Sun_Shadow_Reach(const float * center3, float radius, float * reach_center3, float * reach_radius);
+    static void Set_Shadow_Caster_Pass_Active(bool active);
+    // GenOnline @tweak bobtista 22/12/2026 The query returns the shadow casting point light of a slot, the first slot being the strongest.
+    static void Set_Point_Shadow_Light_Query(RenderPointShadowLightQuery query);
 
     // GenOnline @tweak bobtista 22/12/2026 Each backend owns the dynamic shadow volume and decal rings and binds them in its own order.
     static void Get_Shadow_Ring_Capacity(RenderShadowRing ring, int & vertex_count, int & index_count);

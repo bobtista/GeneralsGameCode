@@ -77,15 +77,7 @@ extern void DoTrees(RenderInfoClass & rinfo);
 extern void DoShadows(RenderInfoClass & rinfo, Bool stencilPass);
 extern void DoParticles(RenderInfoClass & rinfo);
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
-// TheSuperHackers @feature bobtista 17/06/2026 Defined in BgfxBackend. Fills dir3 with the clamped
-// toward-sun direction (z > 0) and returns the armed flag. Used here to keep only off-camera
-// casters whose shadow actually reaches the camera view. (MeshClass::Render uses the companion
-// GGC_GetBgfxSunShadowCullBox so those kept meshes are not re-dropped by the per-mesh cull.)
-extern "C" int GGC_GetBgfxSunShadowCullBox(float * center3, float * radius);
-extern "C" void GGC_BgfxSetShadowCasterPass(int active);
-extern "C" int GGC_GetBgfxSunShadowReach(const float * center3, float radius, float * reachCenter3, float * reachRadius);
-#endif
+static bool queryPointShadowLight(unsigned int slot, RenderPointShadowLight & light);
 
 // No texturing, no zbuffer reading/writing, primary gradient, no
 // blending, no fogging - mostly for use in solid-colored opaque objects.
@@ -114,6 +106,9 @@ RTS3DScene::RTS3DScene()
 
 	m_scratchLight = NEW_REF( LightClass, (LightClass::DIRECTIONAL) );
 //	REF_PTR_SET(m_globalLight[lightIndex], pLight);
+
+	// GenOnline @tweak bobtista 22/12/2026 Backends that draw point light shadows ask the scene for its shadow casting lights.
+	Renderer::Set_Point_Shadow_Light_Query(queryPointShadowLight);
 
 #if ENABLE_CONFIGURABLE_SHROUD
 	if (TheGlobalData->m_shroudOn)
@@ -1231,7 +1226,6 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 		}
 	}
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	// TheSuperHackers @feature bobtista 18/06/2026 Render off-camera sun-shadow casters here:
 	// the color view GPU-clips them (no visible pixels) but the shadow-map piggyback still
 	// fans them into the sun shadow map, so their ground shadows stay in the visible footprint.
@@ -1240,9 +1234,9 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 	{
 		float shCullC[3] = { 0.0f, 0.0f, 0.0f };
 		float shCullR = 0.0f;
-		if (GGC_GetBgfxSunShadowCullBox(shCullC, &shCullR) != 0 && shCullR > 0.0f)
+		if (Renderer::Get_Sun_Shadow_Cull_Sphere(shCullC, &shCullR) && shCullR > 0.0f)
 		{
-			GGC_BgfxSetShadowCasterPass(1);
+			Renderer::Set_Shadow_Caster_Pass_Active(true);
 			RefRenderObjListIterator castIt(&RenderList);
 			for (castIt.First(); !castIt.Is_Done(); castIt.Next())
 			{
@@ -1276,17 +1270,16 @@ void RTS3DScene::Customized_Render( RenderInfoClass &rinfo )
 				const float casterCenter[3] = { cbs.Center.X, cbs.Center.Y, cbs.Center.Z };
 				float reachCenter[3];
 				float reachRadius = 0.0f;
-				if (GGC_GetBgfxSunShadowReach(casterCenter, cbs.Radius, reachCenter, &reachRadius) != 0
+				if (Renderer::Get_Sun_Shadow_Reach(casterCenter, cbs.Radius, reachCenter, &reachRadius)
 					&& rinfo.Camera.Cull_Sphere(SphereClass(Vector3(reachCenter[0], reachCenter[1], reachCenter[2]), reachRadius)))
 				{
 					continue;
 				}
 				crobj->Render(rinfo);
 			}
-			GGC_BgfxSetShadowCasterPass(0);
+			Renderer::Set_Shadow_Caster_Pass_Active(false);
 		}
 	}
-#endif
 
 	//Tell shadow manager to render shadows at the end of this frame
 	//Don't draw shadows if there is no terrain present.
@@ -1915,7 +1908,6 @@ W3DDynamicLight * RTS3DScene::getStrongestShadowCastingDynamicLight(const W3DDyn
 	return best;
 }
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
 // TheSuperHackers @feature bobtista 23/06/2026 Engine accessor mirroring the GGC_GetBgfx* family:
 // the bgfx backend (Core) calls this to find the strongest shadow-casting dynamic light in the live
 // scene so it can render a perspective shadow map from that light's POV. Fills outPosRange with the
@@ -1942,7 +1934,7 @@ static W3DDynamicLight * ggcGetPrimaryPointShadowLight(RTS3DScene *scene)
 // TheSuperHackers @tweak bobtista 09/08/2026 outIsTrackingLight reports whether the light is the
 // persistent particle-cannon tracking light rather than a transient blast light, so the backend can
 // keep the beam's hand-tuned scene dim while scaling a nuke's dim to the size of its own light.
-extern "C" int GGC_GetBgfxPointShadowLight(float * outPosRange, float * outDiffuseBias, float * outShadowStrength,
+static int ggcGetPointShadowLight(float * outPosRange, float * outDiffuseBias, float * outShadowStrength,
 	int * outIsTrackingLight)
 {
 	if (outIsTrackingLight != NULL)
@@ -2000,7 +1992,7 @@ extern "C" int GGC_GetBgfxPointShadowLight(float * outPosRange, float * outDiffu
 // TheSuperHackers @feature bobtista 14/07/2026 Second-strongest shadow-casting dynamic light for
 // the second point-shadow slot: transient lightning-flash pulses cast their own brief shadow
 // while the beam's primary shadow stays put. Same output layout as GGC_GetBgfxPointShadowLight.
-extern "C" int GGC_GetBgfxPointShadowLight2(float * outPosRange, float * outDiffuseBias, float * outShadowStrength)
+static int ggcGetPointShadowLight2(float * outPosRange, float * outDiffuseBias, float * outShadowStrength)
 {
 	RTS3DScene *scene = W3DDisplay::m_3DScene;
 	if (scene == NULL)
@@ -2061,7 +2053,22 @@ extern "C" int GGC_GetBgfxPointShadowLight2(float * outPosRange, float * outDiff
 	}
 	return 1;
 }
-#endif
+
+static bool queryPointShadowLight(unsigned int slot, RenderPointShadowLight & light)
+{
+	int isTrackingLight = 0;
+	int found = 0;
+	if (slot == 0)
+	{
+		found = ggcGetPointShadowLight(light.position_range, light.diffuse_bias, &light.shadow_strength, &isTrackingLight);
+	}
+	else
+	{
+		found = ggcGetPointShadowLight2(light.position_range, light.diffuse_bias, &light.shadow_strength);
+	}
+	light.is_tracking_light = isTrackingLight != 0;
+	return found != 0;
+}
 
 //=============================================================================
 // RTS3DScene::removeDynamicLight

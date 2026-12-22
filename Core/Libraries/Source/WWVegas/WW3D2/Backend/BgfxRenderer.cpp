@@ -47,6 +47,7 @@
 
 extern "C" int GGC_GetBgfxSunShadowCullBox(float * center3, float * radius);
 extern "C" int GGC_GetBgfxSunShadowReach(const float * center3, float radius, float * reachCenter3, float * reachRadius);
+extern "C" void GGC_BgfxSetShadowCasterPass(int active);
 extern "C" int GGC_BgfxShadowCasterOnlyEnabled();
 extern "C" int GGC_BgfxShadowCasterPassActive();
 extern "C" void GGC_BgfxSetShadowCasterOnly(int enable);
@@ -3155,6 +3156,64 @@ bool Renderer::Get_Sun_Shadow_Cull_Sphere(float * center3, float * radius)
 bool Renderer::Get_Sun_Shadow_Reach(const float * center3, float radius, float * reach_center3, float * reach_radius)
 {
     return GGC_GetBgfxSunShadowReach(center3, radius, reach_center3, reach_radius) != 0;
+}
+
+void Renderer::Set_Shadow_Caster_Pass_Active(bool active)
+{
+    GGC_BgfxSetShadowCasterPass(active ? 1 : 0);
+}
+
+namespace
+{
+RenderPointShadowLightQuery PointShadowLightQuery = nullptr;
+
+bool Query_Point_Shadow_Light(unsigned int slot, float * outPosRange, float * outDiffuseBias, float * outShadowStrength,
+                              int * outIsTrackingLight)
+{
+    RenderPointShadowLight light;
+    if (PointShadowLightQuery == nullptr || !PointShadowLightQuery(slot, light))
+    {
+        return false;
+    }
+    if (outIsTrackingLight != nullptr)
+    {
+        *outIsTrackingLight = light.is_tracking_light ? 1 : 0;
+    }
+    if (outPosRange != nullptr)
+    {
+        std::memcpy(outPosRange, light.position_range, sizeof(light.position_range));
+    }
+    if (outDiffuseBias != nullptr)
+    {
+        std::memcpy(outDiffuseBias, light.diffuse_bias, sizeof(light.diffuse_bias));
+    }
+    if (outShadowStrength != nullptr)
+    {
+        *outShadowStrength = light.shadow_strength;
+    }
+    return true;
+}
+}
+
+void Renderer::Set_Point_Shadow_Light_Query(RenderPointShadowLightQuery query)
+{
+    PointShadowLightQuery = query;
+}
+
+// GenOnline @tweak bobtista 22/12/2026 BgfxBackend reads the point shadow lights through these hooks, which ask the query of the scene.
+extern "C" int GGC_GetBgfxPointShadowLight(float * outPosRange, float * outDiffuseBias, float * outShadowStrength,
+                                           int * outIsTrackingLight)
+{
+    if (outIsTrackingLight != nullptr)
+    {
+        *outIsTrackingLight = 0;
+    }
+    return Query_Point_Shadow_Light(0, outPosRange, outDiffuseBias, outShadowStrength, outIsTrackingLight) ? 1 : 0;
+}
+
+extern "C" int GGC_GetBgfxPointShadowLight2(float * outPosRange, float * outDiffuseBias, float * outShadowStrength)
+{
+    return Query_Point_Shadow_Light(1, outPosRange, outDiffuseBias, outShadowStrength, nullptr) ? 1 : 0;
 }
 
 namespace
