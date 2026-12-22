@@ -489,8 +489,12 @@ public:
     // Transitional: populate m_backendHandle on owner-backed wrapper
     // resources. See IRenderBackend.h for context.
     static RenderResource Register_Texture_Resource(TextureBaseClass * tex);
-    static RenderResource Register_Vertex_Buffer_Resource(VertexBufferClass * vb);
-    static RenderResource Register_Index_Buffer_Resource(IndexBufferClass * ib);
+    static RenderResource Register_Vertex_Buffer_Resource(VertexBufferClass * vb, bool static_eligible = false);
+    static RenderResource Register_Index_Buffer_Resource(IndexBufferClass * ib, bool static_eligible = false);
+    static void * Lock_Vertex_Buffer_CPU_Copy(VertexBufferClass * vb, unsigned int byte_offset, unsigned int size);
+    static void Update_Vertex_Buffer_CPU_Copy(VertexBufferClass * vb, unsigned int byte_offset, const void * data, unsigned int size);
+    static void * Lock_Index_Buffer_CPU_Copy(IndexBufferClass * ib, unsigned int byte_offset, unsigned int size);
+    static void Update_Index_Buffer_CPU_Copy(IndexBufferClass * ib, unsigned int byte_offset, const void * data, unsigned int size);
 
     static void Apply_Render_State_Changes() {}
     static void Set_Pixel_Shader_Constant(int reg, const void * data, int count) {}

@@ -317,9 +317,7 @@ Int WaterTracksObj::render(DX8VertexBufferClass	*vertexBuffer, Int batchStart)
 	{
 		batchStart=0;
 	}
-	vb=static_cast<VertexFormatXYZDUV1 *>(vertexBuffer->Lock_CPU_Buffer_Data(
-		batchStart*vertexBuffer->FVF_Info().Get_FVF_Size(),
-		m_x*m_y*vertexBuffer->FVF_Info().Get_FVF_Size()));
+	vb=static_cast<VertexFormatXYZDUV1 *>(Renderer::Lock_Vertex_Buffer_Range(vertexBuffer, batchStart, m_x*m_y, 0));
 	if (vb == nullptr)
 	{
 		return batchStart;

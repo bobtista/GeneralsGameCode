@@ -45,9 +45,6 @@
 #include "WWLib/thread.h"
 #include "WWDebug/wwmemlog.h"
 #include <d3dx8core.h>
-#if defined(GGC_RENDER_BACKEND_BGFX)
-#include <cstring>
-#endif
 
 #define DEFAULT_VB_SIZE 5000
 
@@ -87,13 +84,7 @@ VertexBufferClass::VertexBufferClass(unsigned type_, unsigned FVF, unsigned shor
 	WWASSERT(type==BUFFER_TYPE_DX8 || type==BUFFER_TYPE_SORTING);
 	WWASSERT(FVF != 0);
 	fvf_info=W3DNEW FVFInfoClass(FVF);
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	CPUBufferData=nullptr;
-	CPUBufferSize=0;
-	CPUBufferValid=false;
-	m_backendStaticEligible=false;
 	m_backendHandle=kInvalidRenderResource;
-#endif
 
 	_VertexBufferCount++;
 	_VertexBufferTotalVertices+=VertexCount;
@@ -122,9 +113,10 @@ VertexBufferClass::~VertexBufferClass()
 		_VertexBufferTotalVertices,
 		_VertexBufferTotalSize));
 #endif
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	delete[] CPUBufferData;
-#endif
+	if (m_backendHandle != kInvalidRenderResource)
+	{
+		Renderer::Destroy_Resource(m_backendHandle);
+	}
 	delete fvf_info;
 }
 
@@ -142,69 +134,6 @@ unsigned VertexBufferClass::Get_Total_Allocated_Memory()
 {
 	return _VertexBufferTotalSize;
 }
-
-#if defined(GGC_RENDER_BACKEND_BGFX)
-void *VertexBufferClass::Lock_CPU_Buffer_Data(unsigned byte_offset, unsigned size)
-{
-	if (type == BUFFER_TYPE_DX8 && m_backendHandle == kInvalidRenderResource)
-	{
-		WWASSERT_PRINT(
-			false,
-			"VertexBufferClass::Lock_CPU_Buffer_Data: standalone bgfx static vertex buffers require a backend resource");
-		return nullptr;
-	}
-	const unsigned total_size = VertexCount * fvf_info->Get_FVF_Size();
-	if (byte_offset > total_size || size > total_size - byte_offset)
-	{
-		WWASSERT(0);
-		return nullptr;
-	}
-
-	if (CPUBufferData == nullptr)
-	{
-		CPUBufferData = W3DNEWARRAY unsigned char[total_size];
-		std::memset(CPUBufferData, 0, total_size);
-		CPUBufferSize = total_size;
-	}
-	CPUBufferValid = true;
-	return CPUBufferData + byte_offset;
-}
-
-void VertexBufferClass::Update_CPU_Buffer_Data(unsigned byte_offset, const void * data, unsigned size)
-{
-	if (data == nullptr || size == 0)
-	{
-		return;
-	}
-
-	if (type == BUFFER_TYPE_DX8 && m_backendHandle == kInvalidRenderResource)
-	{
-		WWASSERT_PRINT(
-			false,
-			"VertexBufferClass::Update_CPU_Buffer_Data: standalone bgfx static vertex buffers require a backend resource");
-		return;
-	}
-	const unsigned total_size = VertexCount * fvf_info->Get_FVF_Size();
-	if (byte_offset > total_size || size > total_size - byte_offset)
-	{
-		WWASSERT(0);
-		return;
-	}
-
-	if (CPUBufferData == nullptr)
-	{
-		CPUBufferData = W3DNEWARRAY unsigned char[total_size];
-		std::memset(CPUBufferData, 0, total_size);
-		CPUBufferSize = total_size;
-	}
-
-	if (CPUBufferData + byte_offset != data)
-	{
-		std::memmove(CPUBufferData + byte_offset, data, size);
-	}
-	CPUBufferValid = true;
-}
-#endif
 
 
 // ----------------------------------------------------------------------------
