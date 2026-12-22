@@ -579,6 +579,8 @@ public:
                                        unsigned dst_x, unsigned dst_y, unsigned pitch, WW3DFormat format, unsigned border_pixel);
     static void Set_Cloud_Shadow_Params(bool enable, float scroll_x, float scroll_y, float stretch, TextureClass * cloud_texture);
     static void Set_Tree_Vertex_Shader_Active(bool active);
+    // GenOnline @tweak bobtista 22/12/2026 The DX8 body sets the tree texture coordinate stages on the device and skips the DX8 state cache.
+    static void Set_Tree_Texture_Coords();
     static void Set_Tree_Shader_Constants(const float sway_table[11][4], const float shroud_offset[4], const float shroud_scale[4]);
 
     static bool Create_Vertex_Shader(const unsigned int * declaration, const unsigned int * shader, unsigned int usage, DWORD * handle);
@@ -608,6 +610,7 @@ public:
 
     // GenOnline @tweak bobtista 22/12/2026 The raw methods skip the DX8 state cache like the device calls they replace.
     static void Set_Render_State_Raw(unsigned state, unsigned value);
+    static unsigned Get_Render_State_Raw(unsigned state);
     static void Set_Texture_Stage_State_Raw(unsigned stage, unsigned state, unsigned value);
     static void Set_Transform_Raw(RenderTransform transform, const Matrix4x4 & m);
     static void Set_Transform_Raw(RenderTransform transform, const Matrix3D & m);

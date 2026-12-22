@@ -3655,6 +3655,13 @@ void Renderer::Set_Tree_Vertex_Shader_Active(bool active)
     BgfxBackend::Set_Tree_Vertex_Shader_Active(active);
 }
 
+void Renderer::Set_Tree_Texture_Coords()
+{
+    Renderer::Set_Texture_Coord_Source(0, RenderTexcoordSource_MeshUV, 0);
+    Renderer::Set_Texture_Coord_Source(1, RenderTexcoordSource_MeshUV, 1);
+    Renderer::Set_Texture_Transform_Count(1, 0);
+}
+
 void Renderer::Set_Tree_Shader_Constants(const float sway_table[11][4], const float shroud_offset[4], const float shroud_scale[4])
 {
     BgfxBackend::Set_Tree_Shader_Constants(sway_table, shroud_offset, shroud_scale);
@@ -3814,12 +3821,21 @@ bool Renderer::Get_Adapter_Identifier(RenderAdapterIdentifier & adapter)
 
 void Renderer::Set_Render_State_Raw(unsigned state, unsigned value)
 {
-    Renderer::Set_Legacy_Render_State(state, value);
+    Bgfx_Set_Legacy_Render_State(state, value);
+}
+
+unsigned Renderer::Get_Render_State_Raw(unsigned state)
+{
+    if (state == RS::CULLMODE)
+    {
+        return static_cast<unsigned>(BgfxBackend::Get_Cull_Mode());
+    }
+    return FixedFunctionState::Cached_Render_State(state);
 }
 
 void Renderer::Set_Texture_Stage_State_Raw(unsigned stage, unsigned state, unsigned value)
 {
-    Renderer::Set_Legacy_Texture_Stage_State(stage, state, value);
+    Bgfx_Set_Legacy_Texture_Stage_State(stage, state, value);
 }
 
 void Renderer::Set_Transform_Raw(RenderTransform transform, const Matrix4x4 & m)
