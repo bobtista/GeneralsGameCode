@@ -94,6 +94,7 @@ static void drawFramerateBar();
 #include "WWLib/registry.h"
 #include "WW3D2/ww3d.h"
 #include "WW3D2/Renderer.h"
+#include "WW3D2/RenderBackend.h"
 #include "WW3D2/predlod.h"
 #include "WW3D2/part_emt.h"
 #include "WW3D2/part_ldr.h"
@@ -1143,6 +1144,45 @@ static void genOnlineRenderLog(const char *line)
 }
 
 #endif
+#if defined(GGC_RENDER_MULTI_BACKEND)
+// GenOnline @feature bobtista 22/12/2026 A bgfx that cannot create its Direct3D 11 device runs D3D9Ex for this session and keeps render.backend.
+static void genOnlineSelectRenderBackend()
+{
+	GenOnlineRenderBackend backend = GenOnlineServicesManager::Settings.Render_RunningBackend();
+	if (backend == GenOnlineRenderBackend::Bgfx && !Renderer_Bgfx_Preflight())
+	{
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "[RENDER] bgfx found no Direct3D 11 device of feature level 11_0, so this session runs d3d9ex and keeps render.backend");
+		backend = GenOnlineRenderBackend::D3D9Ex;
+	}
+	Renderer_Select_Backend(backend == GenOnlineRenderBackend::Bgfx ? Renderer_Bgfx_Backend() : Renderer_DX8_Backend());
+	GenOnlineServicesManager::Settings.Render_SetSessionBackend(backend);
+}
+
+// GenOnline @feature bobtista 22/12/2026 A bgfx that fails to start retries with D3D9Ex and the present options it needs.
+static Bool genOnlineRetryRenderWithD3D9Ex()
+{
+	GenOnlineSettings &settings = GenOnlineServicesManager::Settings;
+	if (settings.Render_RunningBackend() != GenOnlineRenderBackend::Bgfx)
+	{
+		return FALSE;
+	}
+	NetworkLog(ELogVerbosity::LOG_RELEASE, "[RENDER] bgfx failed to start, so this session runs d3d9ex and keeps render.backend");
+	Renderer_Select_Backend(Renderer_DX8_Backend());
+	settings.Render_SetSessionBackend(GenOnlineRenderBackend::D3D9Ex);
+	GenOnlineServicesManager::TagRenderBackend();
+	Renderer::Set_Present_Device_Options(settings.Render_UseD3D9Ex(), settings.Render_UseBorderless());
+	Renderer::Set_Present_VSync(settings.Graphics_VSync());
+	if (!TheGlobalData->m_windowed && Renderer::Is_Present_Borderless())
+	{
+		MONITORINFO monitor = {sizeof(MONITORINFO)};
+		::GetMonitorInfo(::MonitorFromWindow(ApplicationHWnd, MONITOR_DEFAULTTOPRIMARY), &monitor);
+		TheWritableGlobalData->m_xResolution = monitor.rcMonitor.right - monitor.rcMonitor.left;
+		TheWritableGlobalData->m_yResolution = monitor.rcMonitor.bottom - monitor.rcMonitor.top;
+	}
+	return WW3D::Init( ApplicationHWnd ) == WW3D_ERROR_OK;
+}
+
+#endif
 void W3DDisplay::init()
 {
 
@@ -1160,6 +1200,13 @@ void W3DDisplay::init()
 		return;
 
 	}
+#if defined(GGC_RENDER_MULTI_BACKEND)
+	// GenOnline @feature bobtista 22/12/2026 The render backend is picked before any backend work, and a headless run stays on the D3D8 backend.
+	if (!TheGlobalData->m_headless)
+	{
+		genOnlineSelectRenderBackend();
+	}
+#endif
 	// Override the W3D File system
 	TheW3DFileSystem = NEW W3DFileSystem;
 
@@ -1250,6 +1297,8 @@ void W3DDisplay::init()
 		// TheSuperHackers @bugfix bobtista 04/12/2026 The bgfx backend takes the SDL window. ApplicationHWnd is the native window on Windows and null when headless.
 		extern SDL_Window *TheSDL3Window;
 		if (WW3D::Init( ApplicationHWnd != nullptr ? (void *)TheSDL3Window : nullptr ) != WW3D_ERROR_OK)
+#elif defined(GGC_RENDER_MULTI_BACKEND)
+		if (WW3D::Init( ApplicationHWnd ) != WW3D_ERROR_OK && !genOnlineRetryRenderWithD3D9Ex())
 #else
 		if (WW3D::Init( ApplicationHWnd ) != WW3D_ERROR_OK)
 #endif

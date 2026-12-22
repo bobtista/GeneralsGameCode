@@ -93,7 +93,9 @@ public:
 	bool Graphics_LimitFramerate() const { return m_Render_LimitFramerate; }
 	// render.backend as stored, read once at startup. An exe without the stored backend runs Render_RunningBackend and keeps the stored value.
 	GenOnlineRenderBackend Render_Backend() const { return m_Render_Backend; }
-	GenOnlineRenderBackend Render_RunningBackend() const { return GenOnlineRenderBackends::Running(m_Render_Backend); }
+	// The display sets the session backend when it picks one, and it differs from the stored value after a startup fallback.
+	GenOnlineRenderBackend Render_RunningBackend() const { return m_Render_HasSessionBackend ? m_Render_SessionBackend : GenOnlineRenderBackends::Running(m_Render_Backend); }
+	void Render_SetSessionBackend(GenOnlineRenderBackend backend) { m_Render_SessionBackend = backend; m_Render_HasSessionBackend = true; }
 	void Render_SetBackend(GenOnlineRenderBackend backend) { m_Render_Backend = backend; }
 	static bool Render_Backend_Available(GenOnlineRenderBackend backend) { return GenOnlineRenderBackends::Available(backend); }
 	// launcher.relaunch comes only from a settings overlay and is never saved.
@@ -253,6 +255,8 @@ private:
 	bool m_Render_VSync = GenOnlineClientOptions::VSyncDefault;
 	int m_Render_FramerateLimit_FPSVal = 60;
 	GenOnlineRenderBackend m_Render_Backend = GenOnlineRenderBackends::Default;
+	GenOnlineRenderBackend m_Render_SessionBackend = GenOnlineRenderBackends::Default;
+	bool m_Render_HasSessionBackend = false;
 	bool m_Launcher_Relaunch = false;
 	std::string m_Render_FullscreenMode = "borderless";
 	int m_Chat_LifeSeconds = 30;

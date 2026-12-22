@@ -223,6 +223,7 @@ void GenOnlineGameHooks::loadSettings()
 void GenOnlineGameHooks::onDisplayCreated()
 {
 	GenOnlineServicesManager::LogDisplayAdapter();
+	GenOnlineServicesManager::TagRenderBackend();
 }
 
 void GenOnlineGameHooks::onEngineInitialized()

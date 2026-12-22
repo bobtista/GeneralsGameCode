@@ -57,6 +57,8 @@ RenderBackend * Renderer_Active_Backend();
 void Renderer_Select_Backend(RenderBackend * backend);
 RenderBackend * Renderer_DX8_Backend();
 RenderBackend * Renderer_Bgfx_Backend();
+// Whether the bgfx renderer of this build can create its device, checked before the bgfx backend is picked.
+bool Renderer_Bgfx_Preflight();
 
 #define DX8_RENDERER DX8RenderBackend
 #define BGFX_RENDERER BgfxRenderBackend

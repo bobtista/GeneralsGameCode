@@ -64,6 +64,17 @@ jobs:
           echo "- GeneralsMD: ${{ steps.filter.outputs.generalsmd == 'true' && '✅' || '❌' }}" >> $GITHUB_STEP_SUMMARY
           echo "- Shared: ${{ steps.filter.outputs.shared == 'true' && '✅' || '❌' }}" >> $GITHUB_STEP_SUMMARY
 
+  check-render-backend-guards:
+    name: Check Render Backend Guards
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Find Two Sided bgfx Guards Outside the Backend Folder
+        run: python3 GenOnline/release/CheckRenderBackendGuards.py
+
   build-generalsmd-win32:
     name: Build GeneralsMD${{ matrix.preset && '' }}
     needs: detect-changes
@@ -86,6 +97,9 @@ jobs:
           - preset: "win32-vcpkg-debug"
             tools: false
             extras: true
+          - preset: "win32-vcpkg-multi"
+            tools: false
+            extras: false
           - preset: "win64-vcpkg-bgfx-sdl3"
             arch: "x64"
             tools: false

@@ -751,6 +751,8 @@ public:
 	static std::string GetSentryRelease();
 	static std::string GetSentryStatus();
 	static void LogDisplayAdapter();
+	// Tags crash reports with the render backend this session runs and with the startup fallbacks that led to it.
+	static void TagRenderBackend();
 
 	GenOnlineAuthInterface* m_pAuthInterface = nullptr;
 	GenOnlineLobbyInterface* m_pLobbyInterface = nullptr;

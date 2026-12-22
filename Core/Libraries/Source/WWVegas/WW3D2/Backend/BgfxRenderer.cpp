@@ -1361,6 +1361,11 @@ void BGFX_RENDERER::Set_Present_MSAA_Level(unsigned int level)
     WW3D::Set_MSAA_Mode(static_cast<WW3D::MultiSampleModeEnum>(level));
 }
 
+bool BGFX_RENDERER::Is_Present_D3D8_Fallback()
+{
+    return false;
+}
+
 bool BGFX_RENDERER::Supports_Windowed_Gamma()
 {
     return true;
