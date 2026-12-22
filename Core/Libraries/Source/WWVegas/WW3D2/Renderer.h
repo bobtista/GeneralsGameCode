@@ -29,6 +29,8 @@
 // Forward declarations keep this header includable without pulling in the full
 // WW3D2 header graph. All W3D classes below are passed by pointer or reference.
 
+class DX8IndexBufferClass;
+class DX8VertexBufferClass;
 class DynamicIBAccessClass;
 class DynamicVBAccessClass;
 class IndexBufferClass;
@@ -260,6 +262,10 @@ public:
     static RenderResource Register_Texture_Resource(TextureBaseClass * texture);
     static RenderResource Register_Vertex_Buffer_Resource(VertexBufferClass * vb);
     static RenderResource Register_Index_Buffer_Resource(IndexBufferClass * ib);
+    static void Create_Vertex_Buffer(DX8VertexBufferClass * vb, unsigned int usage);
+    static void Release_Vertex_Buffer(DX8VertexBufferClass * vb);
+    static void Create_Index_Buffer(DX8IndexBufferClass * ib, unsigned int usage);
+    static void Release_Index_Buffer(DX8IndexBufferClass * ib);
     static void Destroy_Resource(RenderResource resource);
     static bool Requires_Legacy_Buffer_Resources();
 

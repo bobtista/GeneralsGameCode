@@ -403,78 +403,19 @@ IndexBufferClass::AppendLockClass::~AppendLockClass()
 
 DX8IndexBufferClass::DX8IndexBufferClass(unsigned short index_count_,UsageType usage)
 	:
-	IndexBufferClass(BUFFER_TYPE_DX8,index_count_)
+	IndexBufferClass(BUFFER_TYPE_DX8,index_count_),
+	index_buffer(nullptr)
 {
 	DX8_THREAD_ASSERT();
 	WWASSERT(index_count);
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	index_buffer=nullptr;
-	Set_Backend_Static_Eligible((usage & USAGE_DYNAMIC) == 0);
-	if (Renderer::Is_Initialized())
-	{
-		m_backendHandle = Renderer::Register_Index_Buffer_Resource(this);
-	}
-#else
-	unsigned usage_flags=
-		D3DUSAGE_WRITEONLY|
-		((usage&USAGE_DYNAMIC) ? D3DUSAGE_DYNAMIC : 0)|
-		((usage&USAGE_NPATCHES) ? D3DUSAGE_NPATCHES : 0)|
-		((usage&USAGE_SOFTWAREPROCESSING) ? D3DUSAGE_SOFTWAREPROCESSING : 0);
-	if (!Renderer::Supports_Hardware_Transform_And_Lighting()) {
-		usage_flags|=D3DUSAGE_SOFTWAREPROCESSING;
-	}
-
-	HRESULT ret=DX8Wrapper::_Get_D3D_Device8()->CreateIndexBuffer(
-		sizeof(WORD)*index_count,
-		usage_flags,
-		D3DFMT_INDEX16,
-		(usage&USAGE_DYNAMIC) ? D3DPOOL_DEFAULT : D3DPOOL_MANAGED,
-		&index_buffer);
-
-	if (SUCCEEDED(ret)) {
-		return;
-	}
-
-	WWDEBUG_SAY(("Index buffer creation failed, trying to release assets..."));
-
-	// Index buffer creation failed, so try releasing least used textures and flushing the mesh cache.
-
-	// Free all textures that haven't been used in the last 5 seconds
-	TextureClass::Invalidate_Old_Unused_Textures(5000);
-
-	// Invalidate the mesh cache
-	WW3D::_Invalidate_Mesh_Cache();
-
-	// Try again...
-	ret=DX8Wrapper::_Get_D3D_Device8()->CreateIndexBuffer(
-		sizeof(WORD)*index_count,
-		usage_flags,
-		D3DFMT_INDEX16,
-		(usage&USAGE_DYNAMIC) ? D3DPOOL_DEFAULT : D3DPOOL_MANAGED,
-		&index_buffer);
-
-	if (SUCCEEDED(ret)) {
-		WWDEBUG_SAY(("...Index buffer creation successful"));
-	}
-
-	// If it still fails it is fatal
-	DX8_ErrorCode(ret);
-#endif
+	Renderer::Create_Index_Buffer(this, usage);
 }
 
 // ----------------------------------------------------------------------------
 
 DX8IndexBufferClass::~DX8IndexBufferClass()
 {
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	if (m_backendHandle != kInvalidRenderResource && Renderer::Is_Initialized())
-	{
-		Renderer::Destroy_Resource(m_backendHandle);
-		m_backendHandle = kInvalidRenderResource;
-	}
-#else
-	index_buffer->Release();
-#endif
+	Renderer::Release_Index_Buffer(this);
 }
 
 // ----------------------------------------------------------------------------
@@ -663,16 +604,9 @@ void DynamicIBAccessClass::Allocate_DX8_Dynamic_Buffer()
 	// Create a new vb if one doesn't exist currently
 	if (!_DynamicDX8IndexBuffer) {
 		unsigned usage=DX8IndexBufferClass::USAGE_DYNAMIC;
-#if defined(GGC_RENDER_BACKEND_BGFX)
-		if (Renderer::Is_Initialized() && Renderer::Supports_NPatches())
-		{
+		if (Renderer::Supports_NPatches()) {
 			usage|=DX8IndexBufferClass::USAGE_NPATCHES;
 		}
-#else
-		if (DX8Wrapper::Get_Current_Caps()->Support_NPatches()) {
-			usage|=DX8IndexBufferClass::USAGE_NPATCHES;
-		}
-#endif
 
 		_DynamicDX8IndexBuffer=NEW_REF(DX8IndexBufferClass,(
 			_DynamicDX8IndexBufferSize,

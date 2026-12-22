@@ -1346,6 +1346,42 @@ RenderResource Renderer::Register_Index_Buffer_Resource(IndexBufferClass * ib)
     return BgfxBackend::Register_Index_Buffer_Resource(ib);
 }
 
+void Renderer::Create_Vertex_Buffer(DX8VertexBufferClass * vb, unsigned int usage)
+{
+    vb->Set_Backend_Static_Eligible((usage & DX8VertexBufferClass::USAGE_DYNAMIC) == 0);
+    if (Is_Initialized())
+    {
+        vb->Set_Backend_Resource(BgfxBackend::Register_Vertex_Buffer_Resource(vb));
+    }
+}
+
+void Renderer::Release_Vertex_Buffer(DX8VertexBufferClass * vb)
+{
+    if (vb->Has_Backend_Resource() && Is_Initialized())
+    {
+        BgfxBackend::Destroy_Resource(vb->Get_Backend_Resource());
+        vb->Set_Backend_Resource(kInvalidRenderResource);
+    }
+}
+
+void Renderer::Create_Index_Buffer(DX8IndexBufferClass * ib, unsigned int usage)
+{
+    ib->Set_Backend_Static_Eligible((usage & DX8IndexBufferClass::USAGE_DYNAMIC) == 0);
+    if (Is_Initialized())
+    {
+        ib->Set_Backend_Resource(BgfxBackend::Register_Index_Buffer_Resource(ib));
+    }
+}
+
+void Renderer::Release_Index_Buffer(DX8IndexBufferClass * ib)
+{
+    if (ib->Has_Backend_Resource() && Is_Initialized())
+    {
+        BgfxBackend::Destroy_Resource(ib->Get_Backend_Resource());
+        ib->Set_Backend_Resource(kInvalidRenderResource);
+    }
+}
+
 void Renderer::Destroy_Resource(RenderResource resource)
 {
     BgfxBackend::Destroy_Resource(resource);
