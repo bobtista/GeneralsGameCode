@@ -94,6 +94,9 @@
 #define SETTINGS_KEY_MAPS "maps"
 #define SETTINGS_KEY_MAPS_FAVOURITES "favourites"
 
+#define SETTINGS_KEY_LAUNCHER "launcher"
+#define SETTINGS_KEY_LAUNCHER_RELAUNCH "relaunch"
+
 #define SETTINGS_KEY_DATA "data"
 #define SETTINGS_KEY_DATA_INCLUDE "include"
 #define SETTINGS_KEY_DATA_EXCLUDE "exclude"
@@ -295,6 +298,17 @@ void GenOnlineSettings::Load(void)
 		}
 	}
 	m_OverlayKeysJSON = overlayKeys.dump();
+
+	// launcher.relaunch says the launcher starts the game again on GenOnlineRelaunch::ExitCode, so only an overlay of that launcher may set it.
+	m_Launcher_Relaunch = false;
+	if (overlayKeys.contains(SETTINGS_KEY_LAUNCHER) && overlayKeys[SETTINGS_KEY_LAUNCHER].is_object())
+	{
+		const nlohmann::json& launcherSettings = overlayKeys[SETTINGS_KEY_LAUNCHER];
+		if (launcherSettings.contains(SETTINGS_KEY_LAUNCHER_RELAUNCH) && launcherSettings[SETTINGS_KEY_LAUNCHER_RELAUNCH].is_boolean())
+		{
+			m_Launcher_Relaunch = launcherSettings[SETTINGS_KEY_LAUNCHER_RELAUNCH].get<bool>();
+		}
+	}
 
 	bool bApplyDefaults = false;
 

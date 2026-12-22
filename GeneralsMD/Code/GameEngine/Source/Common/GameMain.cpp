@@ -34,6 +34,7 @@
 #include "ICU/IcuLoader.h"
 #if defined(GENONLINE)
 #include "GameNetwork/GenOnline/GenOnlineBotRunner.h"
+#include "GameNetwork/GenOnline/GenOnlineRelaunch.h"
 #endif
 
 
@@ -70,6 +71,11 @@ Int GameMain()
 		TheGameEngine->execute();
 #if defined(GENONLINE)
 		exitcode = GenOnlineBotRunner::ExitCode();
+		// GenOnline @feature bobtista 21/12/2026 A renderer change in the options menu asks the launcher to start the game again.
+		if (GenOnlineRelaunch::isRelaunchRequested())
+		{
+			exitcode = GenOnlineRelaunch::ExitCode;
+		}
 #endif
 	}
 

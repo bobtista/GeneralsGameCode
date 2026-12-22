@@ -24,6 +24,18 @@ Every build knows every `backend` value, but a build runs only the backends it h
 bgfx build) for that session, logs one `[Settings]` line, and saves the stored value back unchanged. So the Generals game
 never resets a `bgfx` value that the Zero Hour game uses.
 
+## Renderer option
+
+The Renderer row on the Display page of the Options menu lists Direct3D 9Ex and bgfx, as far as the running build
+has them, and writes `render.backend`. A build with one backend shows it disabled. A change applies at the next start.
+The row does not offer Direct3D 8, because the system runtime fails to start on many machines. A `d3d8` value set by
+hand still works and shows in the row while it runs.
+
+After a change the game asks to restart when the launcher passed `{"launcher":{"relaunch":true}}` in its `-settings`
+overlay and no match is running. Yes quits the game with exit code `0x474F` (18255), and the launcher starts it again.
+Without that key, or in a match, the game tells the player to start it again by hand. `launcher.relaunch` is read only
+from a `-settings` overlay and never saved.
+
 ```json
 {
   "render": {

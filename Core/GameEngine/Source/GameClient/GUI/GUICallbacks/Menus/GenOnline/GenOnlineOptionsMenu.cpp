@@ -45,8 +45,10 @@
 #include "GameClient/LookAtXlat.h"
 #include "GameClient/MessageBox.h"
 #include "GameClient/Mouse.h"
+#include "GameLogic/GameLogic.h"
 #include "GameNetwork/GenOnline/GenOnlineInit.h"
 #include "GameNetwork/GenOnline/GenOnlineOptionValues.h"
+#include "GameNetwork/GenOnline/GenOnlineRelaunch.h"
 #include "GameNetwork/GenOnline/ServiceConnectionPolicy.h"
 #include "GameNetwork/GenOnline/ProxyLogin.h"
 #include <algorithm>
@@ -591,6 +593,7 @@ static const OptionText optionTexts[] =
 	{ "LowResSliderLabel", nullptr, "LowResSlider", L"The detail of the textures. Lower uses less video memory." },
 	{ "ParticleCapSliderLabel", nullptr, "ParticleCapSlider", L"The most smoke, fire and debris particles shown at once. Lower helps the frame rate in big fights." },
 	{ "CheckVSyncLabel", L"VSync", "CheckVSync", L"Waits for the monitor refresh before each frame, which stops screen tearing but can add input delay. Windowed with antialiasing keeps it off." },
+	{ "ComboBoxRendererLabel", L"Renderer", "ComboBoxRenderer", L"The graphics interface the game draws with. A change takes effect when the game starts again." },
 	{ "CheckCursorFullscreenGameLabel", L"Fullscreen, in game", "CheckCursorFullscreenGame", L"Keeps the mouse cursor inside the game window." },
 	{ "CheckCursorFullscreenMenuLabel", L"Fullscreen, in menus", "CheckCursorFullscreenMenu", L"Keeps the mouse cursor inside the game window." },
 	{ "CheckCursorWindowedGameLabel", L"Windowed, in game", "CheckCursorWindowedGame", L"Keeps the mouse cursor inside the game window." },
@@ -636,6 +639,7 @@ struct OptionLater
 static const OptionLater optionsLater[] =
 {
 	{ "CheckPlayerObserverLabel", false },
+	{ "ComboBoxRendererLabel", true },
 };
 
 // The graphics settings a match reads when it loads, so their description says when they apply.
@@ -1321,6 +1325,111 @@ static void optionDisplayModeApply(Int mode)
 	}
 }
 
+// The entries of the renderer combo box, only the backends this exe has.
+static std::vector<GenOnlineRenderBackend> optionRenderers;
+static GenOnlineRenderBackend optionRendererShown = GenOnlineRenderBackends::Default;
+
+static UnicodeString optionRendererName(GenOnlineRenderBackend backend)
+{
+	switch (backend)
+	{
+	case GenOnlineRenderBackend::D3D8:
+		return TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineRendererD3D8", L"Direct3D 8");
+	case GenOnlineRenderBackend::Bgfx:
+		return TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineRendererBgfx", L"bgfx");
+	case GenOnlineRenderBackend::D3D9Ex:
+	default:
+		return TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineRendererD3D9Ex", L"Direct3D 9Ex");
+	}
+}
+
+static void optionRendererSelect(GenOnlineRenderBackend backend)
+{
+	GameWindow *combo = optionControl("ComboBoxRenderer");
+	if (combo == nullptr)
+	{
+		return;
+	}
+	for (size_t i = 0; i < optionRenderers.size(); ++i)
+	{
+		if (optionRenderers[i] == backend)
+		{
+			GadgetComboBoxSetSelectedPos(combo, static_cast<Int>(i));
+		}
+	}
+}
+
+// The row shows the backend this exe runs, so a stored backend the exe lacks stays stored until the player picks another one.
+static void optionRendererInit()
+{
+	optionRenderers.clear();
+	for (GenOnlineRenderBackend backend : { GenOnlineRenderBackend::D3D9Ex, GenOnlineRenderBackend::Bgfx })
+	{
+		if (GenOnlineSettings::Render_Backend_Available(backend))
+		{
+			optionRenderers.push_back(backend);
+		}
+	}
+	optionRendererShown = GenOnlineServicesManager::Settings.Render_RunningBackend();
+	// Direct3D 8 fails to start on many systems, so the row lists it only while a hand edited setting runs it.
+	if (std::find(optionRenderers.begin(), optionRenderers.end(), optionRendererShown) == optionRenderers.end())
+	{
+		optionRenderers.push_back(optionRendererShown);
+	}
+	std::vector<std::wstring> names;
+	for (GenOnlineRenderBackend backend : optionRenderers)
+	{
+		names.push_back(optionRendererName(backend).str());
+	}
+	GameWindow *combo = optionControl("ComboBoxRenderer");
+	networkFillCombo(combo, names, 0);
+	optionRendererSelect(optionRendererShown);
+	if (combo != nullptr)
+	{
+		combo->winEnable(optionRenderers.size() > 1);
+	}
+}
+
+// Returns true when the player picked another backend, which is stored for the next start.
+static Bool optionRendererAccept()
+{
+	GameWindow *combo = optionControl("ComboBoxRenderer");
+	if (combo == nullptr)
+	{
+		return FALSE;
+	}
+	Int selected = -1;
+	GadgetComboBoxGetSelectedPos(combo, &selected);
+	if (selected < 0 || selected >= static_cast<Int>(optionRenderers.size()) || optionRenderers[selected] == optionRendererShown)
+	{
+		return FALSE;
+	}
+	optionRendererShown = optionRenderers[selected];
+	GenOnlineServicesManager::Settings.Render_SetBackend(optionRendererShown);
+	return TRUE;
+}
+
+static void optionRestartNow()
+{
+	GenOnlineRelaunch::requestRelaunch();
+}
+
+// A restart in a match would leave it, so only the menus offer one, and only a launcher that sets launcher.relaunch starts the game again.
+static void optionRendererRestartAsk()
+{
+	const UnicodeString title = TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineRendererTitle", L"Renderer");
+	const Bool inMatch = TheGameLogic != nullptr && TheGameLogic->isInGame() && !TheGameLogic->isInShellGame();
+	if (GenOnlineServicesManager::Settings.Launcher_Relaunch() && !inMatch)
+	{
+		MessageBoxYesNo(title, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineRendererRestartNow", L"The new renderer starts with the next start of the game. Restart the game now?"),
+			optionRestartNow, nullptr);
+	}
+	else
+	{
+		MessageBoxOk(title, TheGameText->FETCH_OR_SUBSTITUTE("GUI:GenOnlineRendererRestartLater", L"The new renderer starts with the next start of the game. Close the game and start it again to use it."), nullptr);
+	}
+}
+
 static void optionValuesInit(OptionPreferences &pref)
 {
 	GenOnlineSettings &settings = GenOnlineServicesManager::Settings;
@@ -1344,6 +1453,7 @@ static void optionValuesInit(OptionPreferences &pref)
 	optionCheck("CheckSharpen", settings.Graphics_Sharpen());
 	optionPostEffectsShow();
 	optionCheck("CheckVSync", settings.Graphics_VSync());
+	optionRendererInit();
 	optionDisplayTipsShow();
 	optionFillValues("ComboBoxJpegQuality", GenOnlineOptionValues::JpegQualities(), pref.getJpegQuality(), optionNumber);
 
@@ -1466,6 +1576,7 @@ static void optionDefaults()
 		optionResolutionFill(optionAspectRatioOf(TheDisplay->getWidth(), TheDisplay->getHeight()), TheDisplay->getWidth(), TheDisplay->getHeight());
 		optionDisplayModeShow(mode);
 	}
+	optionRendererSelect(GenOnlineRenderBackends::Running(GenOnlineRenderBackends::Default));
 	optionCheck("CheckAdaptiveQuality", TRUE);
 	optionCheck("CheckSuperweaponEffects", FALSE);
 	optionCheck("CheckSunShadows", FALSE);
@@ -1667,7 +1778,13 @@ static void optionSettingsAccept()
 	settings.Social_SetFriendGoesOffline(optionChecked(optionFriendCheck(1, TRUE), optionFriendValue(1, TRUE)), optionChecked(optionFriendCheck(1, FALSE), optionFriendValue(1, FALSE)));
 	settings.Social_SetPlayerAcceptsRequest(optionChecked(optionFriendCheck(2, TRUE), optionFriendValue(2, TRUE)), optionChecked(optionFriendCheck(2, FALSE), optionFriendValue(2, FALSE)));
 	settings.Social_SetPlayerSendsRequest(optionChecked(optionFriendCheck(3, TRUE), optionFriendValue(3, TRUE)), optionChecked(optionFriendCheck(3, FALSE), optionFriendValue(3, FALSE)));
-	settings.SaveAll();
+	const Bool rendererChanged = optionRendererAccept();
+	const bool saved = settings.SaveAll();
+	// The options layout closes after Accept, so the question waits for the next frame and shows over the menu below.
+	if (rendererChanged && saved)
+	{
+		ServiceConnection::RunOnMainThread(optionRendererRestartAsk);
+	}
 
 	TheWritableGlobalData->applyGenOnlineClientSettings();
 	if (TheInGameUI != nullptr)
