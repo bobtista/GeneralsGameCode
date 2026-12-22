@@ -2767,6 +2767,11 @@ void * Renderer::Lock_Vertex_Buffer_Range(VertexBufferClass * vb, unsigned int s
         vertex_count * vb->FVF_Info().Get_FVF_Size());
 }
 
+void * Renderer::Try_Lock_Vertex_Buffer_Range(VertexBufferClass * vb, unsigned int start_vertex, unsigned int vertex_count, unsigned int flags)
+{
+    return Lock_Vertex_Buffer_Range(vb, start_vertex, vertex_count, flags);
+}
+
 void Renderer::Unlock_Vertex_Buffer(VertexBufferClass * vb, void * vertices)
 {
     if (vertices == nullptr)

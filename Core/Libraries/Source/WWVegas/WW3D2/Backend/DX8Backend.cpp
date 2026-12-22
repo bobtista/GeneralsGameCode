@@ -3329,6 +3329,21 @@ void * Renderer::Lock_Vertex_Buffer_Range(VertexBufferClass * vb, unsigned int s
     return vertices;
 }
 
+// GenOnline @fix bobtista 23/12/2026 Water tracks skip a strip when the lock fails, so a failed lock returns null without the error assert.
+void * Renderer::Try_Lock_Vertex_Buffer_Range(VertexBufferClass * vb, unsigned int start_vertex, unsigned int vertex_count, unsigned int flags)
+{
+    unsigned char * vertices = nullptr;
+    if (static_cast<DX8VertexBufferClass*>(vb)->Get_DX8_Vertex_Buffer()->Lock(
+        start_vertex*vb->FVF_Info().Get_FVF_Size(),
+        vertex_count*vb->FVF_Info().Get_FVF_Size(),
+        &vertices,
+        flags) != D3D_OK)
+    {
+        return nullptr;
+    }
+    return vertices;
+}
+
 void Renderer::Unlock_Vertex_Buffer(VertexBufferClass * vb, void * vertices)
 {
     if (vb->Type() == BUFFER_TYPE_DX8)

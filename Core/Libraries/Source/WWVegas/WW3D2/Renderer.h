@@ -404,6 +404,7 @@ public:
     static void Set_Index_Buffer_Index_Offset(unsigned offset);
     static void * Lock_Vertex_Buffer(VertexBufferClass * vb, unsigned int flags);
     static void * Lock_Vertex_Buffer_Range(VertexBufferClass * vb, unsigned int start_vertex, unsigned int vertex_count, unsigned int flags);
+    static void * Try_Lock_Vertex_Buffer_Range(VertexBufferClass * vb, unsigned int start_vertex, unsigned int vertex_count, unsigned int flags);
     static void Unlock_Vertex_Buffer(VertexBufferClass * vb, void * vertices);
     static void Unlock_Vertex_Buffer_Range(VertexBufferClass * vb, void * vertices, unsigned int start_vertex, unsigned int vertex_count);
     static void * Lock_Index_Buffer(IndexBufferClass * ib, unsigned int flags);
