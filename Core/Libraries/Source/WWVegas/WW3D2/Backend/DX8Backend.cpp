@@ -2414,6 +2414,13 @@ void Renderer::Set_Render_State_Raw(unsigned state, unsigned value)
     DX8Wrapper::_Get_D3D_Device8()->SetRenderState(static_cast<D3DRENDERSTATETYPE>(state), value);
 }
 
+unsigned Renderer::Get_Render_State_Raw(unsigned state)
+{
+    DWORD value;
+    DX8Wrapper::_Get_D3D_Device8()->GetRenderState(static_cast<D3DRENDERSTATETYPE>(state), &value);
+    return value;
+}
+
 void Renderer::Set_Texture_Stage_State_Raw(unsigned stage, unsigned state, unsigned value)
 {
     DX8Wrapper::_Get_D3D_Device8()->SetTextureStageState(stage, static_cast<D3DTEXTURESTAGESTATETYPE>(state), value);
@@ -2748,6 +2755,13 @@ void Renderer::Set_Cloud_Shadow_Params(bool enable, float scroll_x, float scroll
 
 void Renderer::Set_Tree_Vertex_Shader_Active(bool active)
 {
+}
+
+void Renderer::Set_Tree_Texture_Coords()
+{
+    DX8Wrapper::_Get_D3D_Device8()->SetTextureStageState(0, D3DTSS_TEXCOORDINDEX, 0);
+    DX8Wrapper::_Get_D3D_Device8()->SetTextureStageState(1, D3DTSS_TEXCOORDINDEX, 1);
+    DX8Wrapper::_Get_D3D_Device8()->SetTextureStageState(1, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE);
 }
 
 void Renderer::Set_Tree_Shader_Constants(const float sway_table[11][4], const float shroud_offset[4], const float shroud_scale[4])
