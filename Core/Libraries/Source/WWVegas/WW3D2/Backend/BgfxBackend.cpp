@@ -5550,6 +5550,7 @@ void BgfxBackend::Shutdown()
                     break;
                 default: break;
             }
+            delete[] entry.cpuData;
         }
         g_resourceRegistry.table.clear();
         // TheSuperHackers @bugfix bobtista 02/06/2026 bgfx releases native GPU resources
@@ -7156,6 +7157,8 @@ void MirrorDynamicVertexHandleToResource(const VertexBufferClass * vb,
                                          bgfx::DynamicVertexBufferHandle handle);
 void MirrorDynamicIndexHandleToResource(const IndexBufferClass * ib,
                                         bgfx::DynamicIndexBufferHandle handle);
+const BgfxResourceEntry * FindVertexBufferCPUCopy(const VertexBufferClass * vb);
+const BgfxResourceEntry * FindIndexBufferCPUCopy(const IndexBufferClass * ib);
 }
 
 // -- Vertex / index buffers --------------------------------------------------
@@ -7215,13 +7218,13 @@ void BgfxBackend::Set_Vertex_Buffer(const VertexBufferClass * vb, unsigned int s
                 // registration/capture was active. Do not lock the legacy buffer here:
                 // bgfx must consume the backend-neutral CPU snapshot maintained by
                 // the buffer write paths.
-                if (vb != nullptr && g_device.initialized && vb->Has_CPU_Buffer_Data())
+                if (vb != nullptr && g_device.initialized && FindVertexBufferCPUCopy(vb) != nullptr)
                 {
                     const unsigned int bytes =
                         vb->Get_Vertex_Count() * vb->FVF_Info().Get_FVF_Size();
-                    if (vb->Get_CPU_Buffer_Size() >= bytes)
+                    if (FindVertexBufferCPUCopy(vb)->cpuSize >= bytes)
                     {
-                        Upload_Vertex_Buffer_Data(vb, vb->Peek_CPU_Buffer_Data(), bytes);
+                        Upload_Vertex_Buffer_Data(vb, FindVertexBufferCPUCopy(vb)->cpuData, bytes);
                         bgfx::VertexBufferHandle staticHandle = FindResourceStaticVertexBufferHandle(vb);
                         if (bgfx::isValid(staticHandle))
                         {
@@ -7345,12 +7348,12 @@ void BgfxBackend::Set_Index_Buffer(const IndexBufferClass * ib, unsigned short i
                 g_draw.ibOwner = nullptr;
                 // Last-resort capture for static IBs not yet in cache. Use the
                 // backend-neutral CPU snapshot instead of locking a legacy index buffer.
-                if (ib != nullptr && g_device.initialized && ib->Has_CPU_Buffer_Data())
+                if (ib != nullptr && g_device.initialized && FindIndexBufferCPUCopy(ib) != nullptr)
                 {
                     const unsigned int bytes = ib->Get_Index_Count() * sizeof(unsigned short);
-                    if (ib->Get_CPU_Buffer_Size() >= bytes)
+                    if (FindIndexBufferCPUCopy(ib)->cpuSize >= bytes)
                     {
-                        Upload_Index_Buffer_Data(ib, ib->Peek_CPU_Buffer_Data(), bytes);
+                        Upload_Index_Buffer_Data(ib, FindIndexBufferCPUCopy(ib)->cpuData, bytes);
                         bgfx::IndexBufferHandle staticHandle = FindResourceStaticIndexBufferHandle(ib);
                         if (bgfx::isValid(staticHandle))
                         {
@@ -7527,6 +7530,30 @@ BgfxResourceEntry * FindIndexBufferResourceEntry(const IndexBufferClass * ib)
         return nullptr;
     }
     return &entry;
+}
+
+const BgfxResourceEntry * FindVertexBufferCPUCopy(const VertexBufferClass * vb)
+{
+    const BgfxResourceEntry * entry = FindVertexBufferResourceEntry(vb);
+    return (entry != nullptr && entry->cpuValid) ? entry : nullptr;
+}
+
+const BgfxResourceEntry * FindIndexBufferCPUCopy(const IndexBufferClass * ib)
+{
+    const BgfxResourceEntry * entry = FindIndexBufferResourceEntry(ib);
+    return (entry != nullptr && entry->cpuValid) ? entry : nullptr;
+}
+
+bool IsStaticEligibleVertexBuffer(const VertexBufferClass * vb)
+{
+    const BgfxResourceEntry * entry = FindVertexBufferResourceEntry(vb);
+    return entry != nullptr && entry->staticEligible;
+}
+
+bool IsStaticEligibleIndexBuffer(const IndexBufferClass * ib)
+{
+    const BgfxResourceEntry * entry = FindIndexBufferResourceEntry(ib);
+    return entry != nullptr && entry->staticEligible;
 }
 
 void MirrorDynamicVertexHandleToResource(const VertexBufferClass * vb,
@@ -7724,7 +7751,7 @@ bool TryCaptureStaticVertexBuffer(const VertexBufferClass * vb,
                                   const void * data,
                                   unsigned int size_bytes)
 {
-    if (vb == nullptr || data == nullptr || !vb->Is_Backend_Static_Eligible())
+    if (vb == nullptr || data == nullptr || !IsStaticEligibleVertexBuffer(vb))
     {
         return false;
     }
@@ -7778,7 +7805,7 @@ bool TryCaptureStaticIndexBuffer(const IndexBufferClass * ib,
                                  const void * data,
                                  unsigned int size_bytes)
 {
-    if (ib == nullptr || data == nullptr || !ib->Is_Backend_Static_Eligible())
+    if (ib == nullptr || data == nullptr || !IsStaticEligibleIndexBuffer(ib))
     {
         return false;
     }
@@ -7967,8 +7994,8 @@ void FlushPendingVertexRangeUpload(const VertexBufferClass * vb)
         || vb == nullptr
         || stride == 0
         || buffer_bytes == 0
-        || !vb->Has_CPU_Buffer_Data()
-        || vb->Get_CPU_Buffer_Size() < buffer_bytes)
+        || FindVertexBufferCPUCopy(vb) == nullptr
+        || FindVertexBufferCPUCopy(vb)->cpuSize < buffer_bytes)
     {
         return;
     }
@@ -8001,7 +8028,7 @@ void FlushPendingVertexRangeUpload(const VertexBufferClass * vb)
 
     const uint32_t start_vertex = start_byte / stride;
     const uint32_t size_bytes = end_byte - start_byte;
-    const unsigned char * src = vb->Peek_CPU_Buffer_Data() + start_byte;
+    const unsigned char * src = FindVertexBufferCPUCopy(vb)->cpuData + start_byte;
     const bgfx::Memory * mem = bgfx::copy(src, size_bytes);
     LogBgfxBufferUpdate("vb-range-flush", vb, src, start_vertex, size_bytes, h.idx, mem);
     bgfx::update(h, start_vertex, mem);
@@ -8024,8 +8051,8 @@ void FlushPendingIndexRangeUpload(const IndexBufferClass * ib)
     if (!g_device.initialized
         || ib == nullptr
         || buffer_bytes == 0
-        || !ib->Has_CPU_Buffer_Data()
-        || ib->Get_CPU_Buffer_Size() < buffer_bytes)
+        || FindIndexBufferCPUCopy(ib) == nullptr
+        || FindIndexBufferCPUCopy(ib)->cpuSize < buffer_bytes)
     {
         return;
     }
@@ -8057,7 +8084,7 @@ void FlushPendingIndexRangeUpload(const IndexBufferClass * ib)
 
     const uint32_t start_index = start_byte / index_size;
     const uint32_t size_bytes = end_byte - start_byte;
-    const unsigned char * src = ib->Peek_CPU_Buffer_Data() + start_byte;
+    const unsigned char * src = FindIndexBufferCPUCopy(ib)->cpuData + start_byte;
     const bgfx::Memory * mem = bgfx::copy(src, size_bytes);
     LogBgfxBufferUpdate("ib-range-flush", ib, src, start_index, size_bytes, h.idx, mem);
     bgfx::update(h, start_index, mem);
@@ -8202,16 +8229,16 @@ void BgfxBackend::Upload_Vertex_Buffer_Sub_Range(const VertexBufferClass * vb,
     {
         return;
     }
-    if (!reusesBuffer && vb->Has_CPU_Buffer_Data() && vb->Get_CPU_Buffer_Size() >= buffer_bytes)
+    if (!reusesBuffer && FindVertexBufferCPUCopy(vb) != nullptr && FindVertexBufferCPUCopy(vb)->cpuSize >= buffer_bytes)
     {
         g_caches.pendingVbRangeUploads.erase(vb);
-        bgfx::update(h, 0, bgfx::copy(vb->Peek_CPU_Buffer_Data(), buffer_bytes));
+        bgfx::update(h, 0, bgfx::copy(FindVertexBufferCPUCopy(vb)->cpuData, buffer_bytes));
         return;
     }
     const uint32_t byte_offset = start_vertex * stride;
     if (CoalesceDynamicRangeUploadsEnabled()
-        && vb->Has_CPU_Buffer_Data()
-        && vb->Get_CPU_Buffer_Size() >= buffer_bytes)
+        && FindVertexBufferCPUCopy(vb) != nullptr
+        && FindVertexBufferCPUCopy(vb)->cpuSize >= buffer_bytes)
     {
         MarkPendingRangeUpload(g_caches.pendingVbRangeUploads[vb],
                                byte_offset,
@@ -8262,8 +8289,8 @@ void BgfxBackend::Upload_Index_Buffer_Sub_Range(const IndexBufferClass * ib,
     }
     const uint32_t byte_offset = start_index * sizeof(uint16_t);
     if (CoalesceDynamicRangeUploadsEnabled()
-        && ib->Has_CPU_Buffer_Data()
-        && ib->Get_CPU_Buffer_Size() >= buffer_bytes)
+        && FindIndexBufferCPUCopy(ib) != nullptr
+        && FindIndexBufferCPUCopy(ib)->cpuSize >= buffer_bytes)
     {
         MarkPendingRangeUpload(g_caches.pendingIbRangeUploads[ib],
                                byte_offset,
@@ -15468,9 +15495,9 @@ void BgfxBackend::Set_Pixel_Shader(DWORD pixel_shader)
 //
 namespace {
 
-unsigned __int64 AllocResourceId()
+uint32_t AllocResourceId()
 {
-    const unsigned __int64 id = g_resourceRegistry.next_id++;
+    const uint32_t id = g_resourceRegistry.next_id++;
     if (g_resourceRegistry.next_id == 0) {
         // Roll-over guard — rarely hit; start back at 1 to avoid colliding
         // with kInvalidRenderResource.
@@ -15793,6 +15820,7 @@ void BgfxBackend::Destroy_Resource(RenderResource h)
             break;
     }
 
+    delete[] entry.cpuData;
     g_resourceRegistry.table.erase(it);
 }
 
@@ -15829,7 +15857,7 @@ RenderResource BgfxBackend::Register_Texture_Resource(TextureBaseClass * tex)
     return RegisterResourceEntry(entry);
 }
 
-RenderResource BgfxBackend::Register_Vertex_Buffer_Resource(VertexBufferClass * vb)
+RenderResource BgfxBackend::Register_Vertex_Buffer_Resource(VertexBufferClass * vb, bool static_eligible)
 {
     if (vb == nullptr) {
         return kInvalidRenderResource;
@@ -15839,15 +15867,155 @@ RenderResource BgfxBackend::Register_Vertex_Buffer_Resource(VertexBufferClass * 
     // lands on whatever the third virtual of VertexBufferClass happens to
     // be and crashes. The VB's legacy resource lifetime is owned by the
     // render wrapper dtor; we have no cleanup to do on the reference side.
-    return RegisterResourceEntry(MakeVertexBufferResourceEntry(vb));
+    BgfxResourceEntry entry = MakeVertexBufferResourceEntry(vb);
+    entry.staticEligible = static_eligible;
+    return RegisterResourceEntry(entry);
 }
 
-RenderResource BgfxBackend::Register_Index_Buffer_Resource(IndexBufferClass * ib)
+RenderResource BgfxBackend::Register_Index_Buffer_Resource(IndexBufferClass * ib, bool static_eligible)
 {
     if (ib == nullptr) {
         return kInvalidRenderResource;
     }
     // Same rationale as Register_Vertex_Buffer_Resource — leave d3d_mirror
     // null so Destroy_Resource's reference-side Release does nothing.
-    return RegisterResourceEntry(MakeIndexBufferResourceEntry(ib));
+    BgfxResourceEntry entry = MakeIndexBufferResourceEntry(ib);
+    entry.staticEligible = static_eligible;
+    return RegisterResourceEntry(entry);
+}
+
+namespace
+{
+BgfxResourceEntry * FindCPUCopyVertexBufferEntry(VertexBufferClass * vb)
+{
+    if (!vb->Has_Backend_Resource() && vb->Type() == BUFFER_TYPE_SORTING)
+    {
+        vb->Set_Backend_Resource(BgfxBackend::Register_Vertex_Buffer_Resource(vb));
+    }
+    return FindVertexBufferResourceEntry(vb);
+}
+
+BgfxResourceEntry * FindCPUCopyIndexBufferEntry(IndexBufferClass * ib)
+{
+    if (!ib->Has_Backend_Resource() && ib->Type() == BUFFER_TYPE_SORTING)
+    {
+        ib->Set_Backend_Resource(BgfxBackend::Register_Index_Buffer_Resource(ib));
+    }
+    return FindIndexBufferResourceEntry(ib);
+}
+
+unsigned char * EnsureCPUCopy(BgfxResourceEntry & entry, unsigned int total_size)
+{
+    if (entry.cpuData == nullptr)
+    {
+        entry.cpuData = W3DNEWARRAY unsigned char[total_size];
+        std::memset(entry.cpuData, 0, total_size);
+        entry.cpuSize = total_size;
+    }
+    return entry.cpuData;
+}
+}
+
+void * BgfxBackend::Lock_Vertex_Buffer_CPU_Copy(VertexBufferClass * vb, unsigned int byte_offset, unsigned int size)
+{
+    BgfxResourceEntry * entry = FindCPUCopyVertexBufferEntry(vb);
+    if (entry == nullptr)
+    {
+        WWASSERT_PRINT(
+            false,
+            "BgfxBackend::Lock_Vertex_Buffer_CPU_Copy: standalone bgfx static vertex buffers require a backend resource");
+        return nullptr;
+    }
+    const unsigned total_size = vb->Get_Vertex_Count() * vb->FVF_Info().Get_FVF_Size();
+    if (byte_offset > total_size || size > total_size - byte_offset)
+    {
+        WWASSERT(0);
+        return nullptr;
+    }
+
+    unsigned char * data = EnsureCPUCopy(*entry, total_size);
+    entry->cpuValid = true;
+    return data + byte_offset;
+}
+
+void BgfxBackend::Update_Vertex_Buffer_CPU_Copy(VertexBufferClass * vb, unsigned int byte_offset, const void * data, unsigned int size)
+{
+    if (data == nullptr || size == 0)
+    {
+        return;
+    }
+
+    BgfxResourceEntry * entry = FindCPUCopyVertexBufferEntry(vb);
+    if (entry == nullptr)
+    {
+        WWASSERT_PRINT(
+            false,
+            "BgfxBackend::Update_Vertex_Buffer_CPU_Copy: standalone bgfx static vertex buffers require a backend resource");
+        return;
+    }
+    const unsigned total_size = vb->Get_Vertex_Count() * vb->FVF_Info().Get_FVF_Size();
+    if (byte_offset > total_size || size > total_size - byte_offset)
+    {
+        WWASSERT(0);
+        return;
+    }
+
+    unsigned char * cpu_data = EnsureCPUCopy(*entry, total_size);
+    if (cpu_data + byte_offset != data)
+    {
+        std::memmove(cpu_data + byte_offset, data, size);
+    }
+    entry->cpuValid = true;
+}
+
+void * BgfxBackend::Lock_Index_Buffer_CPU_Copy(IndexBufferClass * ib, unsigned int byte_offset, unsigned int size)
+{
+    BgfxResourceEntry * entry = FindCPUCopyIndexBufferEntry(ib);
+    if (entry == nullptr)
+    {
+        WWASSERT_PRINT(
+            false,
+            "BgfxBackend::Lock_Index_Buffer_CPU_Copy: standalone bgfx static index buffers require a backend resource");
+        return nullptr;
+    }
+    const unsigned total_size = ib->Get_Index_Count() * sizeof(unsigned short);
+    if (byte_offset > total_size || size > total_size - byte_offset)
+    {
+        WWASSERT(0);
+        return nullptr;
+    }
+
+    unsigned char * data = EnsureCPUCopy(*entry, total_size);
+    entry->cpuValid = true;
+    return data + byte_offset;
+}
+
+void BgfxBackend::Update_Index_Buffer_CPU_Copy(IndexBufferClass * ib, unsigned int byte_offset, const void * data, unsigned int size)
+{
+    if (data == nullptr || size == 0)
+    {
+        return;
+    }
+
+    BgfxResourceEntry * entry = FindCPUCopyIndexBufferEntry(ib);
+    if (entry == nullptr)
+    {
+        WWASSERT_PRINT(
+            false,
+            "BgfxBackend::Update_Index_Buffer_CPU_Copy: standalone bgfx static index buffers require a backend resource");
+        return;
+    }
+    const unsigned total_size = ib->Get_Index_Count() * sizeof(unsigned short);
+    if (byte_offset > total_size || size > total_size - byte_offset)
+    {
+        WWASSERT(0);
+        return;
+    }
+
+    unsigned char * cpu_data = EnsureCPUCopy(*entry, total_size);
+    if (cpu_data + byte_offset != data)
+    {
+        std::memmove(cpu_data + byte_offset, data, size);
+    }
+    entry->cpuValid = true;
 }

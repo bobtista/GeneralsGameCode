@@ -368,7 +368,7 @@ struct RenderWaterDraw
 // Opaque handle into the backend resource table. An id of 0 is invalid.
 struct RenderResource
 {
-    std::uint64_t id;
+    std::uint32_t id;
 };
 
 inline bool operator==(const RenderResource & a, const RenderResource & b) { return a.id == b.id; }

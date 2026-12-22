@@ -39,9 +39,7 @@
 #include "WWLib/always.h"
 #include "WWDebug/wwdebug.h"
 #include "WWMath/sphere.h"
-#if defined(GGC_RENDER_BACKEND_BGFX)
 #include "RenderTypes.h"
-#endif
 
 class DX8Wrapper;
 class SortingRendererClass;
@@ -64,18 +62,9 @@ public:
 	unsigned short Get_Index_Count() const { return index_count; }
 
 	unsigned Type() const { return type; }
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	const unsigned char * Peek_CPU_Buffer_Data() const { return CPUBufferData; }
-	unsigned Get_CPU_Buffer_Size() const { return CPUBufferSize; }
-	bool Has_CPU_Buffer_Data() const { return CPUBufferValid; }
 	RenderResource Get_Backend_Resource() const { return m_backendHandle; }
 	bool Has_Backend_Resource() const { return m_backendHandle != kInvalidRenderResource; }
-	bool Is_Backend_Static_Eligible() const { return m_backendStaticEligible; }
-	void *Lock_CPU_Buffer_Data(unsigned byte_offset, unsigned size);
 	void Set_Backend_Resource(RenderResource handle) { m_backendHandle = handle; }
-	void Set_Backend_Static_Eligible(bool eligible) { m_backendStaticEligible = eligible; }
-	void Update_CPU_Buffer_Data(unsigned byte_offset, const void * data, unsigned size);
-#endif
 
 	void Add_Engine_Ref() const;
 	void Release_Engine_Ref() const;
@@ -113,13 +102,7 @@ protected:
 	mutable int					engine_refs;
 	unsigned short				index_count;		// number of indices
 	unsigned						type;
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	unsigned char*				CPUBufferData;
-	unsigned						CPUBufferSize;
-	bool							CPUBufferValid;
-	bool							m_backendStaticEligible;
 	RenderResource				m_backendHandle;
-#endif
 };
 
 
