@@ -55,6 +55,8 @@ public:
 
 RenderBackend * Renderer_Active_Backend();
 void Renderer_Select_Backend(RenderBackend * backend);
+RenderBackend * Renderer_DX8_Backend();
+RenderBackend * Renderer_Bgfx_Backend();
 
 #define DX8_RENDERER DX8RenderBackend
 #define BGFX_RENDERER BgfxRenderBackend

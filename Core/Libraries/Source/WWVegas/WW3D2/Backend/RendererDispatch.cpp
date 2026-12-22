@@ -20,7 +20,22 @@
 
 #if defined(GGC_RENDER_MULTI_BACKEND)
 
-static RenderBackend * ActiveBackend = nullptr;
+#include "WW3D2/dx8wrapper.h"
+
+// The D3D8 backend runs until startup picks one, so tools, headless runs and calls before the pick reach a backend.
+static DX8RenderBackend DX8Instance;
+static BgfxRenderBackend BgfxInstance;
+static RenderBackend * ActiveBackend = &DX8Instance;
+
+RenderBackend * Renderer_DX8_Backend()
+{
+    return &DX8Instance;
+}
+
+RenderBackend * Renderer_Bgfx_Backend()
+{
+    return &BgfxInstance;
+}
 
 RenderBackend * Renderer_Active_Backend()
 {
@@ -29,6 +44,13 @@ RenderBackend * Renderer_Active_Backend()
 
 void Renderer_Select_Backend(RenderBackend * backend)
 {
+#if defined(GENONLINE)
+    // The D3D9Ex layer starts on and borderless, and DX8Wrapper places the window by it, while the bgfx build sees it off.
+    if (backend == &BgfxInstance)
+    {
+        DX8Wrapper::Set_GenOnline_Render_Backend(false, false);
+    }
+#endif
     ActiveBackend = backend;
 }
 
