@@ -2515,6 +2515,16 @@ bool Renderer::Supports_Water_Reflection()
     return true;
 }
 
+bool Renderer::Supports_Smudge_Distortion()
+{
+    return false;
+}
+
+bool Renderer::Supports_Native_Screen_Shot()
+{
+    return false;
+}
+
 void Renderer::Copy_Render_Target_To_Texture(TextureClass * dst_texture, TextureClass * src_render_target)
 {
 }
