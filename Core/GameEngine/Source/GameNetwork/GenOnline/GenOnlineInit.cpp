@@ -50,7 +50,8 @@
 #include <random>
 #include <algorithm>
 
-#if defined(_WIN32) && defined(GGC_HAS_D3D8)
+// bgfx exports the same GPU selection symbols with the same values.
+#if defined(_WIN32) && defined(GGC_HAS_D3D8) && !defined(GGC_HAS_BGFX)
 extern "C"
 {
 	__declspec(dllexport) DWORD NvOptimusEnablement = 0x00000001;
