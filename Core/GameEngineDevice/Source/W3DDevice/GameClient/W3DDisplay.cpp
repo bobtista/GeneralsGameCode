@@ -863,11 +863,9 @@ void W3DDisplay::getDisplayModeDescription(Int modeIndex, Int *xres, Int *yres, 
 
 void W3DDisplay::setGamma(Real gamma, Real bright, Real contrast, Bool calibrate)
 {
-#if defined(GENONLINE) && defined(GGC_RENDER_BACKEND_BGFX)
-	// GenOnline @bugfix bobtista 13/12/2026 The bgfx backend changes only the game picture, so a window takes the brightness too.
-#elif defined(GENONLINE)
+#if defined(GENONLINE)
 	// GenOnline @bugfix arcticdolphin 07/12/2026 The D3D9Ex backend changes only the game picture, so a window takes the brightness too.
-	if (m_windowed && !DX8Wrapper::Is_GenOnline_Shader_Gamma())
+	if (m_windowed && !Renderer::Supports_Windowed_Gamma())
 		return;
 #else
 	if (m_windowed)
@@ -885,19 +883,14 @@ Bool W3DDisplay::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt
 	const UnsignedInt oldHeight = getHeight();
 	const UnsignedInt oldBitDepth = getBitDepth();
 	const Bool oldWindowed = getWindowed();
-#if defined(GENONLINE) && !defined(GGC_RENDER_BACKEND_BGFX)
+#if defined(GENONLINE)
 	// GenOnline @feature arcticdolphin 01/12/2026 The fullscreen mode of settings.client.json comes with every mode change, so it can change while running.
-	const bool oldBorderless = DX8Wrapper::Is_GenOnline_Borderless();
-	DX8Wrapper::Set_GenOnline_Borderless(GenOnlineServicesManager::Settings.Render_UseBorderless());
+	const bool oldBorderless = Renderer::Is_Present_Borderless();
+	Renderer::Set_Present_Borderless(GenOnlineServicesManager::Settings.Render_UseBorderless());
 	// GenOnline @feature arcticdolphin 03/12/2026 A change of the vsync setting reaches the running device through this reset.
-	DX8Wrapper::Set_GenOnline_VSync(GenOnlineServicesManager::Settings.Graphics_VSync());
+	Renderer::Set_Present_VSync(GenOnlineServicesManager::Settings.Graphics_VSync());
 	// GenOnline @feature arcticdolphin 09/12/2026 A change of the antialiasing level reaches the running device through this reset.
-	DX8Wrapper::Set_GenOnline_MSAA(static_cast<D3DMULTISAMPLE_TYPE>(TheGlobalData->m_antiAliasLevel));
-	TheWritableGlobalData->m_antiAliasLevel = static_cast<UnsignedInt>(WW3D::Get_MSAA_Mode());
-#elif defined(GENONLINE)
-	// GenOnline @bugfix bobtista 13/12/2026 The vsync and antialiasing options reach the bgfx device through this mode change.
-	WW3D::Set_Ext_Swap_Interval(GenOnlineServicesManager::Settings.Graphics_VSync() ? 1 : 0);
-	WW3D::Set_MSAA_Mode(static_cast<WW3D::MultiSampleModeEnum>(TheGlobalData->m_antiAliasLevel));
+	Renderer::Set_Present_MSAA_Level(TheGlobalData->m_antiAliasLevel);
 	TheWritableGlobalData->m_antiAliasLevel = static_cast<UnsignedInt>(WW3D::Get_MSAA_Mode());
 #endif
 
@@ -975,8 +968,8 @@ Bool W3DDisplay::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt
 	}
 
 	//set back to the original mode.
-#if defined(GENONLINE) && !defined(GGC_RENDER_BACKEND_BGFX)
-	DX8Wrapper::Set_GenOnline_Borderless(oldBorderless);
+#if defined(GENONLINE)
+	Renderer::Set_Present_Borderless(oldBorderless);
 #endif
 	WW3D::Set_Device_Resolution(oldWidth, oldHeight, oldBitDepth, oldWindowed, true);
 	Render2DClass::Set_Screen_Resolution(RectClass(0, 0, oldWidth, oldHeight));
@@ -1239,23 +1232,19 @@ void W3DDisplay::init()
 		// GenOnline @feature arcticdolphin 02/12/2026 Render backend lines go to the release log, so a tester log shows device and texture failures.
 		DX8Wrapper::Set_GenOnline_Log(genOnlineRenderLog);
 #endif
-#if defined(GENONLINE) && !defined(GGC_RENDER_BACKEND_BGFX)
+#if defined(GENONLINE)
 		// GenOnline @feature arcticdolphin 22/11/2026 The render settings of settings.client.json pick the Direct3D backend before it starts.
-		DX8Wrapper::Set_GenOnline_Render_Backend(GenOnlineServicesManager::Settings.Render_UseD3D9Ex(), GenOnlineServicesManager::Settings.Render_UseBorderless());
+		Renderer::Set_Present_Device_Options(GenOnlineServicesManager::Settings.Render_UseD3D9Ex(), GenOnlineServicesManager::Settings.Render_UseBorderless());
 		// GenOnline @feature arcticdolphin 03/12/2026 The vsync setting of settings.client.json is in place before the first device is created.
-		DX8Wrapper::Set_GenOnline_VSync(GenOnlineServicesManager::Settings.Graphics_VSync());
+		Renderer::Set_Present_VSync(GenOnlineServicesManager::Settings.Graphics_VSync());
 		// GenOnline @feature arcticdolphin 01/12/2026 Borderless runs at the desktop resolution of its monitor.
-		if (!TheGlobalData->m_windowed && DX8Wrapper::Is_GenOnline_Borderless())
+		if (!TheGlobalData->m_windowed && Renderer::Is_Present_Borderless())
 		{
 			MONITORINFO monitor = {sizeof(MONITORINFO)};
 			::GetMonitorInfo(::MonitorFromWindow(ApplicationHWnd, MONITOR_DEFAULTTOPRIMARY), &monitor);
 			TheWritableGlobalData->m_xResolution = monitor.rcMonitor.right - monitor.rcMonitor.left;
 			TheWritableGlobalData->m_yResolution = monitor.rcMonitor.bottom - monitor.rcMonitor.top;
 		}
-#endif
-#if defined(GENONLINE) && defined(GGC_RENDER_BACKEND_BGFX)
-		// GenOnline @bugfix bobtista 13/12/2026 The vsync setting is in place before the bgfx device starts, which takes it in its init flags.
-		WW3D::Set_Ext_Swap_Interval(GenOnlineServicesManager::Settings.Graphics_VSync() ? 1 : 0);
 #endif
 #if defined(SAGE_USE_SDL3)
 		// TheSuperHackers @bugfix bobtista 04/12/2026 The bgfx backend takes the SDL window. ApplicationHWnd is the native window on Windows and null when headless.
@@ -2840,12 +2829,7 @@ AGAIN:
 #if defined(GENONLINE)
 				// Sorted geometry is drawn here so that only the Present below is timed as a wait.
 				SortingRendererClass::Flush();
-#if defined(GGC_RENDER_BACKEND_BGFX)
-				// GenOnline @bugfix bobtista 13/12/2026 The bgfx swap interval is 0 without vsync, not the D3D immediate constant.
-				AdaptiveQuality::get().notePresentMode(WW3D::Is_Windowed(), WW3D::Get_Ext_Swap_Interval() != 0);
-#else
-				AdaptiveQuality::get().notePresentMode(WW3D::Is_Windowed(), WW3D::Get_Ext_Swap_Interval() != (long)D3DPRESENT_INTERVAL_IMMEDIATE);
-#endif
+				AdaptiveQuality::get().notePresentMode(WW3D::Is_Windowed(), Renderer::Is_Present_VSync());
 				const long long presentStart = AdaptiveQuality::now();
 #endif
 				// render is all done!

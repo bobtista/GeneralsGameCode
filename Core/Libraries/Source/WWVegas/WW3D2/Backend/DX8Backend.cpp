@@ -2525,6 +2525,57 @@ bool Renderer::Supports_Native_Screen_Shot()
     return false;
 }
 
+void Renderer::Set_Present_Device_Options(bool d3d9ex, bool borderless)
+{
+#if defined(GENONLINE)
+    DX8Wrapper::Set_GenOnline_Render_Backend(d3d9ex, borderless);
+#endif
+}
+
+void Renderer::Set_Present_Borderless(bool borderless)
+{
+#if defined(GENONLINE)
+    DX8Wrapper::Set_GenOnline_Borderless(borderless);
+#endif
+}
+
+bool Renderer::Is_Present_Borderless()
+{
+#if defined(GENONLINE)
+    return DX8Wrapper::Is_GenOnline_Borderless();
+#else
+    return false;
+#endif
+}
+
+void Renderer::Set_Present_VSync(bool vsync)
+{
+#if defined(GENONLINE)
+    DX8Wrapper::Set_GenOnline_VSync(vsync);
+#endif
+}
+
+bool Renderer::Is_Present_VSync()
+{
+    return static_cast<long>(DX8Wrapper::Get_Swap_Interval()) != (long)D3DPRESENT_INTERVAL_IMMEDIATE;
+}
+
+void Renderer::Set_Present_MSAA_Level(unsigned int level)
+{
+#if defined(GENONLINE)
+    DX8Wrapper::Set_GenOnline_MSAA(static_cast<D3DMULTISAMPLE_TYPE>(level));
+#endif
+}
+
+bool Renderer::Supports_Windowed_Gamma()
+{
+#if defined(GENONLINE)
+    return DX8Wrapper::Is_GenOnline_Shader_Gamma();
+#else
+    return false;
+#endif
+}
+
 void Renderer::Copy_Render_Target_To_Texture(TextureClass * dst_texture, TextureClass * src_render_target)
 {
 }
