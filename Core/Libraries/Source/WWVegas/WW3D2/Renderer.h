@@ -504,6 +504,7 @@ public:
     static void Set_Shadow_Volume_Buffers(DX8VertexBufferClass * vb, DX8IndexBufferClass * ib, unsigned base_vertex);
     static void Draw_Triangles_Raw(unsigned start_index, unsigned polygon_count, unsigned min_vertex_index, unsigned vertex_count);
     static void Unbind_Shadow_Buffers();
+    static bool Supports_Draped_Blob_Shadows();
 
     static void Set_Transform(RenderTransform transform, const Matrix4x4 & m);
     static void Set_Transform(RenderTransform transform, const Matrix3D & m);
