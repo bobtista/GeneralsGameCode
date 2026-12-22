@@ -294,6 +294,7 @@ public:
     static void Set_Present_VSync(bool vsync);
     static bool Is_Present_VSync();
     static void Set_Present_MSAA_Level(unsigned int level);
+    static bool Is_Present_D3D8_Fallback();
     static bool Supports_Windowed_Gamma();
 
     static void Set_Render_Target_With_Z(TextureClass * texture, ZTextureClass * ztexture = nullptr);
