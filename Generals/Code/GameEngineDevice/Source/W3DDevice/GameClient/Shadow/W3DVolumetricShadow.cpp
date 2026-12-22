@@ -58,6 +58,10 @@
 #include "GameLogic/TerrainLogic.h"
 #include "WW3D2/dx8caps.h"
 #include "GameClient/Drawable.h"
+#if defined(GENONLINE)
+// GenOnline @performance bobtista 21/12/2026 Shadow volume batching helper.
+#include "W3DDevice/GameClient/GenOnlineShadowVolumeBatch.h"
+#endif
 
 #include <Utility/algorithm_adapter.h>
 
@@ -1333,6 +1337,17 @@ void W3DVolumetricShadow::RenderDynamicMeshVolume(Int meshIndex, Int lightIndex,
 	if( numVerts == 0 || numPolys == 0 )
 		return;
 
+#if defined(GENONLINE) && !defined(SV_DEBUG)
+	// GenOnline @performance bobtista 21/12/2026 Batched volumes draw in world space from shared buffers once per stencil pass.
+	if (GenOnlineShadowVolumeBatch::isEnabled())
+	{
+		short firstPolygon[3];
+		if (GenOnlineShadowVolumeBatch::submitVolume(geometry->GetVertex(0), numVerts, geometry->GetPolygonIndex(0, firstPolygon, 3), numPolys, *meshXform))
+		{
+			return;
+		}
+	}
+#endif
 
 	if (nShadowVertsInBuf > (SHADOW_VERTEX_SIZE-numVerts))	//check if room for model verts
 	{
@@ -3079,6 +3094,13 @@ Bool W3DVolumetricShadow::allocateShadowVolume( Int volumeIndex, Int meshIndex )
 	{
 		// poolify
 		shadowVolume = NEW Geometry;		// create the new geometry
+#if defined(GENONLINE) && !defined(SV_DEBUG)
+		// GenOnline @performance bobtista 21/12/2026 Batched volumes need their geometry in memory, so no volume uses the static vertex buffers.
+		if (GenOnlineShadowVolumeBatch::isEnabled())
+		{
+			shadowVolume->SetFlags(shadowVolume->GetFlags() | SHADOW_DYNAMIC);
+		}
+#endif
 		// we now have one more valid geometry volume
 		m_shadowVolumeCount[meshIndex]++;
 	}
@@ -3457,6 +3479,14 @@ void W3DVolumetricShadowManager::renderShadows( Bool forceStencilFill )
 		lastActiveVertexBuffer=nullptr;	//reset
 
 		m_dynamicShadowVolumesToRender=nullptr;	//clear list of pending dynamic shadows
+#if defined(GENONLINE) && !defined(SV_DEBUG)
+		// GenOnline @performance bobtista 21/12/2026 Starts collecting the volumes of this frame for batched drawing.
+		const Bool batchShadowVolumes = GenOnlineShadowVolumeBatch::isEnabled();
+		if (batchShadowVolumes)
+		{
+			GenOnlineShadowVolumeBatch::beginFrame();
+		}
+#endif
 		W3DVolumetricShadowRenderTask *shadowDynamicTasksStart,*shadowDynamicTask;
 
 		// step through each of our shadows and render
@@ -3480,6 +3510,14 @@ void W3DVolumetricShadowManager::renderShadows( Bool forceStencilFill )
 				}
 			}
 		}
+
+#if defined(GENONLINE) && !defined(SV_DEBUG)
+		// GenOnline @performance bobtista 21/12/2026 Draws the batched volumes with the increment stencil state.
+		if (batchShadowVolumes && GenOnlineShadowVolumeBatch::drawPass())
+		{
+			lastActiveVertexBuffer=nullptr;
+		}
+#endif
 
 		// Set vertex format to that used by static shadow volumes
 		m_pDev->SetVertexShader(W3DBufferManager::getDX8Format(W3DBufferManager::VBM_FVF_XYZ));
@@ -3519,6 +3557,13 @@ void W3DVolumetricShadowManager::renderShadows( Bool forceStencilFill )
 		}
 
 		m_pDev->SetVertexShader(SHADOW_DYNAMIC_VOLUME_FVF);
+#if defined(GENONLINE) && !defined(SV_DEBUG)
+		// GenOnline @performance bobtista 21/12/2026 Draws the batched volumes again with the decrement stencil state.
+		if (batchShadowVolumes && GenOnlineShadowVolumeBatch::drawPass())
+		{
+			lastActiveVertexBuffer=nullptr;
+		}
+#endif
 		//flush any dynamic shadow volumes
 		shadowDynamicTask=m_dynamicShadowVolumesToRender;
 		while (shadowDynamicTask)
@@ -3528,6 +3573,14 @@ void W3DVolumetricShadowManager::renderShadows( Bool forceStencilFill )
 			shadowDynamicTask->m_parentShadow->RenderVolume(shadowDynamicTask->m_meshIndex,shadowDynamicTask->m_lightIndex);
 			shadowDynamicTask=(W3DVolumetricShadowRenderTask *)shadowDynamicTask->m_nextTask;
 		}
+
+#if defined(GENONLINE) && !defined(SV_DEBUG)
+		// GenOnline @performance bobtista 21/12/2026 Ends the batched frame so later calls draw volumes individually.
+		if (batchShadowVolumes)
+		{
+			GenOnlineShadowVolumeBatch::endFrame();
+		}
+#endif
 
 		//Reset all render tasks for next frame.
 		for (nextVb=TheW3DBufferManager->getNextVertexBuffer(nullptr,W3DBufferManager::VBM_FVF_XYZ);nextVb != nullptr; nextVb=TheW3DBufferManager->getNextVertexBuffer(nextVb,W3DBufferManager::VBM_FVF_XYZ))
@@ -3676,6 +3729,13 @@ void W3DVolumetricShadowManager::ReleaseResources()
 		shadowVertexBufferD3D->Release();
 	shadowIndexBufferD3D=nullptr;
 	shadowVertexBufferD3D=nullptr;
+#if defined(GENONLINE) && !defined(SV_DEBUG)
+	// GenOnline @performance bobtista 21/12/2026 Releases the batch buffers before a device reset.
+	if (GenOnlineShadowVolumeBatch::isEnabled())
+	{
+		GenOnlineShadowVolumeBatch::releaseResources();
+	}
+#endif
 	if (TheW3DBufferManager)
 	{	TheW3DBufferManager->ReleaseResources();
 		invalidateCachedLightPositions();	//vertex buffers need to be refilled.

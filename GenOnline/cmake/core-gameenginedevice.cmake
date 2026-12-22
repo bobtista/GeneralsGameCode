@@ -28,6 +28,11 @@ macro(genonline_core_gameenginedevice_targets)
     endif()
     set_target_properties(corei_gameenginedevice_public PROPERTIES INTERFACE_LINK_LIBRARIES "${_genonline_device_libs}")
 
+    target_sources(corei_gameenginedevice_private INTERFACE
+        Include/W3DDevice/GameClient/GenOnlineShadowVolumeBatch.h
+        Source/W3DDevice/GameClient/Shadow/GenOnlineShadowVolumeBatch.cpp
+    )
+
     if(RTS_BUILD_OPTION_MODERN_MEDIA AND FFMPEG_FOUND)
         target_sources(corei_gameenginedevice_private INTERFACE
             Include/VideoDevice/FFmpeg/FFmpegPcmConverter.h
