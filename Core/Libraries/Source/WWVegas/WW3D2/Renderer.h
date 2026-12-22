@@ -554,4 +554,10 @@ public:
     static bool Supports_Screen_Shot_Pixels();
     static bool Needs_Planar_Particles_On_Water_Surface();
     static bool Get_Adapter_Identifier(RenderAdapterIdentifier & adapter);
+
+    // GenOnline @tweak bobtista 22/12/2026 The raw methods skip the DX8 state cache like the device calls they replace.
+    static void Set_Render_State_Raw(unsigned state, unsigned value);
+    static void Set_Texture_Stage_State_Raw(unsigned stage, unsigned state, unsigned value);
+    static void Set_Transform_Raw(RenderTransform transform, const Matrix4x4 & m);
+    static void Set_Transform_Raw(RenderTransform transform, const Matrix3D & m);
 };

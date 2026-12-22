@@ -3577,3 +3577,23 @@ bool Renderer::Get_Adapter_Identifier(RenderAdapterIdentifier & adapter)
 {
     return false;
 }
+
+void Renderer::Set_Render_State_Raw(unsigned state, unsigned value)
+{
+    Renderer::Set_Legacy_Render_State(state, value);
+}
+
+void Renderer::Set_Texture_Stage_State_Raw(unsigned stage, unsigned state, unsigned value)
+{
+    Renderer::Set_Legacy_Texture_Stage_State(stage, state, value);
+}
+
+void Renderer::Set_Transform_Raw(RenderTransform transform, const Matrix4x4 & m)
+{
+    Renderer::Set_Transform(transform, m);
+}
+
+void Renderer::Set_Transform_Raw(RenderTransform transform, const Matrix3D & m)
+{
+    Renderer::Set_Transform(transform, m);
+}
