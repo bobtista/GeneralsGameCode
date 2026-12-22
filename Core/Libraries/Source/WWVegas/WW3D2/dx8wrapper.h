@@ -52,6 +52,7 @@
 #include "WWLib/cpudetect.h"
 #include "dx8caps.h"
 #include "RenderTypes.h"
+#include "RenderBackendFriends.h"
 
 #include "texture.h"
 #include "dx8vertexbuffer.h"
@@ -791,6 +792,7 @@ protected:
 	friend void DX8_Assert();
 	friend class WW3D;
 	friend class Renderer;
+	GGC_RENDER_BACKEND_FRIENDS
 	friend class DX8IndexBufferClass;
 	friend class DX8VertexBufferClass;
 };
