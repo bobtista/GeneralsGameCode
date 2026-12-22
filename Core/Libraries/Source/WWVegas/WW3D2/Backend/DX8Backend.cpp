@@ -866,6 +866,11 @@ void Renderer::Set_Ambient(const Vector3 & color)
     DX8Wrapper::Set_Ambient(color);
 }
 
+void Renderer::Set_Ambient_Render_State(const Vector3 & color)
+{
+    DX8Wrapper::Set_DX8_Render_State(D3DRS_AMBIENT, DX8Wrapper::Convert_Color(color, 0.0f));
+}
+
 void Renderer::Set_Light_Environment(LightEnvironmentClass * light_env)
 {
     DX8Wrapper::Set_Light_Environment(light_env);

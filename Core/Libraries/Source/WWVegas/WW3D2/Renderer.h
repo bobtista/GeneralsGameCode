@@ -550,6 +550,8 @@ public:
     static void Set_Projection_Transform_With_Z_Bias(const Matrix4x4 & matrix, float znear, float zfar);
 
     static void Set_Ambient(const Vector3 & color);
+    // GenOnline @tweak bobtista 22/12/2026 The DX8 body sets only the ambient render state and leaves the wrapper ambient color unchanged.
+    static void Set_Ambient_Render_State(const Vector3 & color);
     static void Set_Light_Environment(LightEnvironmentClass * light_env);
     static void Set_Light(unsigned index, const LightClass & light);
     static void Clear_Light(unsigned index);
