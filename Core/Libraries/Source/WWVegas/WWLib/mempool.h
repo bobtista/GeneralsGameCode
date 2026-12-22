@@ -164,7 +164,7 @@ ObjectPoolClass<T,BLOCK_SIZE>::ObjectPoolClass() :
 template<class T,int BLOCK_SIZE>
 ObjectPoolClass<T,BLOCK_SIZE>::~ObjectPoolClass()
 {
-#if defined(GGC_RENDER_BACKEND_BGFX)
+#if defined(GGC_HAS_BGFX)
 	// GenOnline @bugfix bobtista 04/05/2026 The legacy engine leaves
 	// some global multi-list users alive until process teardown. The static
 	// AutoPoolClass allocators can then destruct after their list owners,

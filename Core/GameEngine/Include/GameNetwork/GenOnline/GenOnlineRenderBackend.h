@@ -19,7 +19,7 @@ namespace GenOnlineRenderBackends
 #else
 	constexpr bool HasD3D8 = false;
 #endif
-#if defined(GGC_RENDER_BACKEND_BGFX)
+#if defined(GGC_HAS_BGFX)
 	constexpr bool HasBgfx = true;
 #else
 	constexpr bool HasBgfx = false;

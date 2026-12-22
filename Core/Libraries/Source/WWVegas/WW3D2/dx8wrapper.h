@@ -159,7 +159,7 @@ inline DWORD F2DW(FLOAT f) { return std::bit_cast<DWORD>(f); }
 #define DX8_THREAD_ASSERT() ;
 #endif
 
-#if !defined(GGC_HAS_D3D8) && !defined(GGC_RENDER_BACKEND_BGFX)
+#if !defined(GGC_HAS_D3D8) && !defined(GGC_HAS_BGFX)
 #error "A build without the bgfx backend needs GGC_HAS_D3D8."
 #endif
 
@@ -172,16 +172,16 @@ inline DWORD F2DW(FLOAT f) { return std::bit_cast<DWORD>(f); }
 #define DX8CALL(x) (void)sizeof(DX8Wrapper::_Get_D3D_Device8()->x); DX8Wrapper::Increment_DX8_CallCount();
 #define DX8CALL_D3D(x) (void)sizeof(DX8Wrapper::_Get_D3D8()->x); DX8Wrapper::Increment_DX8_CallCount();
 #define DX8_THREAD_ASSERT() ;
-#elif defined(GGC_RENDER_BACKEND_BGFX)
-// GenOnline @tweak bobtista 22/12/2026 A build with D3D8 and bgfx picks the backend at startup, so a D3D8 call asserts that the device exists.
+#elif defined(GGC_RENDER_MULTI_BACKEND)
+// GenOnline @tweak bobtista 22/12/2026 A build with D3D8 and bgfx has no D3D8 device while bgfx runs, so a D3D8 call does nothing then as in the bgfx build.
 #undef DX8CALL_HRES
 #undef DX8CALL
 #ifdef WWDEBUG
-#define DX8CALL_HRES(x,res) WWASSERT(DX8Wrapper::_Get_D3D_Device8()); DX8_Assert(); res = DX8Wrapper::_Get_D3D_Device8()->x; DX8_ErrorCode(res); DX8Wrapper::Increment_DX8_CallCount();
-#define DX8CALL(x) WWASSERT(DX8Wrapper::_Get_D3D_Device8()); DX8_Assert(); DX8_ErrorCode(DX8Wrapper::_Get_D3D_Device8()->x); DX8Wrapper::Increment_DX8_CallCount();
+#define DX8CALL_HRES(x,res) if (DX8Wrapper::_Get_D3D_Device8() != nullptr) { DX8_Assert(); res = DX8Wrapper::_Get_D3D_Device8()->x; DX8_ErrorCode(res); } else { res = D3DERR_NOTAVAILABLE; } DX8Wrapper::Increment_DX8_CallCount();
+#define DX8CALL(x) if (DX8Wrapper::_Get_D3D_Device8() != nullptr) { DX8_Assert(); DX8_ErrorCode(DX8Wrapper::_Get_D3D_Device8()->x); } DX8Wrapper::Increment_DX8_CallCount();
 #else
-#define DX8CALL_HRES(x,res) WWASSERT(DX8Wrapper::_Get_D3D_Device8()); res = DX8Wrapper::_Get_D3D_Device8()->x; DX8Wrapper::Increment_DX8_CallCount();
-#define DX8CALL(x) WWASSERT(DX8Wrapper::_Get_D3D_Device8()); DX8Wrapper::_Get_D3D_Device8()->x; DX8Wrapper::Increment_DX8_CallCount();
+#define DX8CALL_HRES(x,res) if (DX8Wrapper::_Get_D3D_Device8() != nullptr) { res = DX8Wrapper::_Get_D3D_Device8()->x; } else { res = D3DERR_NOTAVAILABLE; } DX8Wrapper::Increment_DX8_CallCount();
+#define DX8CALL(x) if (DX8Wrapper::_Get_D3D_Device8() != nullptr) { DX8Wrapper::_Get_D3D_Device8()->x; } DX8Wrapper::Increment_DX8_CallCount();
 #endif
 #endif
 
