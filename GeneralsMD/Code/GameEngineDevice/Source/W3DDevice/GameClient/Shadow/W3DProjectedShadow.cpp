@@ -1219,14 +1219,8 @@ void W3DProjectedShadowManager::queueDecal(W3DProjectedShadow *shadow)
 
 }
 
-/**Simpler/faster decal system that always uses 2 triangles that are roughly oriented
-to terrain.  Since they are not projected onto terrain, there may be clipping
-artifacts in certain situations.
-TODO: Too much clipping.  Need to check terrain heights at all 4 corners and adjust tilt to match*/
-///@todo: We should have a pre-made static filled index buffer since we always send down 2 triangles.
-void W3DProjectedShadowManager::queueSimpleDecal(W3DProjectedShadow *shadow)
+void W3DProjectedShadowManager::queueDrapedDecal(W3DProjectedShadow *shadow)
 {
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	// TheSuperHackers @bugfix bobtista 04/12/2026 Default infantry blob shadows are routed here on bgfx.
 	// The quad is draped over the terrain by pinning each corner to its own ground height, so it does
 	// not sink into slopes, and the vertex color is set so the shader does not read garbage.
@@ -1374,7 +1368,15 @@ void W3DProjectedShadowManager::queueSimpleDecal(W3DProjectedShadow *shadow)
 	nShadowDecalVertsInBatch += numVerts;
 
 	nShadowDecalIndicesInBuf += numIndex;
-#else
+}
+
+/**Simpler/faster decal system that always uses 2 triangles that are roughly oriented
+to terrain.  Since they are not projected onto terrain, there may be clipping
+artifacts in certain situations.
+TODO: Too much clipping.  Need to check terrain heights at all 4 corners and adjust tilt to match*/
+///@todo: We should have a pre-made static filled index buffer since we always send down 2 triangles.
+void W3DProjectedShadowManager::queueSimpleDecal(W3DProjectedShadow *shadow)
+{
 	Vector3 objPos;
 	Matrix3D   objXform;
 	Vector3 uVector,vVector;
@@ -1510,7 +1512,6 @@ void W3DProjectedShadowManager::queueSimpleDecal(W3DProjectedShadow *shadow)
 		return;
 	}
 
-#endif
 }
 
 void W3DProjectedShadowManager::prepareShadows()
@@ -1587,29 +1588,27 @@ Int W3DProjectedShadowManager::renderShadows(RenderInfoClass & rinfo)
 						lastShadowDecalTexture=shadow->m_shadowTexture[0];
 						lastShadowType=shadow->m_type;
 					}
-#if defined(GGC_RENDER_BACKEND_BGFX)
 					// TheSuperHackers @bugfix bobtista 04/12/2026 Default infantry blob shadows are tiny. Projected
 					// onto the heightmap they cover a cell or two and flicker with zoom, so bgfx draws them as
 					// draped quads from their own buffers. The batch was flushed above when the texture changed.
-					const Bool isBlobShadowDecal = GetProjectedDecalMode(shadow->m_shadowTexture[0], shadow->m_type) == RenderProjectedDecal_BlobShadow;
-					selectShadowDecalBufferSet(isBlobShadowDecal ? RenderShadowDecalSet_Blob : RenderShadowDecalSet_Shadow);
-#endif
+					const Bool isBlobShadowDecal = Renderer::Supports_Draped_Blob_Shadows()
+						&& GetProjectedDecalMode(shadow->m_shadowTexture[0], shadow->m_type) == RenderProjectedDecal_BlobShadow;
+					if (Renderer::Needs_Shadow_Decal_Sets())
+					{
+						selectShadowDecalBufferSet(isBlobShadowDecal ? RenderShadowDecalSet_Blob : RenderShadowDecalSet_Shadow);
+					}
 					///@todo: may need to fix this if shadows are large enough to be seen while object is not visible
 					if (shadow->m_robj->Is_Really_Visible())
 					{
-#if defined(GGC_RENDER_BACKEND_BGFX)
 						if (isBlobShadowDecal)
 						{
-							queueSimpleDecal(shadow);
+							queueDrapedDecal(shadow);
 						}
 						else
 						{
-							queueDecal(shadow);
+							//queueSimpleDecal(shadow);
+							queueDecal(shadow);	//only draw shadow if casting object is visible
 						}
-#else
-						//queueSimpleDecal(shadow);
-						queueDecal(shadow);	//only draw shadow if casting object is visible
-#endif
 						projectionCount++;
 					}
 					continue;
@@ -1983,18 +1982,14 @@ W3DProjectedShadow* W3DProjectedShadowManager::addShadow(RenderObjClass *robj, S
 	Char texture_name[ARRAY_SIZE(shadowInfo->m_ShadowName)];
 
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	// TheSuperHackers @bugfix bobtista 04/12/2026 bgfx has no shadow render target. The default infantry
 	// blob decal uses a premade texture, so it does not need one.
-	const Bool canUseStaticDecalWithoutRenderTarget = shadowInfo != nullptr
+	const Bool canUseStaticDecalWithoutRenderTarget = Renderer::Supports_Draped_Blob_Shadows()
+		&& shadowInfo != nullptr
 		&& shadowInfo->m_type == SHADOW_DECAL
 		&& IsDefaultInfantryBlobShadowName(shadowInfo->m_ShadowName);
 	if ((!m_dynamicRenderTarget && !canUseStaticDecalWithoutRenderTarget) || !robj || !TheGlobalData->m_useShadowDecals)
 		return nullptr;	//right now we require hardware render-to-texture support
-#else
-	if (!m_dynamicRenderTarget || !robj || !TheGlobalData->m_useShadowDecals)
-		return nullptr;	//right now we require hardware render-to-texture support
-#endif
 
 
 	if (shadowInfo)

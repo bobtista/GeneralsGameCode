@@ -3321,6 +3321,11 @@ void Renderer::Unbind_Shadow_Buffers()
     Renderer::Set_Index_Buffer(nullptr, 0);
 }
 
+bool Renderer::Supports_Draped_Blob_Shadows()
+{
+    return true;
+}
+
 void Renderer::Set_Transform(RenderTransform transform, const Matrix4x4 & m)
 {
     BgfxBackend::Set_Transform(To_Bgfx_Transform(transform), m);
