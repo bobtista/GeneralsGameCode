@@ -64,12 +64,6 @@ public:
 		WW3DFormat surface_format,		// Pass WW3D_FORMAT_UNKNOWN if you don't care
 		bool allow_compression);
 
-	static bool Load_Surface_Image_Immediate(
-		const StringClass& filename,
-		WW3DFormat surface_format,
-		bool allow_compression,
-		SurfaceClass::SurfaceImageData &image);
-
 	static void	Request_Thumbnail(TextureBaseClass* tc);
 
 	// Adds a loading task to the system. The task if processed in a separate

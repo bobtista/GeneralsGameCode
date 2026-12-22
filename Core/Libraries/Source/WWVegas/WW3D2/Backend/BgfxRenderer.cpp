@@ -34,6 +34,8 @@
 #include "WW3D2/textureloader.h"
 #include "WW3D2/vertmaterial.h"
 #include "WW3D2/ww3d.h"
+#include "WWLib/TARGA.h"
+#include "WWLib/thread.h"
 #include "WWMath/matrix3d.h"
 #include "WWMath/matrix4.h"
 #include "WWMath/vector2i.h"
@@ -2390,12 +2392,90 @@ void Renderer::Create_Surface(SurfaceClass & surface, unsigned int width, unsign
     Allocate_CPU_Surface(state->ImageData, width, height, format);
 }
 
+static bool Load_Surface_Image_Immediate(
+	const StringClass& filename,
+	WW3DFormat texture_format,
+	bool allow_compression,
+	SurfaceClass::SurfaceImageData &image)
+{
+	(void)allow_compression;
+	image.Data.clear();
+
+	Targa targa;
+	bool loaded = !TARGA_ERROR_HANDLER(targa.Open(filename, TGA_READMODE),filename);
+	WW3DFormat src_format = WW3D_FORMAT_UNKNOWN;
+	WW3DFormat dest_format = WW3D_FORMAT_UNKNOWN;
+	unsigned src_bpp=0;
+	char palette[256*4];
+	if (loaded)
+	{
+		targa.Header.ImageDescriptor ^= TGAIDF_YORIGIN;
+		Get_WW3D_Format(dest_format,src_format,src_bpp,targa);
+		if (texture_format!=WW3D_FORMAT_UNKNOWN)
+		{
+			dest_format=texture_format;
+		}
+		targa.SetPalette(palette, sizeof(palette));
+		loaded = !TARGA_ERROR_HANDLER(targa.Load(filename, TGAF_IMAGE, false),filename);
+	}
+
+	if (!loaded || src_format==WW3D_FORMAT_UNKNOWN)
+	{
+		std::vector<BgfxTextureMip> mips;
+		BgfxBuildMissingTextureMips(mips);
+		image.Format = mips[0].Format;
+		image.Width = mips[0].Width;
+		image.Height = mips[0].Height;
+		image.Pitch = mips[0].Pitch;
+		image.Data.swap(mips[0].Data);
+		return true;
+	}
+
+	const unsigned width=targa.Header.Width;
+	const unsigned height=targa.Header.Height;
+	if (src_format==WW3D_FORMAT_A1R5G5B5 || src_format==WW3D_FORMAT_R5G6B5 || src_format==WW3D_FORMAT_A4R4G4B4 ||
+		src_format==WW3D_FORMAT_P8 || src_format==WW3D_FORMAT_L8)
+	{
+		dest_format=WW3D_FORMAT_A8R8G8B8;
+	}
+	dest_format=Get_Valid_Texture_Format(dest_format,false);
+	if (Get_Bytes_Per_Pixel(dest_format)==0 ||
+		dest_format==WW3D_FORMAT_DXT1 || dest_format==WW3D_FORMAT_DXT2 || dest_format==WW3D_FORMAT_DXT3 ||
+		dest_format==WW3D_FORMAT_DXT4 || dest_format==WW3D_FORMAT_DXT5)
+	{
+		dest_format=WW3D_FORMAT_A8R8G8B8;
+	}
+
+	image.Format = dest_format;
+	image.Width = width;
+	image.Height = height;
+	image.Pitch = width * Get_Bytes_Per_Pixel(dest_format);
+	image.Data.assign(size_t(image.Pitch) * height, 0);
+
+	BitmapHandlerClass::Copy_Image(
+		&image.Data[0],
+		width,
+		height,
+		image.Pitch,
+		dest_format,
+		(unsigned char*)targa.GetImage(),
+		width,
+		height,
+		width*src_bpp,
+		src_format,
+		(unsigned char*)targa.GetPalette(),
+		targa.Header.CMapDepth>>3,
+		false);
+
+	return true;
+}
+
 void Renderer::Load_Surface(SurfaceClass & surface, const char * filename)
 {
     BgfxSurfaceState * state = New_Surface_State();
     surface.BackendSurface = state;
     surface.SurfaceFormat = WW3D_FORMAT_UNKNOWN;
-    const bool loaded = TextureLoader::Load_Surface_Image_Immediate(filename, WW3D_FORMAT_UNKNOWN, false, state->ImageData);
+    const bool loaded = Load_Surface_Image_Immediate(filename, WW3D_FORMAT_UNKNOWN, false, state->ImageData);
     WWASSERT_PRINT(loaded, "SurfaceClass(filename): CPU surface image load failed");
     if (loaded)
     {
@@ -3817,6 +3897,18 @@ bool Renderer::Get_Adapter_Identifier(RenderAdapterIdentifier & adapter)
 void Renderer::Set_Render_State_Raw(unsigned state, unsigned value)
 {
     Bgfx_Set_Legacy_Render_State(state, value);
+}
+
+static unsigned MainThreadId = 0;
+
+void Renderer::Record_Main_Thread()
+{
+    MainThreadId = ThreadClass::_Get_Current_Thread_ID();
+}
+
+unsigned Renderer::Get_Main_Thread_ID()
+{
+    return MainThreadId;
 }
 
 unsigned Renderer::Get_Render_State_Raw(unsigned state)
