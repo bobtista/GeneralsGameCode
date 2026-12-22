@@ -2673,21 +2673,6 @@ RenderResource Renderer::Create_Texture(const TextureDesc & desc)
     return kInvalidRenderResource;
 }
 
-RenderResource Renderer::Register_Texture_Resource(TextureBaseClass * texture)
-{
-    return kInvalidRenderResource;
-}
-
-RenderResource Renderer::Register_Vertex_Buffer_Resource(VertexBufferClass * vb)
-{
-    return kInvalidRenderResource;
-}
-
-RenderResource Renderer::Register_Index_Buffer_Resource(IndexBufferClass * ib)
-{
-    return kInvalidRenderResource;
-}
-
 void Renderer::Create_Vertex_Buffer(DX8VertexBufferClass * vb, unsigned int usage)
 {
     unsigned usage_flags=
@@ -3408,45 +3393,7 @@ void Renderer::Unlock_Dynamic_Index_Buffer(const DynamicIBAccessClass * iba, voi
     DX8_ErrorCode(static_cast<DX8IndexBufferClass*>(iba->Get_Index_Buffer())->Get_DX8_Index_Buffer()->Unlock());
 }
 
-void Renderer::Upload_Vertex_Buffer_Data(const VertexBufferClass * vb, const void * data, unsigned int size_bytes)
-{
-}
-
-void Renderer::Upload_Index_Buffer_Data(const IndexBufferClass * ib, const void * data, unsigned int size_bytes)
-{
-}
-
 void Renderer::Upload_Vertex_Buffer_Sub_Range(const VertexBufferClass * vb, const void * data, unsigned int start_vertex, unsigned int size_bytes)
-{
-}
-
-void Renderer::Upload_Index_Buffer_Sub_Range(const IndexBufferClass * ib, const void * data, unsigned int start_index, unsigned int size_bytes)
-{
-}
-
-void Renderer::Capture_Dynamic_Vertex_Data(const DynamicVBAccessClass * vba, const void * data, unsigned int size_bytes)
-{
-}
-
-void Renderer::Capture_Dynamic_Index_Data(const DynamicIBAccessClass * iba, const void * data, unsigned int size_bytes)
-{
-}
-
-void * Renderer::Begin_Dynamic_Vertex_Write(const DynamicVBAccessClass * vba, unsigned int size_bytes)
-{
-    return nullptr;
-}
-
-void Renderer::End_Dynamic_Vertex_Write(const DynamicVBAccessClass * vba, const void * data, unsigned int size_bytes)
-{
-}
-
-void * Renderer::Begin_Dynamic_Index_Write(const DynamicIBAccessClass * iba, unsigned int size_bytes)
-{
-    return nullptr;
-}
-
-void Renderer::End_Dynamic_Index_Write(const DynamicIBAccessClass * iba, const void * data, unsigned int size_bytes)
 {
 }
 

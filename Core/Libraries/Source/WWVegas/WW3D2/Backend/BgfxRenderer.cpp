@@ -1348,21 +1348,6 @@ RenderResource Renderer::Create_Texture(const TextureDesc & desc)
     return BgfxBackend::Create_Texture(desc);
 }
 
-RenderResource Renderer::Register_Texture_Resource(TextureBaseClass * texture)
-{
-    return BgfxBackend::Register_Texture_Resource(texture);
-}
-
-RenderResource Renderer::Register_Vertex_Buffer_Resource(VertexBufferClass * vb)
-{
-    return BgfxBackend::Register_Vertex_Buffer_Resource(vb);
-}
-
-RenderResource Renderer::Register_Index_Buffer_Resource(IndexBufferClass * ib)
-{
-    return BgfxBackend::Register_Index_Buffer_Resource(ib);
-}
-
 void Renderer::Create_Vertex_Buffer(DX8VertexBufferClass * vb, unsigned int usage)
 {
     if (Is_Initialized())
@@ -2898,54 +2883,9 @@ void Renderer::Unlock_Dynamic_Index_Buffer(const DynamicIBAccessClass * iba, voi
     }
 }
 
-void Renderer::Upload_Vertex_Buffer_Data(const VertexBufferClass * vb, const void * data, unsigned int size_bytes)
-{
-    BgfxBackend::Upload_Vertex_Buffer_Data(vb, data, size_bytes);
-}
-
-void Renderer::Upload_Index_Buffer_Data(const IndexBufferClass * ib, const void * data, unsigned int size_bytes)
-{
-    BgfxBackend::Upload_Index_Buffer_Data(ib, data, size_bytes);
-}
-
 void Renderer::Upload_Vertex_Buffer_Sub_Range(const VertexBufferClass * vb, const void * data, unsigned int start_vertex, unsigned int size_bytes)
 {
     BgfxBackend::Upload_Vertex_Buffer_Sub_Range(vb, data, start_vertex, size_bytes);
-}
-
-void Renderer::Upload_Index_Buffer_Sub_Range(const IndexBufferClass * ib, const void * data, unsigned int start_index, unsigned int size_bytes)
-{
-    BgfxBackend::Upload_Index_Buffer_Sub_Range(ib, data, start_index, size_bytes);
-}
-
-void Renderer::Capture_Dynamic_Vertex_Data(const DynamicVBAccessClass * vba, const void * data, unsigned int size_bytes)
-{
-    BgfxBackend::Capture_Dynamic_Vertex_Data(vba, data, size_bytes);
-}
-
-void Renderer::Capture_Dynamic_Index_Data(const DynamicIBAccessClass * iba, const void * data, unsigned int size_bytes)
-{
-    BgfxBackend::Capture_Dynamic_Index_Data(iba, data, size_bytes);
-}
-
-void * Renderer::Begin_Dynamic_Vertex_Write(const DynamicVBAccessClass * vba, unsigned int size_bytes)
-{
-    return BgfxBackend::Begin_Dynamic_Vertex_Write(vba, size_bytes);
-}
-
-void Renderer::End_Dynamic_Vertex_Write(const DynamicVBAccessClass * vba, const void * data, unsigned int size_bytes)
-{
-    BgfxBackend::End_Dynamic_Vertex_Write(vba, data, size_bytes);
-}
-
-void * Renderer::Begin_Dynamic_Index_Write(const DynamicIBAccessClass * iba, unsigned int size_bytes)
-{
-    return BgfxBackend::Begin_Dynamic_Index_Write(iba, size_bytes);
-}
-
-void Renderer::End_Dynamic_Index_Write(const DynamicIBAccessClass * iba, const void * data, unsigned int size_bytes)
-{
-    BgfxBackend::End_Dynamic_Index_Write(iba, data, size_bytes);
 }
 
 void Renderer::Draw_Triangles(unsigned int buffer_type, unsigned int start_index, unsigned int polygon_count,

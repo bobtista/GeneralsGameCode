@@ -238,7 +238,6 @@ struct RenderStateStruct
 	VertexBufferClass* vertex_buffers[MAX_VERTEX_STREAMS];
 	IndexBufferClass* index_buffer;
 	unsigned short index_base_offset;
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	unsigned int sorted_draw_flags;
 	int sorted_array_page;
 	int sorted_array_layer;
@@ -247,7 +246,6 @@ struct RenderStateStruct
 	unsigned int resolved_state_lo;
 	unsigned int resolved_state_hi;
 	bool resolved_state_valid;
-#endif
 
 	RenderStateStruct();
 	~RenderStateStruct();
@@ -1447,7 +1445,6 @@ WWINLINE RenderStateStruct::RenderStateStruct()
 	unsigned i;
 	for (i=0;i<MAX_VERTEX_STREAMS;++i) vertex_buffers[i]=0;
 	for (i=0;i<MAX_TEXTURE_STAGES;++i) Textures[i]=0;
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	sorted_draw_flags=0;
 	sorted_array_page=-1;
 	sorted_array_layer=-1;
@@ -1456,7 +1453,6 @@ WWINLINE RenderStateStruct::RenderStateStruct()
 	resolved_state_lo=0;
 	resolved_state_hi=0;
 	resolved_state_valid=false;
-#endif
 }
 
 WWINLINE RenderStateStruct::~RenderStateStruct()
@@ -1517,7 +1513,6 @@ WWINLINE RenderStateStruct& RenderStateStruct::operator= (const RenderStateStruc
 	vba_count=src.vba_count;
 	iba_offset=src.iba_offset;
 	index_base_offset=src.index_base_offset;
-#if defined(GGC_RENDER_BACKEND_BGFX)
 	sorted_draw_flags=src.sorted_draw_flags;
 	sorted_array_page=src.sorted_array_page;
 	sorted_array_layer=src.sorted_array_layer;
@@ -1526,7 +1521,6 @@ WWINLINE RenderStateStruct& RenderStateStruct::operator= (const RenderStateStruc
 	resolved_state_lo=src.resolved_state_lo;
 	resolved_state_hi=src.resolved_state_hi;
 	resolved_state_valid=src.resolved_state_valid;
-#endif
 
 	return *this;
 }

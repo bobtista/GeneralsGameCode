@@ -38,16 +38,12 @@
 
 #include "WWLib/always.h"
 #include "ww3dformat.h"
-#if defined(GGC_RENDER_BACKEND_BGFX)
 #include <vector>
-#endif
 
 struct IDirect3DSurface8;
 class Vector2i;
 class Vector3;
-#if defined(GGC_RENDER_BACKEND_BGFX)
 class TextureClass;
-#endif
 
 /*************************************************************************
 **                             SurfaceClass
@@ -147,7 +143,6 @@ class SurfaceClass : public RefCountClass
 
 		WW3DFormat Get_Surface_Format() const { return SurfaceFormat; }
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
 		struct SurfaceImageData
 		{
 			WW3DFormat Format;
@@ -160,7 +155,6 @@ class SurfaceClass : public RefCountClass
 		const SurfaceImageData *Get_CPU_Surface_Image() const;
 		void Copy(const unsigned char *other, unsigned pitch);
 		void Attach_Texture_Level_Owner(TextureClass *texture, unsigned level);
-#endif
 
 #if defined(GENONLINE)
 		bool Is_Valid() const;
@@ -176,9 +170,7 @@ class SurfaceClass : public RefCountClass
 		// GenOnline @tweak bobtista 22/12/2026 The render backend keeps the state it needs beyond the D3D surface behind this pointer.
 		void *BackendSurface;
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
 		SurfaceClass(const SurfaceImageData &image);
-#endif
 	friend class TextureClass;
 	friend class Renderer;
 };

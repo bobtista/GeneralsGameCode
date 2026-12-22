@@ -265,9 +265,6 @@ public:
     static void Invalidate_Cached_Texture(TextureBaseClass * texture);
     static void Release_Cached_Texture(TextureBaseClass * texture);
     static RenderResource Create_Texture(const TextureDesc & desc);
-    static RenderResource Register_Texture_Resource(TextureBaseClass * texture);
-    static RenderResource Register_Vertex_Buffer_Resource(VertexBufferClass * vb);
-    static RenderResource Register_Index_Buffer_Resource(IndexBufferClass * ib);
     static void Create_Vertex_Buffer(DX8VertexBufferClass * vb, unsigned int usage);
     static void Release_Vertex_Buffer(DX8VertexBufferClass * vb);
     static void Create_Index_Buffer(DX8IndexBufferClass * ib, unsigned int usage);
@@ -410,16 +407,7 @@ public:
     static void Unlock_Dynamic_Vertex_Buffer(const DynamicVBAccessClass * vba, void * vertices);
     static void * Lock_Dynamic_Index_Buffer(const DynamicIBAccessClass * iba);
     static void Unlock_Dynamic_Index_Buffer(const DynamicIBAccessClass * iba, void * indices);
-    static void Upload_Vertex_Buffer_Data(const VertexBufferClass * vb, const void * data, unsigned int size_bytes);
-    static void Upload_Index_Buffer_Data(const IndexBufferClass * ib, const void * data, unsigned int size_bytes);
     static void Upload_Vertex_Buffer_Sub_Range(const VertexBufferClass * vb, const void * data, unsigned int start_vertex, unsigned int size_bytes);
-    static void Upload_Index_Buffer_Sub_Range(const IndexBufferClass * ib, const void * data, unsigned int start_index, unsigned int size_bytes);
-    static void Capture_Dynamic_Vertex_Data(const DynamicVBAccessClass * vba, const void * data, unsigned int size_bytes);
-    static void Capture_Dynamic_Index_Data(const DynamicIBAccessClass * iba, const void * data, unsigned int size_bytes);
-    static void * Begin_Dynamic_Vertex_Write(const DynamicVBAccessClass * vba, unsigned int size_bytes);
-    static void End_Dynamic_Vertex_Write(const DynamicVBAccessClass * vba, const void * data, unsigned int size_bytes);
-    static void * Begin_Dynamic_Index_Write(const DynamicIBAccessClass * iba, unsigned int size_bytes);
-    static void End_Dynamic_Index_Write(const DynamicIBAccessClass * iba, const void * data, unsigned int size_bytes);
 
     static void Draw_Triangles(unsigned int buffer_type, unsigned int start_index, unsigned int polygon_count,
                                unsigned int min_vertex_index, unsigned int vertex_count);
