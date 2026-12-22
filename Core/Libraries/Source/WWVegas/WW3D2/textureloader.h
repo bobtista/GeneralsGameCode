@@ -39,6 +39,7 @@
 
 #include "WWLib/always.h"
 #include "texture.h"
+#include "RenderBackendFriends.h"
 
 class StringClass;
 struct IDirect3DTexture8;
@@ -249,6 +250,7 @@ class TextureLoadTaskClass : public TextureLoadTaskListNodeClass
 		void						Apply							(bool initialize);
 
 		friend class Renderer;
+		GGC_RENDER_BACKEND_FRIENDS
 		RenderTextureStaging*	Staging;
 
 		TextureBaseClass*		Texture;

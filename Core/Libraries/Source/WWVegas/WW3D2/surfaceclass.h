@@ -38,6 +38,7 @@
 
 #include "WWLib/always.h"
 #include "ww3dformat.h"
+#include "RenderBackendFriends.h"
 #include <vector>
 
 struct IDirect3DSurface8;
@@ -173,4 +174,5 @@ class SurfaceClass : public RefCountClass
 		SurfaceClass(const SurfaceImageData &image);
 	friend class TextureClass;
 	friend class Renderer;
+	GGC_RENDER_BACKEND_FRIENDS
 };

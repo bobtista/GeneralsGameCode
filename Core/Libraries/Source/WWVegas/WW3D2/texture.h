@@ -47,6 +47,7 @@
 #include "WWMath/vector3.h"
 #include "texturefilter.h"
 #include "RenderTypes.h"
+#include "RenderBackendFriends.h"
 
 struct IDirect3DBaseTexture8;
 struct IDirect3DTexture8;
@@ -68,6 +69,7 @@ class TextureBaseClass : public RefCountClass
 	friend class DX8TextureTrackerClass;  //(gth) so it can call Poke_Texture,
 	friend class DX8ZTextureTrackerClass;
 	friend class Renderer;
+	GGC_RENDER_BACKEND_FRIENDS
 
 public:
 
@@ -351,6 +353,7 @@ public:
 protected:
 
 	friend class Renderer;
+	GGC_RENDER_BACKEND_FRIENDS
 
 	WW3DFormat				TextureFormat;
 
