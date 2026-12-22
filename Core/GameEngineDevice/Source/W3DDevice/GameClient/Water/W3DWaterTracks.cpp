@@ -312,32 +312,26 @@ Int WaterTracksObj::render(DX8VertexBufferClass	*vertexBuffer, Int batchStart)
 	Real	widthFrac;
 	Real	heightFrac;
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	if (batchStart >= (WATER_VB_PAGES*WATER_STRIP_X*WATER_STRIP_Y-m_x*m_y))
-	{
-		batchStart=0;
-	}
-	vb=static_cast<VertexFormatXYZDUV1 *>(Renderer::Lock_Vertex_Buffer_Range(vertexBuffer, batchStart, m_x*m_y, 0));
-	if (vb == nullptr)
-	{
-		return batchStart;
-	}
-	VertexFormatXYZDUV1 *vbStart=vb;
-#else
 	if (batchStart < (WATER_VB_PAGES*WATER_STRIP_X*WATER_STRIP_Y-m_x*m_y))
 	{
 		//we have room in current VB, append new verts
-		if(vertexBuffer->Get_DX8_Vertex_Buffer()->Lock(batchStart*vertexBuffer->FVF_Info().Get_FVF_Size(),m_x*m_y*vertexBuffer->FVF_Info().Get_FVF_Size(),(unsigned char**)&vb,D3DLOCK_NOOVERWRITE) != D3D_OK)
+		vb=static_cast<VertexFormatXYZDUV1 *>(Renderer::Try_Lock_Vertex_Buffer_Range(vertexBuffer, batchStart, m_x*m_y, D3DLOCK_NOOVERWRITE));
+		if (vb == nullptr)
+		{
 			return batchStart;
+		}
 	}
 	else
 	{
 		//ran out of room in last VB, request a substitute VB.
-		if(vertexBuffer->Get_DX8_Vertex_Buffer()->Lock(0,m_x*m_y*vertexBuffer->FVF_Info().Get_FVF_Size(),(unsigned char**)&vb,D3DLOCK_DISCARD) != D3D_OK)
+		vb=static_cast<VertexFormatXYZDUV1 *>(Renderer::Try_Lock_Vertex_Buffer_Range(vertexBuffer, 0, m_x*m_y, D3DLOCK_DISCARD));
+		if (vb == nullptr)
+		{
 			return batchStart;
+		}
 		batchStart=0;	//reset start of page to first vertex
 	}
-#endif
+	VertexFormatXYZDUV1 *vbStart=vb;
 
 	//Adjust wave position in a non-linear way so that it slows down as it hits the target.  Using 1/4 sine wave
 	//seems to work okay since it maxes out at 1.0 at our final position.
@@ -495,11 +489,7 @@ Int WaterTracksObj::render(DX8VertexBufferClass	*vertexBuffer, Int batchStart)
 	vb->v1=1.0f;
 	vb++;
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
-	Renderer::Upload_Vertex_Buffer_Sub_Range(vertexBuffer, vbStart, batchStart, m_x*m_y*vertexBuffer->FVF_Info().Get_FVF_Size());
-#else
-	vertexBuffer->Get_DX8_Vertex_Buffer()->Unlock();
-#endif
+	Renderer::Unlock_Vertex_Buffer_Range(vertexBuffer, vbStart, batchStart, m_x*m_y);
 
 	Int idxCount=(m_y-1)*(m_x*2+2) - 2;	//index count
 
