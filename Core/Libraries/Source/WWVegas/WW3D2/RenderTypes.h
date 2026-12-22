@@ -188,6 +188,15 @@ struct RenderDeviceIdentity
     int pixel_shader_minor;
 };
 
+struct RenderAdapterIdentifier
+{
+    char description[512];
+    char driver[512];
+    unsigned int vendor_id;
+    unsigned int device_id;
+    std::uint64_t driver_version;
+};
+
 struct RenderSortedMaterialSnapshot
 {
     float diffuse[4] = { 1.0f, 1.0f, 1.0f, 1.0f };
