@@ -11,6 +11,36 @@ endif()
 
 message(STATUS "WW3D2 render backend: ${GGC_RENDER_BACKEND}")
 
+# Code that needs the D3D8 runtime or D3DX keys on these and not on the backend choice. A bgfx build has neither.
+if(GGC_RENDER_BACKEND STREQUAL "bgfx")
+    set(GGC_HAS_D3D8 OFF)
+    set(GGC_HAS_D3DX OFF)
+else()
+    set(GGC_HAS_D3D8 ON)
+    set(GGC_HAS_D3DX ON)
+    add_compile_definitions(GGC_HAS_D3D8=1 GGC_HAS_D3DX=1)
+endif()
+
+# The D3D8 type headers stay. Only the runtime libraries a build lacks leave the link.
+if(WIN32 AND TARGET d3d8lib AND (NOT GGC_HAS_D3D8 OR NOT GGC_HAS_D3DX))
+    get_target_property(_d3d8lib_libs d3d8lib INTERFACE_LINK_LIBRARIES)
+    if(NOT GGC_HAS_D3D8)
+        list(REMOVE_ITEM _d3d8lib_libs d3d8)
+    endif()
+    if(NOT GGC_HAS_D3DX)
+        list(REMOVE_ITEM _d3d8lib_libs d3dx8 d3dx8d)
+    endif()
+    set_property(TARGET d3d8lib PROPERTY INTERFACE_LINK_LIBRARIES ${_d3d8lib_libs})
+
+    # The SDK folder holds x86 libraries only, so the x64 link takes dinput8 and dxguid from the Windows SDK.
+    if(NOT GGC_HAS_D3D8 AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+        set_property(TARGET d3d8lib PROPERTY INTERFACE_LINK_DIRECTORIES "")
+        get_target_property(_d3d8lib_options d3d8lib INTERFACE_LINK_OPTIONS)
+        list(REMOVE_ITEM _d3d8lib_options /SAFESEH:NO)
+        set_property(TARGET d3d8lib PROPERTY INTERFACE_LINK_OPTIONS ${_d3d8lib_options})
+    endif()
+endif()
+
 if(GGC_RENDER_BACKEND STREQUAL "bgfx")
     if(IS_VS6_BUILD)
         message(FATAL_ERROR "GGC_RENDER_BACKEND=bgfx requires a modern C++ toolchain. VC6 builds must use GGC_RENDER_BACKEND=dx8.")
