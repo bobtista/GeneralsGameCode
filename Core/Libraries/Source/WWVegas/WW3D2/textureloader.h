@@ -44,6 +44,7 @@ class StringClass;
 struct IDirect3DTexture8;
 class TextureLoadTaskClass;
 class TextureLoadTaskListClass;
+struct RenderTextureStaging;
 
 class TextureLoader
 {
@@ -255,14 +256,8 @@ class TextureLoadTaskClass : public TextureLoadTaskListNodeClass
 
 		void						Apply							(bool initialize);
 
-#if defined(GGC_RENDER_BACKEND_BGFX)
-		void						Allocate_CPU_Texture_Staging();
-		void						Commit_CPU_Texture_Staging(bool initialize);
-		void						Apply_CPU_Missing_Texture(bool initialize);
-
-		bool						UseCPUTextureSnapshotStaging;
-		std::vector<TextureBaseClass::TextureMipSnapshot> StagedCPUTextureMips;
-#endif
+		friend class Renderer;
+		RenderTextureStaging*	Staging;
 
 		TextureBaseClass*		Texture;
 		IDirect3DBaseTexture8*	D3DTexture;

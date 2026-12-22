@@ -29,3 +29,14 @@ bool BgfxBuildTextureMipsFromImage(const SurfaceClass::SurfaceImageData & surfac
 bool BgfxBuildBlankTextureMips(unsigned width, unsigned height, WW3DFormat format, MipCountType mip_level_count,
                                std::vector<TextureBaseClass::TextureMipSnapshot> & mips);
 void BgfxBuildMissingTextureMips(std::vector<TextureBaseClass::TextureMipSnapshot> & mips);
+
+struct RenderTextureStaging
+{
+    std::vector<TextureBaseClass::TextureMipSnapshot> Mips;
+};
+
+bool BgfxGetTextureStagingLayout(WW3DFormat format, unsigned int width, unsigned int height, unsigned int & pitch, unsigned int & rows);
+bool BgfxIsTextureStagingFormat(WW3DFormat format);
+unsigned int BgfxGetTextureStagingLevelCount(unsigned int width, unsigned int height, unsigned int requested);
+bool BgfxBuildTextureThumbnail(const StringClass & filename, const Vector3 & hsv_shift,
+                               std::vector<TextureBaseClass::TextureMipSnapshot> & mips);

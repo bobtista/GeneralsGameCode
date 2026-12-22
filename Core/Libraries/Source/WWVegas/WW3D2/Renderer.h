@@ -42,6 +42,7 @@ class Matrix4x4;
 class ShaderClass;
 class TextureBaseClass;
 class TextureClass;
+class TextureLoadTaskClass;
 class Vector3;
 class VertexBufferClass;
 class VertexMaterialClass;
@@ -189,6 +190,7 @@ public:
 
     static bool Supports_Texture_Format(WW3DFormat format);
     static bool Supports_DXTC();
+    static bool Supports_Cube_And_Volume_Textures();
     static bool Supports_Dot3();
     static bool Supports_Point_Sprites();
     static bool Supports_NPatches();
@@ -284,6 +286,14 @@ public:
     static void Create_Depth_Texture(ZTextureClass * texture);
     static void Create_Cube_Texture(CubeTextureClass * texture, bool render_target);
     static void Create_Volume_Texture(VolumeTextureClass * texture, unsigned int depth, bool render_target);
+    static void Load_Texture_Thumbnail(TextureBaseClass * texture);
+    static bool Begin_Texture_Load(TextureLoadTaskClass * task, unsigned int mip_level_count);
+    static bool Has_Texture_Load_Target(TextureLoadTaskClass * task);
+    static void Lock_Texture_Load(TextureLoadTaskClass * task);
+    static void Unlock_Texture_Load(TextureLoadTaskClass * task);
+    static void Apply_Texture_Load(TextureLoadTaskClass * task, bool initialize);
+    static void Load_Missing_Texture(TextureLoadTaskClass * task);
+    static void Release_Texture_Load(TextureLoadTaskClass * task);
 
     static void Set_Shader(const ShaderClass & shader);
     static void Set_Material(const VertexMaterialClass * material);
