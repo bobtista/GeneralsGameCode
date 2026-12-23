@@ -9415,6 +9415,38 @@ static bool IsCommandCenterEmblemTexture(TextureBaseClass *texture)
     return IsCommandCenterEmblemTextureName(name);
 }
 
+#if defined(GENONLINE)
+// GenOnline @performance bobtista 22/12/2026 The sort view draws with the projection frozen at the first sorted pass of the frame, or the current one when no pass ran yet.
+bool BgfxBackend::Get_Sorted_Reorder_Projection(Matrix4x4 & projection)
+{
+    if (g_views.overlay2DActive || g_views.renderToTexture || g_views.waterOverrideActive || g_views.waterOverlayActive
+        || g_views.effectOverlayActive || g_views.smudgeActive)
+    {
+        return false;
+    }
+    const float * proj = g_frame.sortProjCaptured ? g_frame.sortProj : g_frame.proj;
+    for (int r = 0; r < 4; ++r)
+    {
+        for (int c = 0; c < 4; ++c)
+        {
+            projection[r][c] = proj[c * 4 + r];
+        }
+    }
+    return true;
+}
+
+// GenOnline @performance bobtista 22/12/2026 Only particle nodes without a model route or normal displacement reach the sort view with their captured transform, and the live draw state can differ from the shader, so no node counts as additive.
+void BgfxBackend::Get_Sorted_Reorder_Node(unsigned int draw_flags, TextureBaseClass * texture, bool & screen_box, bool & additive)
+{
+    const unsigned int particleFlags = RB_SORTED_DRAW_POINT_GROUP | RB_SORTED_DRAW_STREAK;
+    const unsigned int localModelNames = kTexNameSnk0 | kTexNameSnk01 | kTexNameRotor | kTexNameCoplight | kTexNameEmblem | kTexNameLightbeam;
+    screen_box = (draw_flags & particleFlags) != 0
+        && (draw_flags & RB_SORTED_DRAW_MESH) == 0
+        && (GetTextureNameBits(texture) & localModelNames) == 0;
+    additive = false;
+}
+#endif
+
 static bool IsRevealRelevantTextureName(const char *name)
 {
     return ContainsCaseInsensitive(name, "exgrid")

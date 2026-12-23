@@ -2068,6 +2068,19 @@ void BGFX_RENDERER::End_Sorted_Batch_Pass()
     BgfxBackend::End_Sorted_Batch_Pass();
 }
 
+#if defined(GENONLINE)
+// GenOnline @performance bobtista 22/12/2026 Sorted triangle batching queries.
+bool BGFX_RENDERER::Get_Sorted_Reorder_Projection(Matrix4x4 & projection)
+{
+    return BgfxBackend::Get_Sorted_Reorder_Projection(projection);
+}
+
+void BGFX_RENDERER::Get_Sorted_Reorder_Node(const RenderSortedBatchState & state, bool & screen_box, bool & additive)
+{
+    BgfxBackend::Get_Sorted_Reorder_Node(state.draw_flags, state.textures[0], screen_box, additive);
+}
+#endif
+
 void BGFX_RENDERER::Set_Mesh_Render_Active(bool active)
 {
     BgfxBackend::Set_Mesh_Render_Active(active);

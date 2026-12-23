@@ -2646,6 +2646,21 @@ void DX8_RENDERER::End_Sorted_Batch_Pass()
 {
 }
 
+#if defined(GENONLINE)
+// GenOnline @performance bobtista 22/12/2026 D3D draws every sorted node with its captured view and world and the current projection.
+bool DX8_RENDERER::Get_Sorted_Reorder_Projection(Matrix4x4 & projection)
+{
+    Get_Transform(RenderTransform_Projection, projection);
+    return true;
+}
+
+void DX8_RENDERER::Get_Sorted_Reorder_Node(const RenderSortedBatchState & state, bool & screen_box, bool & additive)
+{
+    screen_box = true;
+    additive = true;
+}
+#endif
+
 void DX8_RENDERER::Set_Mesh_Render_Active(bool active)
 {
 }

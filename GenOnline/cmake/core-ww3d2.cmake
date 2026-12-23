@@ -46,3 +46,6 @@ if(EMSCRIPTEN)
     cmake_language(DEFER CALL target_compile_options corei_ww3d2 INTERFACE -sUSE_FREETYPE=1)
     cmake_language(DEFER CALL target_link_options corei_ww3d2 INTERFACE -sUSE_FREETYPE=1)
 endif()
+
+# The sorting pool batches its depth sorted triangles when GENONLINE_PARTICLE_BATCH is set.
+list(APPEND WW3D2_SRC GenOnlineSortedBatch.cpp GenOnlineSortedBatch.h)

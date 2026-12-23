@@ -46,6 +46,11 @@
 #include "d3d8.h"
 #include "statistics.h"
 #include <WWDebug/wwprofile.h>
+#if defined(GENONLINE)
+// GenOnline @performance bobtista 22/12/2026 Sorted triangle batching helper.
+#include "GenOnlineSortedBatch.h"
+#include <vector>
+#endif
 #include <Utility/cmath_adapter.h>
 #include <algorithm>
 #include <list>
@@ -455,6 +460,28 @@ static void Apply_Render_State(SortingNodeStruct* state)
 	Renderer::Apply_Sorted_Batch_State(state->render_backend_state);
 }
 
+#if defined(GENONLINE)
+// GenOnline @performance bobtista 22/12/2026 Two nodes share a batch class only when the draw loop below would merge them.
+static bool Same_Sorting_Node_State(unsigned node_a, unsigned node_b)
+{
+	const SortingNodeStruct* a = overlapping_nodes[node_a];
+	const SortingNodeStruct* b = overlapping_nodes[node_b];
+	if (a->sorting_state.material == nullptr || b->sorting_state.material == nullptr)
+	{
+		return false;
+	}
+	if (!Same_Render_State(a->sorting_state, b->sorting_state))
+	{
+		return false;
+	}
+	if (!Renderer::Sorted_Batch_Snapshots_Match(a->render_backend_state, b->render_backend_state))
+	{
+		return false;
+	}
+	return true;
+}
+#endif
+
 // ----------------------------------------------------------------------------
 
 void SortingRendererClass::Flush_Sorting_Pool()
@@ -473,6 +500,19 @@ void SortingRendererClass::Flush_Sorting_Pool()
 		vertexAllocCount = overlapping_vertex_count;
 	WWASSERT(DEFAULT_SORTING_VERTEX_COUNT == 1 || vertexAllocCount <= DEFAULT_SORTING_VERTEX_COUNT);
 	DynamicVBAccessClass dyn_vb_access(BUFFER_TYPE_DYNAMIC_DX8,dynamic_fvf_type,vertexAllocCount/*overlapping_vertex_count*/);
+#if defined(GENONLINE)
+	// GenOnline @performance bobtista 22/12/2026 Batching projects every pool vertex to the screen to find the triangles that can move.
+	bool genonline_batch = GenOnlineSortedBatch::Is_Enabled();
+	if (genonline_batch)
+	{
+		Matrix4x4 projection;
+		genonline_batch = Renderer::Get_Sorted_Reorder_Projection(projection);
+		if (genonline_batch)
+		{
+			GenOnlineSortedBatch::Begin(projection,overlapping_node_count,overlapping_vertex_count);
+		}
+	}
+#endif
 	{
 		DynamicVBAccessClass::WriteLockClass lock(&dyn_vb_access);
 		VertexFormatXYZNDUV2* dest_verts=(VertexFormatXYZNDUV2 *)lock.Get_Formatted_Vertex_Array();
@@ -497,6 +537,15 @@ void SortingRendererClass::Flush_Sorting_Pool()
 			dest_verts += state->vertex_count;
 
 			const Matrix4x4 mtx=To_Matrix4x4(state->sorting_state.view)*To_Matrix4x4(state->sorting_state.world);
+#if defined(GENONLINE)
+			if (genonline_batch)
+			{
+				bool screen_box;
+				bool additive;
+				Renderer::Get_Sorted_Reorder_Node(state->render_backend_state,screen_box,additive);
+				GenOnlineSortedBatch::Add_Node(node_id,src_verts,state->vertex_count,vertex_array_offset,mtx,state->sorting_state.shader,screen_box,additive);
+			}
+#endif
 
 			unsigned short* indices=nullptr;
 			SortingIndexBufferClass* index_buffer=static_cast<SortingIndexBufferClass*>(state->sorting_state.index_buffer);
@@ -559,6 +608,12 @@ void SortingRendererClass::Flush_Sorting_Pool()
 	}
 
 	Sort(tis, tis + overlapping_polygon_count);
+#if defined(GENONLINE)
+	if (genonline_batch)
+	{
+		GenOnlineSortedBatch::Classify_Nodes(Same_Sorting_Node_State);
+	}
+#endif
 
 	// TheSuperHackers @fix stephanmeesters 10/06/2026
 	// Split rendering into chunks to prevent a crash when exceeding the 16-bit index buffer limit.
@@ -572,6 +627,24 @@ void SortingRendererClass::Flush_Sorting_Pool()
 			chunkCount = MAX_INDEX_CHUNK / 3;
 		}
 		const unsigned chunkEnd = chunkOffset + chunkCount;
+#if defined(GENONLINE)
+		// GenOnline @performance bobtista 22/12/2026 Reorders the chunk so the draw loop below finds longer runs of one render state.
+		if (genonline_batch)
+		{
+			static std::vector<TempIndexStruct> genonline_chunk;
+			genonline_chunk.assign(tis + chunkOffset, tis + chunkEnd);
+			for (unsigned a=0;a<chunkCount;++a)
+			{
+				const TempIndexStruct& t=genonline_chunk[a];
+				GenOnlineSortedBatch::Add_Triangle(t.tri.i,t.tri.j,t.tri.k,t.idx);
+			}
+			const unsigned* order=GenOnlineSortedBatch::Build_Order();
+			for (unsigned a=0;a<chunkCount;++a)
+			{
+				tis[chunkOffset + a]=genonline_chunk[order[a]];
+			}
+		}
+#endif
 
 		DynamicIBAccessClass dyn_ib_access(BUFFER_TYPE_DYNAMIC_DX8,chunkCount*3);
 		{
