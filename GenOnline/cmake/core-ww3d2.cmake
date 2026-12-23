@@ -13,6 +13,16 @@ if(NOT GGC_HAS_D3D8)
     list(REMOVE_ITEM WW3D2_SRC Backend/DX8Backend.cpp)
 endif()
 
+# Every backend except dx8 translates the fixed function state through these API neutral sources.
+if(NOT GGC_RENDER_BACKEND STREQUAL "dx8")
+    list(APPEND WW3D2_SRC
+        FixedFunctionState.cpp
+        FixedFunctionState.h
+        Backend/FixedFunctionTranslation.h
+        Backend/FixedFunctionTranslation.cpp
+    )
+endif()
+
 if(GGC_HAS_BGFX)
     include(${CMAKE_CURRENT_LIST_DIR}/core-ww3d2-bgfx.cmake)
 endif()
