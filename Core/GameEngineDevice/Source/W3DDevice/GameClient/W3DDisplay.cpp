@@ -1304,6 +1304,9 @@ void W3DDisplay::init()
 #endif
 			throw ERROR_INVALID_D3D;	//failed to initialize.  User probably doesn't have DX 8.1
 
+#if defined(GGC_RENDER_MULTI_BACKEND)
+genOnlineRenderSetup:
+#endif
 		WW3D::Set_Prelit_Mode( WW3D::PRELIT_MODE_LIGHTMAP_MULTI_PASS );
 		WW3D::Set_Collision_Box_Display_Mask(0x00);	///<set to 0xff to make collision boxes visible
 		WW3D::Enable_Static_Sort_Lists(true);
@@ -1471,6 +1474,12 @@ void W3DDisplay::init()
 				getBitDepth(),
 				getWindowed(),
 				true );
+#if defined(GGC_RENDER_MULTI_BACKEND)
+			if (renderDeviceError != WW3D_ERROR_OK && GenOnlineServicesManager::Settings.Render_RunningBackend() == GenOnlineRenderBackend::Bgfx)
+			{
+				break;
+			}
+#endif
 
 			// TheSuperHackers @info Update the MSAA mode that was set as some GPU's may not support certain levels
 			// Texture filtering must also be updated after render device initialization
@@ -1488,6 +1497,22 @@ void W3DDisplay::init()
 		}
 		while (attempt < 3 && renderDeviceError != WW3D_ERROR_OK);
 
+#if defined(GGC_RENDER_MULTI_BACKEND)
+		// GenOnline @fix bobtista 23/12/2026 A bgfx device that fails to start shuts WW3D down and runs the display setup again with D3D9Ex.
+		if (renderDeviceError != WW3D_ERROR_OK && GenOnlineServicesManager::Settings.Render_RunningBackend() == GenOnlineRenderBackend::Bgfx)
+		{
+			m_2DRender->Reset();
+			delete m_2DRender;
+			m_2DRender = nullptr;
+			WW3D::Shutdown();
+			if (!genOnlineRetryRenderWithD3D9Ex())
+			{
+				WWMath::Shutdown();
+				throw ERROR_INVALID_D3D;
+			}
+			goto genOnlineRenderSetup;
+		}
+#endif
 		if (renderDeviceError != WW3D_ERROR_OK)
 		{
 #else

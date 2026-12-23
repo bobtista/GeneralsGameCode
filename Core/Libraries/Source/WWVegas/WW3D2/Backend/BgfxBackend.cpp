@@ -5758,6 +5758,13 @@ bool BgfxBackend::Set_Render_Device(int dev, int width, int height, int bits, in
         // subsystem _Init() calls allocate static buffers captured into the bgfx caches, so the
         // backend must be live first (see the original Do_Onetime_Device_Dependent_Inits note).
         Initialize(g_device.window, g_device.width, g_device.height);
+#if defined(GGC_RENDER_MULTI_BACKEND)
+        // GenOnline @fix bobtista 23/12/2026 A bgfx device that fails to start fails the call, so the multi build can retry with D3D9Ex.
+        if (!g_device.initialized)
+        {
+            return false;
+        }
+#endif
         WW3DDeviceInit::Init_Subsystems();
         m_deviceCreated = true;
     }
