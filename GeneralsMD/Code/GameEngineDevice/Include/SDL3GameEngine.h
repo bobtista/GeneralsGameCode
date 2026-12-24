@@ -62,6 +62,7 @@ private:
 	int m_followedWidth; ///< the last window size the macOS main menu saw, which it applies once it settles
 	int m_followedHeight;
 	Uint64 m_followedSinceTicks;
+	float m_minimumSizeDensity; ///< the pixel density the window minimum was set for
 };
 
 #endif

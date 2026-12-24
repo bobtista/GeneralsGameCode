@@ -628,13 +628,13 @@ extern SDL_Window *TheSDL3Window;
 Bool TheGameFollowsWindowSize = FALSE;
 #endif
 
-// Sizes a window in game resolution units. On Linux the window has SDL_WINDOW_HIGH_PIXEL_DENSITY, so on a scaled
+// Sizes a window in game resolution units. On Linux and macOS the window has SDL_WINDOW_HIGH_PIXEL_DENSITY, so on a scaled
 // desktop the game resolution is the window size in pixels and SDL takes the size in points: divide by the density.
 // Elsewhere everything stays in points. SDL rounds, so read the real size back with GetGameWindowSize.
 static void SetGameWindowSize(int pixelW, int pixelH)
 {
 	float density = 1.0f;
-#if defined(__linux__)
+#if defined(__linux__) || defined(__APPLE__)
 	const float windowDensity = SDL_GetWindowPixelDensity(TheSDL3Window);
 	if (windowDensity > 0.0f)
 	{
@@ -646,7 +646,7 @@ static void SetGameWindowSize(int pixelW, int pixelH)
 
 static void GetGameWindowSize(int *w, int *h)
 {
-#if defined(__linux__)
+#if defined(__linux__) || defined(__APPLE__)
 	SDL_GetWindowSizeInPixels(TheSDL3Window, w, h);
 #else
 	SDL_GetWindowSize(TheSDL3Window, w, h);
@@ -664,7 +664,7 @@ static void LogGameWindow(const char *what, int gameW, int gameH)
 		(SDL_GetWindowFlags(TheSDL3Window) & SDL_WINDOW_FULLSCREEN) != 0 ? 1 : 0);
 }
 
-// The desktop size in game resolution units (pixels on Linux, points elsewhere).
+// The desktop size in game resolution units (pixels on Linux and macOS, points elsewhere).
 static bool GetGameDesktopSize(int *w, int *h)
 {
 	const SDL_DisplayMode *desktop = SDL_GetDesktopDisplayMode(SDL_GetDisplayForWindow(TheSDL3Window));
@@ -673,7 +673,7 @@ static bool GetGameDesktopSize(int *w, int *h)
 		return false;
 	}
 	float density = 1.0f;
-#if defined(__linux__)
+#if defined(__linux__) || defined(__APPLE__)
 	density = desktop->pixel_density > 0.0f ? desktop->pixel_density : 1.0f;
 #endif
 	*w = (int)std::lround(desktop->w * density);
@@ -689,7 +689,7 @@ static void SetGameFullscreenMode(int &xres, int &yres)
 	const SDL_DisplayID display = SDL_GetDisplayForWindow(TheSDL3Window);
 	SDL_DisplayMode mode;
 	bool isDesktopSize = false;
-#if defined(__linux__)
+#if defined(__linux__) || defined(__APPLE__)
 	// The native size in pixels is the desktop itself; a mode search would match it in points. The other
 	// modes report a density of 1 (Wayland emulates them), so they are searched with the size as it is.
 	int desktopW = 0;
@@ -702,6 +702,14 @@ static void SetGameFullscreenMode(int &xres, int &yres)
 	}
 	else if (SDL_GetClosestFullscreenDisplayMode(display, xres, yres, 0.0f, false, &mode))
 	{
+#if defined(__APPLE__)
+		// GenOnline @bugfix bobtista 22/12/2026 A display mode switch during the exit from a fullscreen Space leaves the window smaller than the display, so the window leaves the Space first.
+		if ((SDL_GetWindowFlags(TheSDL3Window) & SDL_WINDOW_FULLSCREEN) != 0 && SDL_GetWindowFullscreenMode(TheSDL3Window) == nullptr)
+		{
+			SDL_SetWindowFullscreen(TheSDL3Window, false);
+			SDL_SyncWindow(TheSDL3Window);
+		}
+#endif
 		SDL_SetWindowFullscreenMode(TheSDL3Window, &mode);
 		xres = (int)std::lround(mode.w * mode.pixel_density);
 		yres = (int)std::lround(mode.h * mode.pixel_density);
@@ -922,7 +930,7 @@ Bool W3DDisplay::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt
 			SDL_SetWindowFullscreen(TheSDL3Window, false);
 			SetGameWindowSize((int)xres, (int)yres);
 			SDL_SyncWindow(TheSDL3Window);
-#if defined(__linux__)
+#if defined(__linux__) || defined(__APPLE__)
 			// the pixel size after rounding through points is the size bgfx renders, so the game uses it
 			int realW = 0;
 			int realH = 0;
@@ -954,7 +962,7 @@ Bool W3DDisplay::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt
 #endif
 			{
 				SetGameFullscreenMode(modeW, modeH);
-#if defined(__linux__)
+#if defined(__linux__) || defined(__APPLE__)
 				// the size of the mode SDL switches to is the size bgfx renders, so the game uses it
 				xres = (UnsignedInt)modeW;
 				yres = (UnsignedInt)modeH;
@@ -1438,11 +1446,11 @@ genOnlineRenderSetup:
 					SDL_SetWindowPosition(TheSDL3Window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 					SDL_SyncWindow(TheSDL3Window);
 				}
-#if !defined(__linux__)
+#if !defined(__linux__) && !defined(__APPLE__)
 				else
 #endif
 				{
-#if defined(__linux__)
+#if defined(__linux__) || defined(__APPLE__)
 					// Fullscreen starts at the desktop size; switch to the saved resolution when it is another one,
 					// or the choice from the options never survives a restart.
 					int startW = 0, startH = 0;
@@ -1452,6 +1460,15 @@ genOnlineRenderSetup:
 #if defined(GENONLINE)
 					// GenOnline @bugfix bobtista 13/12/2026 Borderless stays at the desktop size it starts at.
 					keepDesktop = GenOnlineServicesManager::Settings.Render_UseBorderless();
+#endif
+#if defined(__APPLE__)
+					// GenOnline @feature bobtista 22/12/2026 The desktop size needs no switch, and the fullscreen window is smaller than it on a display with a camera housing.
+					int desktopW = 0;
+					int desktopH = 0;
+					if (GetGameDesktopSize(&desktopW, &desktopH) && desktopW == (int)getWidth() && desktopH == (int)getHeight())
+					{
+						keepDesktop = true;
+					}
 #endif
 					if (!TheGlobalData->m_windowed && !keepDesktop && getWidth() > 0 && getHeight() > 0
 						&& ((int)getWidth() != startW || (int)getHeight() != startH))

@@ -12,6 +12,7 @@
 
 #if defined(SAGE_USE_SDL3)
 
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -110,7 +111,8 @@ SDL3GameEngine::SDL3GameEngine() :
 	m_layoutsNeedRebuild(false),
 	m_followedWidth(0),
 	m_followedHeight(0),
-	m_followedSinceTicks(0)
+	m_followedSinceTicks(0),
+	m_minimumSizeDensity(0.0f)
 {
 }
 
@@ -258,15 +260,29 @@ void SDL3GameEngine::followWindowSizeWhenIdle()
 		return;
 	}
 
+	// GenOnline @bugfix bobtista 22/12/2026 Exclusive fullscreen keeps the resolution the player chose.
+	if ((SDL_GetWindowFlags(m_sdlWindow) & SDL_WINDOW_FULLSCREEN) != 0 && SDL_GetWindowFullscreenMode(m_sdlWindow) != nullptr)
+	{
+		return;
+	}
+
 	WindowLayout *screen = TheShell->top();
 	if (screen == nullptr || screen->getFilename().compareNoCase("Menus/MainMenu.wnd") != 0)
 	{
 		return;
 	}
 
+	// GenOnline @feature bobtista 22/12/2026 A display with another pixel density needs another minimum in points for the same game resolution.
+	const float density = SDL_GetWindowPixelDensity(m_sdlWindow);
+	if (density > 0.0f && density != m_minimumSizeDensity)
+	{
+		m_minimumSizeDensity = density;
+		SDL_SetWindowMinimumSize(m_sdlWindow, (int)std::ceil(DEFAULT_DISPLAY_WIDTH / density), (int)std::ceil(DEFAULT_DISPLAY_HEIGHT / density));
+	}
+
 	int width = 0;
 	int height = 0;
-	SDL_GetWindowSize(m_sdlWindow, &width, &height);
+	SDL_GetWindowSizeInPixels(m_sdlWindow, &width, &height);
 	if (width <= 0 || height <= 0 || (width == (Int)TheDisplay->getWidth() && height == (Int)TheDisplay->getHeight()))
 	{
 		m_followedWidth = 0;

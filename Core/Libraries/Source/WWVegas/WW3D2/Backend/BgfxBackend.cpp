@@ -2462,8 +2462,8 @@ static bool GetBackendWindowSize(void *window, int &width, int &height)
     if (window != nullptr)
     {
         SDL_Window *sdlWindow = static_cast<SDL_Window *>(window);
-#if defined(__linux__)
-        // The Linux window has SDL_WINDOW_HIGH_PIXEL_DENSITY, so the swapchain is the window size in pixels.
+#if defined(__linux__) || defined(__APPLE__)
+        // The Linux and macOS window has SDL_WINDOW_HIGH_PIXEL_DENSITY, so the swapchain is the window size in pixels.
         SDL_GetWindowSizeInPixels(sdlWindow, &width, &height);
 #else
         SDL_GetWindowSize(sdlWindow, &width, &height);
