@@ -831,6 +831,17 @@ static void showInitialMainMenu()
 	notShown = FALSE;
 }
 
+// GenOnline @bugfix bobtista 24/12/2026 A rebuild of the shell layouts hides the main menu again, and the menu shows only once per run, so the menu that was up shows again at once.
+void MainMenuShowAgainAfterLayoutRebuild()
+{
+	if (notShown || parentMainMenu == nullptr)
+	{
+		return;
+	}
+	justEntered = FALSE;
+	showInitialMainMenu();
+}
+
 #endif
 //-------------------------------------------------------------------------------------------------
 /** Main menu update method */

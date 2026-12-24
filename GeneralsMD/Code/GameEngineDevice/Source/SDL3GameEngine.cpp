@@ -251,6 +251,10 @@ void SDL3GameEngine::rebuildLayoutsWhenIdle()
 	}
 }
 #elif defined(__APPLE__)
+#if defined(GENONLINE)
+void MainMenuShowAgainAfterLayoutRebuild();
+#endif
+
 // GenOnline @bugfix bobtista 22/12/2026 The game resolution follows a resized macOS window only on the main menu, because the rebuild runs the shutdown of every open screen and a match cannot rebuild its control bar.
 void SDL3GameEngine::followWindowSizeWhenIdle()
 {
@@ -326,6 +330,9 @@ void SDL3GameEngine::followWindowSizeWhenIdle()
 		TheMouse->onResolutionChanged();
 	}
 	TheShell->recreateWindowLayouts();
+#if defined(GENONLINE)
+	MainMenuShowAgainAfterLayoutRebuild();
+#endif
 	if (TheInGameUI != nullptr)
 	{
 		TheInGameUI->recreateControlBar();
