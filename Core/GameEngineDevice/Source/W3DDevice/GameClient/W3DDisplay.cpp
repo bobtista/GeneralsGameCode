@@ -622,6 +622,11 @@ struct OptionsResolution { int w; int h; };
 
 extern SDL_Window *TheSDL3Window;
 
+#if defined(__APPLE__)
+// GenOnline @bugfix bobtista 23/12/2026 Set by the main menu while it follows a resized window, so a mode change from the options always applies.
+Bool TheGameFollowsWindowSize = FALSE;
+#endif
+
 // Sizes a window in game resolution units. On Linux the window has SDL_WINDOW_HIGH_PIXEL_DENSITY, so on a scaled
 // desktop the game resolution is the window size in pixels and SDL takes the size in points: divide by the density.
 // Elsewhere everything stays in points. SDL rounds, so read the real size back with GetGameWindowSize.
@@ -910,7 +915,7 @@ Bool W3DDisplay::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt
 		int currentW = 0;
 		int currentH = 0;
 		GetGameWindowSize(&currentW, &currentH);
-		const bool keepWindow = currentW == (int)xres && currentH == (int)yres;
+		const bool keepWindow = TheGameFollowsWindowSize && currentW == (int)xres && currentH == (int)yres;
 #else
 		const bool keepWindow = false;
 #endif

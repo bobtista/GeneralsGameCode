@@ -290,7 +290,11 @@ void SDL3GameEngine::followWindowSizeWhenIdle()
 	}
 
 	m_followedSinceTicks = now;
-	if (!TheDisplay->setDisplayMode(width, height, TheDisplay->getBitDepth(), TheDisplay->getWindowed()))
+	extern Bool TheGameFollowsWindowSize;
+	TheGameFollowsWindowSize = TRUE;
+	const Bool applied = TheDisplay->setDisplayMode(width, height, TheDisplay->getBitDepth(), TheDisplay->getWindowed());
+	TheGameFollowsWindowSize = FALSE;
+	if (!applied)
 	{
 		return;
 	}
