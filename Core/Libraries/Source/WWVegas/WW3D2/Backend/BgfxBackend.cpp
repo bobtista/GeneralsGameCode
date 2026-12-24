@@ -24,6 +24,8 @@
 #include "Backend/BgfxBackend.h"
 
 #include "BgfxRenderProfile.h"
+#include "GenOnlineDrawStats.h"
+#include "Backend/BgfxDrawStats.h"
 #include "DrawCallLog.h"
 #include "RenderDocTrigger.h"
 #include "RenderStateDefs.h"
@@ -2107,6 +2109,272 @@ const float kSsaoDefaultRadius           = 1.0f;
 const float kSsaoDefaultIntensity        = 1.0f;
 const float kSsaoDefaultBias             = 0.025f;
 
+// GenOnline @performance bobtista 21/12/2026 The frame timing CSV of diagnostic builds counts draws per category.
+#if defined(GGC_DIAGNOSTIC_TOOLS)
+enum BgfxDrawStatsCategory
+{
+    DRAW_STATS_TERRAIN,
+    DRAW_STATS_WATER,
+    DRAW_STATS_DECALS,
+    DRAW_STATS_UNITS,
+    DRAW_STATS_PARTICLES,
+    DRAW_STATS_SHADOW,
+    DRAW_STATS_DEPTH,
+    DRAW_STATS_RTT,
+    DRAW_STATS_UI,
+    DRAW_STATS_POST,
+    DRAW_STATS_OTHER,
+    DRAW_STATS_DISCARDED,
+    DRAW_STATS_CATEGORY_COUNT
+};
+
+static const char * const kDrawStatsCategoryNames[DRAW_STATS_CATEGORY_COUNT] =
+{
+    "terrain", "water", "decals", "units", "particles", "shadow", "depth", "rtt", "ui", "post", "other", "discarded"
+};
+
+const int kDrawStatsMaxViews = 256;
+const int kDrawStatsMaxStages = 16;
+
+struct BgfxDrawStatsCounters
+{
+    uint32_t submits;
+    uint32_t stateChanges;
+    uint32_t programChanges;
+    uint32_t textureChanges;
+    uint32_t uniforms;
+    uint64_t uploadBytes;
+};
+
+struct BgfxDrawStatsBinding
+{
+    uint16_t handle;
+    uint32_t flags;
+
+    bool operator!=(const BgfxDrawStatsBinding & other) const
+    {
+        return handle != other.handle || (handle != bgfx::kInvalidHandle && flags != other.flags);
+    }
+};
+
+const BgfxDrawStatsBinding kDrawStatsUnbound = { bgfx::kInvalidHandle, 0 };
+
+// bgfx resets its cached state and bindings at every view change, so the first submit of each view counts as a change.
+// The counts follow submission order, so the views bgfx sorts (scene depth, sun shadow map) give an upper bound.
+struct BgfxDrawStatsView
+{
+    bool used;
+    uint64_t state;
+    uint16_t program;
+    BgfxDrawStatsBinding textures[kDrawStatsMaxStages];
+};
+
+struct BgfxDrawStatsState
+{
+    GenOnlineDrawStats::Context context = GenOnlineDrawStats::Context_None;
+    uint64_t pendingState = BGFX_STATE_DEFAULT;
+    BgfxDrawStatsBinding pendingTextures[kDrawStatsMaxStages] = {};
+    uint32_t pendingUniforms = 0;
+    uint64_t pendingUploadBytes = 0;
+    BgfxDrawStatsView views[kDrawStatsMaxViews] = {};
+    BgfxDrawStatsCounters counters[DRAW_STATS_CATEGORY_COUNT] = {};
+};
+static BgfxDrawStatsState g_drawStats;
+
+static void ClearDrawStatsBindings(BgfxDrawStatsBinding * bindings)
+{
+    for (int stage = 0; stage < kDrawStatsMaxStages; ++stage)
+    {
+        bindings[stage] = kDrawStatsUnbound;
+    }
+}
+
+// Pending uniforms and uploads carry over to the first submit of the next frame, as that draw consumes them.
+static void ResetDrawStats(bool active)
+{
+    const bool activating = active && !BgfxDrawStats::g_active;
+    BgfxDrawStats::g_active = active;
+    if (!active)
+    {
+        return;
+    }
+    if (activating)
+    {
+        g_drawStats.pendingUniforms = 0;
+        g_drawStats.pendingUploadBytes = 0;
+    }
+    g_drawStats.pendingState = BGFX_STATE_DEFAULT;
+    ClearDrawStatsBindings(g_drawStats.pendingTextures);
+    for (BgfxDrawStatsView & view : g_drawStats.views)
+    {
+        view.used = false;
+        ClearDrawStatsBindings(view.textures);
+    }
+    std::memset(g_drawStats.counters, 0, sizeof(g_drawStats.counters));
+}
+
+static BgfxDrawStatsCategory ClassifyEngineViewDraw()
+{
+    if (g_views.inSortFlush)
+    {
+        if ((g_views.sortedBatchDrawFlags & (RB_SORTED_DRAW_POINT_GROUP | RB_SORTED_DRAW_STREAK)) != 0)
+        {
+            return DRAW_STATS_PARTICLES;
+        }
+        if ((g_views.sortedBatchDrawFlags & RB_SORTED_DRAW_MESH) != 0)
+        {
+            return DRAW_STATS_UNITS;
+        }
+        return DRAW_STATS_OTHER;
+    }
+    switch (g_views.projectedDecalMode)
+    {
+        case RB_PROJECTED_DECAL_BLOB_SHADOW:
+        case RB_PROJECTED_DECAL_MULTIPLY:
+            return DRAW_STATS_SHADOW;
+        case RB_PROJECTED_DECAL_ADDITIVE:
+        case RB_PROJECTED_DECAL_ALPHA:
+            return DRAW_STATS_DECALS;
+        default:
+            break;
+    }
+    if (g_views.pointGroupRenderActive || g_views.streakRenderActive)
+    {
+        return DRAW_STATS_PARTICLES;
+    }
+    switch (g_drawStats.context)
+    {
+        case GenOnlineDrawStats::Context_Terrain:
+            return DRAW_STATS_TERRAIN;
+        case GenOnlineDrawStats::Context_Water:
+            return DRAW_STATS_WATER;
+        case GenOnlineDrawStats::Context_Decals:
+            return DRAW_STATS_DECALS;
+        case GenOnlineDrawStats::Context_Units:
+            return DRAW_STATS_UNITS;
+        default:
+            break;
+    }
+    if (g_views.shroudTexturePassActive)
+    {
+        return DRAW_STATS_TERRAIN;
+    }
+    if (g_views.treeShaderActive)
+    {
+        return DRAW_STATS_UNITS;
+    }
+    return DRAW_STATS_OTHER;
+}
+
+static BgfxDrawStatsCategory ClassifyDrawStatsSubmit(bgfx::ViewId view, bgfx::ProgramHandle program)
+{
+    if (program.idx == g_device.shadowVolumeProgram.idx || program.idx == g_device.shadowApplyProgram.idx)
+    {
+        return DRAW_STATS_SHADOW;
+    }
+    switch (view)
+    {
+        case kBgfxEngineView:
+        case kBgfxEngineSortView:
+            return ClassifyEngineViewDraw();
+        case kBgfxRTTView:
+            return DRAW_STATS_RTT;
+        case kBgfxWaterView:
+            return DRAW_STATS_WATER;
+        case kBgfxEffectOverlayView:
+        case kBgfxSmudgeView:
+            return DRAW_STATS_PARTICLES;
+        case kBgfxShadowVolumeView:
+        case kBgfxShadowApplyView:
+        case kBgfxShadowMapView:
+        case kBgfxPointShadowView:
+        case kBgfxPointShadow2View:
+            return DRAW_STATS_SHADOW;
+        case kBgfxShroudOverlayView:
+            return DRAW_STATS_TERRAIN;
+        case kBgfxSceneDepthView:
+            return DRAW_STATS_DEPTH;
+        case kBgfxUIView:
+            return DRAW_STATS_UI;
+        case kBgfxDebugView:
+        case kBgfxSceneCompositeView:
+        case kBgfxSmudgeCopyView:
+        case kBgfxBloomBrightView:
+        case kBgfxBloomBlurHView:
+        case kBgfxBloomBlurVView:
+        case kBgfxSsaoView:
+        case kBgfxSsaoBlurHView:
+        case kBgfxSsaoBlurVView:
+        case kBgfxPointShadowVizView:
+        case kBgfxGammaView:
+            return DRAW_STATS_POST;
+        default:
+            return DRAW_STATS_OTHER;
+    }
+}
+
+static void TakeDrawStatsPendingWork(BgfxDrawStatsCounters & counters)
+{
+    counters.uniforms += g_drawStats.pendingUniforms;
+    counters.uploadBytes += g_drawStats.pendingUploadBytes;
+    g_drawStats.pendingUniforms = 0;
+    g_drawStats.pendingUploadBytes = 0;
+}
+
+static void DiscardDrawStatsPending(uint8_t flags)
+{
+    if ((flags & BGFX_DISCARD_STATE) != 0)
+    {
+        g_drawStats.pendingState = BGFX_STATE_DEFAULT;
+    }
+    if ((flags & BGFX_DISCARD_BINDINGS) != 0)
+    {
+        ClearDrawStatsBindings(g_drawStats.pendingTextures);
+    }
+}
+
+static void WriteDrawStatsCsvHeader(FILE * f)
+{
+    static const char * const kCounterNames[] =
+    {
+        "submits", "state_changes", "program_changes", "texture_changes", "uniforms", "upload_bytes"
+    };
+    for (int category = 0; category <= DRAW_STATS_CATEGORY_COUNT; ++category)
+    {
+        const char * name = category < DRAW_STATS_CATEGORY_COUNT ? kDrawStatsCategoryNames[category] : "total";
+        for (const char * counter : kCounterNames)
+        {
+            std::fprintf(f, ",ds_%s_%s", name, counter);
+        }
+    }
+}
+
+// The discarded submits column counts bgfx::discard calls, so the total leaves it out.
+static void WriteDrawStatsCsvRow(FILE * f)
+{
+    BgfxDrawStatsCounters total = {};
+    for (int category = 0; category <= DRAW_STATS_CATEGORY_COUNT; ++category)
+    {
+        const BgfxDrawStatsCounters & c = category < DRAW_STATS_CATEGORY_COUNT ? g_drawStats.counters[category] : total;
+        std::fprintf(f, ",%u,%u,%u,%u,%u,%llu",
+                     c.submits, c.stateChanges, c.programChanges, c.textureChanges, c.uniforms,
+                     static_cast<unsigned long long>(c.uploadBytes));
+        if (category < DRAW_STATS_CATEGORY_COUNT)
+        {
+            if (category != DRAW_STATS_DISCARDED)
+            {
+                total.submits += c.submits;
+            }
+            total.stateChanges += c.stateChanges;
+            total.programChanges += c.programChanges;
+            total.textureChanges += c.textureChanges;
+            total.uniforms += c.uniforms;
+            total.uploadBytes += c.uploadBytes;
+        }
+    }
+}
+#endif
+
 static bool BgfxProbeFlag(const char *name)
 {
     static const bool s_nullSubmit = GgcFlags::Enabled(GgcFlag_ProbeNullSubmit);
@@ -3288,7 +3556,7 @@ static void SetFullscreenPassFlip(bool flip, float texelX = 0.0f, float texelY =
     if (!bgfx::isValid(g_uniforms.uPostTexelSize))
         return;
     const float texel[4] = { texelX, texelY, flip ? 1.0f : 0.0f, 0.0f };
-    bgfx::setUniform(g_uniforms.uPostTexelSize, texel);
+    bgfxc::setUniform(g_uniforms.uPostTexelSize, texel);
 }
 
 static bool RenderTargetOriginIsBottomLeft()
@@ -3330,12 +3598,12 @@ static void SubmitPointShadowViz()
     bgfx::setViewClear(kBgfxPointShadowVizView, BGFX_CLEAR_NONE, 0, 1.0f, 0);
     bgfx::setViewRect(kBgfxPointShadowVizView, x, y, w, h);
     bgfx::setViewTransform(kBgfxPointShadowVizView, identity, identity);
-    bgfx::setTexture(0, g_uniforms.sTex0, g_device.pointShadowTex,
+    bgfxc::setTexture(0, g_uniforms.sTex0, g_device.pointShadowTex,
                      BGFX_SAMPLER_POINT | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
     SetFullscreenPassFlip(RenderTargetOriginIsBottomLeft());
     bgfx::setVertexBuffer(0, g_device.fullscreenClearVB);
-    bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_DEPTH_TEST_ALWAYS);
-    bgfx::submit(kBgfxPointShadowVizView, g_device.copyProgram);
+    bgfxc::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_DEPTH_TEST_ALWAYS);
+    bgfxc::submit(kBgfxPointShadowVizView, g_device.copyProgram);
 }
 
 // TheSuperHackers @refactor bobtista 16/04/2026 No aspect correction needed:
@@ -3887,36 +4155,36 @@ static void SubmitSSAO()
     bgfx::setViewTransform(kBgfxSsaoView, identity, identity);
     bgfx::setViewRect(kBgfxSsaoView, 0, 0, w, h);
     bgfx::setViewClear(kBgfxSsaoView, BGFX_CLEAR_NONE, 0, 1.0f, 0);
-    bgfx::setTexture(1, g_uniforms.sSceneDepth, g_device.sceneReadableDepth, sampleFlags);
-    bgfx::setUniform(g_uniforms.uSsaoInvProj, invProj);
-    bgfx::setUniform(g_uniforms.uSsaoProj, g_frame.cameraProj);
-    bgfx::setUniform(g_uniforms.uSsaoParams, ssaoParams);
+    bgfxc::setTexture(1, g_uniforms.sSceneDepth, g_device.sceneReadableDepth, sampleFlags);
+    bgfxc::setUniform(g_uniforms.uSsaoInvProj, invProj);
+    bgfxc::setUniform(g_uniforms.uSsaoProj, g_frame.cameraProj);
+    bgfxc::setUniform(g_uniforms.uSsaoParams, ssaoParams);
     SetFullscreenPassFlip(false, 1.0f / static_cast<float>(w), 1.0f / static_cast<float>(h));
     bgfx::setVertexBuffer(0, g_device.fullscreenClearVB);
-    bgfx::setState(fullscreenState);
-    bgfx::submit(kBgfxSsaoView, g_device.ssaoProgram);
+    bgfxc::setState(fullscreenState);
+    bgfxc::submit(kBgfxSsaoView, g_device.ssaoProgram);
 
     const float dirH[4] = { 1.0f / static_cast<float>(w), 0.0f, 0.0f, 0.0f };
     bgfx::setViewTransform(kBgfxSsaoBlurHView, identity, identity);
     bgfx::setViewRect(kBgfxSsaoBlurHView, 0, 0, w, h);
     bgfx::setViewClear(kBgfxSsaoBlurHView, BGFX_CLEAR_NONE, 0, 1.0f, 0);
-    bgfx::setTexture(0, g_uniforms.sTex0, g_device.ssaoTex, sampleFlags);
-    bgfx::setUniform(g_uniforms.uBloomBlurDir, dirH);
+    bgfxc::setTexture(0, g_uniforms.sTex0, g_device.ssaoTex, sampleFlags);
+    bgfxc::setUniform(g_uniforms.uBloomBlurDir, dirH);
     SetFullscreenPassFlip(false);
     bgfx::setVertexBuffer(0, g_device.fullscreenClearVB);
-    bgfx::setState(fullscreenState);
-    bgfx::submit(kBgfxSsaoBlurHView, g_device.bloomBlurProgram);
+    bgfxc::setState(fullscreenState);
+    bgfxc::submit(kBgfxSsaoBlurHView, g_device.bloomBlurProgram);
 
     const float dirV[4] = { 0.0f, 1.0f / static_cast<float>(h), 0.0f, 0.0f };
     bgfx::setViewTransform(kBgfxSsaoBlurVView, identity, identity);
     bgfx::setViewRect(kBgfxSsaoBlurVView, 0, 0, w, h);
     bgfx::setViewClear(kBgfxSsaoBlurVView, BGFX_CLEAR_NONE, 0, 1.0f, 0);
-    bgfx::setTexture(0, g_uniforms.sTex0, g_device.ssaoBlurTex, sampleFlags);
-    bgfx::setUniform(g_uniforms.uBloomBlurDir, dirV);
+    bgfxc::setTexture(0, g_uniforms.sTex0, g_device.ssaoBlurTex, sampleFlags);
+    bgfxc::setUniform(g_uniforms.uBloomBlurDir, dirV);
     SetFullscreenPassFlip(false);
     bgfx::setVertexBuffer(0, g_device.fullscreenClearVB);
-    bgfx::setState(fullscreenState);
-    bgfx::submit(kBgfxSsaoBlurVView, g_device.bloomBlurProgram);
+    bgfxc::setState(fullscreenState);
+    bgfxc::submit(kBgfxSsaoBlurVView, g_device.bloomBlurProgram);
 }
 
 // TheSuperHackers @feature bobtista 15/06/2026 Bloom passes: extract highlights
@@ -3955,34 +4223,34 @@ static void SubmitBloom(const float * bloomParams)
     bgfx::setViewTransform(kBgfxBloomBrightView, identity, identity);
     bgfx::setViewRect(kBgfxBloomBrightView, 0, 0, bw, bh);
     bgfx::setViewClear(kBgfxBloomBrightView, BGFX_CLEAR_NONE, 0, 1.0f, 0);
-    bgfx::setTexture(0, g_uniforms.sTex0, g_device.sceneColor, sampleFlags);
-    bgfx::setUniform(g_uniforms.uBloomParams, bloomUniform);
+    bgfxc::setTexture(0, g_uniforms.sTex0, g_device.sceneColor, sampleFlags);
+    bgfxc::setUniform(g_uniforms.uBloomParams, bloomUniform);
     SetFullscreenPassFlip(false);
     bgfx::setVertexBuffer(0, g_device.fullscreenClearVB);
-    bgfx::setState(fullscreenState);
-    bgfx::submit(kBgfxBloomBrightView, g_device.bloomBrightProgram);
+    bgfxc::setState(fullscreenState);
+    bgfxc::submit(kBgfxBloomBrightView, g_device.bloomBrightProgram);
 
     const float dirH[4] = { 1.0f / static_cast<float>(bw), 0.0f, 0.0f, 0.0f };
     bgfx::setViewTransform(kBgfxBloomBlurHView, identity, identity);
     bgfx::setViewRect(kBgfxBloomBlurHView, 0, 0, bw, bh);
     bgfx::setViewClear(kBgfxBloomBlurHView, BGFX_CLEAR_NONE, 0, 1.0f, 0);
-    bgfx::setTexture(0, g_uniforms.sTex0, g_device.bloomBrightTex, sampleFlags);
-    bgfx::setUniform(g_uniforms.uBloomBlurDir, dirH);
+    bgfxc::setTexture(0, g_uniforms.sTex0, g_device.bloomBrightTex, sampleFlags);
+    bgfxc::setUniform(g_uniforms.uBloomBlurDir, dirH);
     SetFullscreenPassFlip(false);
     bgfx::setVertexBuffer(0, g_device.fullscreenClearVB);
-    bgfx::setState(fullscreenState);
-    bgfx::submit(kBgfxBloomBlurHView, g_device.bloomBlurProgram);
+    bgfxc::setState(fullscreenState);
+    bgfxc::submit(kBgfxBloomBlurHView, g_device.bloomBlurProgram);
 
     const float dirV[4] = { 0.0f, 1.0f / static_cast<float>(bh), 0.0f, 0.0f };
     bgfx::setViewTransform(kBgfxBloomBlurVView, identity, identity);
     bgfx::setViewRect(kBgfxBloomBlurVView, 0, 0, bw, bh);
     bgfx::setViewClear(kBgfxBloomBlurVView, BGFX_CLEAR_NONE, 0, 1.0f, 0);
-    bgfx::setTexture(0, g_uniforms.sTex0, g_device.bloomBlurTex, sampleFlags);
-    bgfx::setUniform(g_uniforms.uBloomBlurDir, dirV);
+    bgfxc::setTexture(0, g_uniforms.sTex0, g_device.bloomBlurTex, sampleFlags);
+    bgfxc::setUniform(g_uniforms.uBloomBlurDir, dirV);
     SetFullscreenPassFlip(false);
     bgfx::setVertexBuffer(0, g_device.fullscreenClearVB);
-    bgfx::setState(fullscreenState);
-    bgfx::submit(kBgfxBloomBlurVView, g_device.bloomBlurProgram);
+    bgfxc::setState(fullscreenState);
+    bgfxc::submit(kBgfxBloomBlurVView, g_device.bloomBlurProgram);
 }
 
 static void SubmitSceneComposite()
@@ -4008,12 +4276,12 @@ static void SubmitSceneComposite()
                       static_cast<uint16_t>(g_device.height));
     // TheSuperHackers @feature bobtista 15/06/2026 Linear (not point) so a
     // supersampled scene color downsamples by averaging; identical at scale 1.
-    bgfx::setTexture(0, g_uniforms.sTex0, g_device.sceneColor,
+    bgfxc::setTexture(0, g_uniforms.sTex0, g_device.sceneColor,
                      BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
     g_stats.textureBinds++;
     if (bgfx::isValid(g_uniforms.sSceneDepth) && bgfx::isValid(g_device.sceneReadableDepth))
     {
-        bgfx::setTexture(1, g_uniforms.sSceneDepth, g_device.sceneReadableDepth,
+        bgfxc::setTexture(1, g_uniforms.sSceneDepth, g_device.sceneReadableDepth,
                          BGFX_SAMPLER_POINT | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
         g_stats.textureBinds++;
     }
@@ -4038,23 +4306,23 @@ static void SubmitSceneComposite()
     };
     if (bgfx::isValid(g_uniforms.uPostParams))
     {
-        bgfx::setUniform(g_uniforms.uPostParams, postParams);
+        bgfxc::setUniform(g_uniforms.uPostParams, postParams);
     }
     if (bgfx::isValid(g_uniforms.uPostTexelSize))
     {
-        bgfx::setUniform(g_uniforms.uPostTexelSize, postTexelSize);
+        bgfxc::setUniform(g_uniforms.uPostTexelSize, postTexelSize);
     }
     float wipeParams[4];
     GetWipeParams(wipeParams);
     if (bgfx::isValid(g_uniforms.uWipeParams))
     {
-        bgfx::setUniform(g_uniforms.uWipeParams, wipeParams);
+        bgfxc::setUniform(g_uniforms.uWipeParams, wipeParams);
     }
     float colorGradeParams[4];
     GetColorGradeParams(colorGradeParams);
     if (bgfx::isValid(g_uniforms.uColorGradeParams))
     {
-        bgfx::setUniform(g_uniforms.uColorGradeParams, colorGradeParams);
+        bgfxc::setUniform(g_uniforms.uColorGradeParams, colorGradeParams);
     }
     float bloomParams[4];
     GetBloomParams(bloomParams);
@@ -4066,11 +4334,11 @@ static void SubmitSceneComposite()
     };
     if (bgfx::isValid(g_uniforms.uBloomParams))
     {
-        bgfx::setUniform(g_uniforms.uBloomParams, bloomUniform);
+        bgfxc::setUniform(g_uniforms.uBloomParams, bloomUniform);
     }
     if (bgfx::isValid(g_uniforms.sBloom) && bgfx::isValid(g_device.bloomBrightTex))
     {
-        bgfx::setTexture(2, g_uniforms.sBloom, g_device.bloomBrightTex,
+        bgfxc::setTexture(2, g_uniforms.sBloom, g_device.bloomBrightTex,
                          BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
         g_stats.textureBinds++;
     }
@@ -4079,11 +4347,11 @@ static void SubmitSceneComposite()
     const float hdrParams[4] = { hdrEnabled, ssaoApply ? 1.0f : 0.0f, 0.0f, 0.0f };
     if (bgfx::isValid(g_uniforms.uHdrParams))
     {
-        bgfx::setUniform(g_uniforms.uHdrParams, hdrParams);
+        bgfxc::setUniform(g_uniforms.uHdrParams, hdrParams);
     }
     if (ssaoApply && bgfx::isValid(g_uniforms.sSsao))
     {
-        bgfx::setTexture(3, g_uniforms.sSsao, g_device.ssaoTex,
+        bgfxc::setTexture(3, g_uniforms.sSsao, g_device.ssaoTex,
                          BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
         g_stats.textureBinds++;
     }
@@ -4091,7 +4359,7 @@ static void SubmitSceneComposite()
     else if (bgfx::isValid(g_uniforms.sSsao) && bgfx::isValid(g_device.defaultWhiteTexture)
              && bgfx::getRendererType() == bgfx::RendererType::Vulkan)
     {
-        bgfx::setTexture(3, g_uniforms.sSsao, g_device.defaultWhiteTexture,
+        bgfxc::setTexture(3, g_uniforms.sSsao, g_device.defaultWhiteTexture,
                          BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
         g_stats.textureBinds++;
     }
@@ -4100,7 +4368,7 @@ static void SubmitSceneComposite()
     postFx2[3] = static_cast<float>(g_stats.frameIndex & 1023); // film-grain time seed
     if (bgfx::isValid(g_uniforms.uPostFx2Params))
     {
-        bgfx::setUniform(g_uniforms.uPostFx2Params, postFx2);
+        bgfxc::setUniform(g_uniforms.uPostFx2Params, postFx2);
     }
     static bool s_loggedComposite = false;
     if (BgfxDiagVerbose() && !s_loggedComposite)
@@ -4114,9 +4382,9 @@ static void SubmitSceneComposite()
                      bloomParams[0], bloomParams[1], bloomParams[2], hdrEnabled);
     }
     bgfx::setVertexBuffer(0, g_device.fullscreenClearVB);
-    bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A
+    bgfxc::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A
                    | BGFX_STATE_DEPTH_TEST_ALWAYS);
-    bgfx::submit(kBgfxSceneCompositeView, g_device.sceneCompositeProgram);
+    bgfxc::submit(kBgfxSceneCompositeView, g_device.sceneCompositeProgram);
     g_stats.sceneCompositeSubmits++;
 }
 
@@ -4647,7 +4915,7 @@ void BgfxBackend::Initialize(void * hwnd, int /*width*/, int /*height*/)
         1, 1, false, 1,
         bgfx::TextureFormat::RGBA8,
         BGFX_TEXTURE_NONE | BGFX_SAMPLER_POINT,
-        bgfx::copy(kWhitePixel, sizeof(kWhitePixel)));
+        bgfxc::copy(kWhitePixel, sizeof(kWhitePixel)));
     // Transparent fallback for missing blended textures. The legacy missing
     // texture is useful on opaque geometry, but particle/effect draws can
     // amplify it into large black/magenta quads.
@@ -4656,7 +4924,7 @@ void BgfxBackend::Initialize(void * hwnd, int /*width*/, int /*height*/)
         1, 1, false, 1,
         bgfx::TextureFormat::RGBA8,
         BGFX_TEXTURE_NONE | BGFX_SAMPLER_POINT,
-        bgfx::copy(kTransparentPixel, sizeof(kTransparentPixel)));
+        bgfxc::copy(kTransparentPixel, sizeof(kTransparentPixel)));
 
     g_device.uberProgram = CreateShaderProgram(
         GGC_BGFX_SHADER(vs_uber), sizeof(GGC_BGFX_SHADER(vs_uber)), "vs_uber",
@@ -4835,7 +5103,7 @@ static bool PrepareGammaPass()
     }
     if (g_gamma.rampDirty && bgfx::isValid(g_gamma.rampTexture))
     {
-        bgfx::updateTexture2D(g_gamma.rampTexture, 0, 0, 0, 0, 256, 1, bgfx::copy(g_gamma.ramp, sizeof(g_gamma.ramp)));
+        bgfx::updateTexture2D(g_gamma.rampTexture, 0, 0, 0, 0, 256, 1, bgfxc::copy(g_gamma.ramp, sizeof(g_gamma.ramp)));
         g_gamma.rampDirty = false;
     }
 
@@ -4875,14 +5143,14 @@ static void SubmitGammaPass()
     bgfx::setViewRect(kBgfxGammaView, 0, 0, g_gamma.frameWidth, g_gamma.frameHeight);
     bgfx::setViewTransform(kBgfxGammaView, identity, identity);
     bgfx::setViewMode(kBgfxGammaView, bgfx::ViewMode::Sequential);
-    bgfx::setTexture(0, g_uniforms.sTex0, g_gamma.frameTexture, BGFX_SAMPLER_POINT | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
-    bgfx::setTexture(1, g_gamma.rampSampler, g_gamma.rampTexture, BGFX_SAMPLER_POINT | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
+    bgfxc::setTexture(0, g_uniforms.sTex0, g_gamma.frameTexture, BGFX_SAMPLER_POINT | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
+    bgfxc::setTexture(1, g_gamma.rampSampler, g_gamma.rampTexture, BGFX_SAMPLER_POINT | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
     const float params[4] = { g_device.srgbEnabled ? 1.0f : 0.0f, 0.0f, 0.0f, 0.0f };
-    bgfx::setUniform(g_gamma.params, params);
+    bgfxc::setUniform(g_gamma.params, params);
     SetFullscreenPassFlip(RenderTargetOriginIsBottomLeft());
     bgfx::setVertexBuffer(0, g_device.fullscreenClearVB);
-    bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_DEPTH_TEST_ALWAYS);
-    bgfx::submit(kBgfxGammaView, g_gamma.program);
+    bgfxc::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_DEPTH_TEST_ALWAYS);
+    bgfxc::submit(kBgfxGammaView, g_gamma.program);
 }
 
 // GenOnline @feature bobtista 13/12/2026 The ramp of DX8Wrapper::Set_Gamma, drawn by the brightness pass. A ramp within
@@ -5819,6 +6087,81 @@ static long long QueryNow()
     return c.QuadPart;
 }
 
+#if defined(GGC_DIAGNOSTIC_TOOLS)
+GenOnlineDrawStats::Context GenOnlineDrawStats::Swap_Context(Context context)
+{
+    const Context previous = g_drawStats.context;
+    g_drawStats.context = context;
+    return previous;
+}
+
+bool BgfxDrawStats::g_active = false;
+
+void BgfxDrawStats::Count_Submit(bgfx::ViewId view, bgfx::ProgramHandle program, uint8_t flags)
+{
+    BgfxDrawStatsCounters & counters = g_drawStats.counters[ClassifyDrawStatsSubmit(view, program)];
+    counters.submits++;
+    TakeDrawStatsPendingWork(counters);
+    if (view < kDrawStatsMaxViews)
+    {
+        BgfxDrawStatsView & last = g_drawStats.views[view];
+        if (!last.used || last.state != g_drawStats.pendingState)
+        {
+            counters.stateChanges++;
+        }
+        if (!last.used || last.program != program.idx)
+        {
+            counters.programChanges++;
+        }
+        for (int stage = 0; stage < kDrawStatsMaxStages; ++stage)
+        {
+            if (last.textures[stage] != g_drawStats.pendingTextures[stage])
+            {
+                counters.textureChanges++;
+                last.textures[stage] = g_drawStats.pendingTextures[stage];
+            }
+        }
+        last.used = true;
+        last.state = g_drawStats.pendingState;
+        last.program = program.idx;
+    }
+    DiscardDrawStatsPending(flags);
+}
+
+// Work issued for a draw that is discarded instead of submitted lands in the discarded category.
+void BgfxDrawStats::Count_Discard(uint8_t flags)
+{
+    BgfxDrawStatsCounters & counters = g_drawStats.counters[DRAW_STATS_DISCARDED];
+    counters.submits++;
+    TakeDrawStatsPendingWork(counters);
+    DiscardDrawStatsPending(flags);
+}
+
+void BgfxDrawStats::Count_State(uint64_t state)
+{
+    g_drawStats.pendingState = state;
+}
+
+void BgfxDrawStats::Count_Texture(uint8_t stage, bgfx::TextureHandle handle, uint32_t flags)
+{
+    if (stage < kDrawStatsMaxStages)
+    {
+        g_drawStats.pendingTextures[stage].handle = handle.idx;
+        g_drawStats.pendingTextures[stage].flags = flags;
+    }
+}
+
+void BgfxDrawStats::Count_Uniform()
+{
+    g_drawStats.pendingUniforms++;
+}
+
+void BgfxDrawStats::Count_Upload(uint32_t bytes)
+{
+    g_drawStats.pendingUploadBytes += bytes;
+}
+#endif
+
 // TheSuperHackers @diag bobtista 04/06/2026 Cross-TU render-frame attribution
 // accumulators (declared in BgfxRenderProfile.h, used from W3DScene / particle
 // system / sorting renderer). Reset each frame next to g_perf_sections; emitted
@@ -5921,6 +6264,9 @@ void BgfxBackend::Begin_Scene()
         g_views.renderToTexture && g_views.renderTargetTexture != nullptr;
 
     ResetFrameStats();
+#if defined(GGC_DIAGNOSTIC_TOOLS)
+    ResetDrawStats(TimingActive());
+#endif
 
     // Destroy PREVIOUS frame's deferred textures. These were queued in
     // frame N-1, survived through bgfx::frame() at End_Scene of frame N-1,
@@ -6079,9 +6425,9 @@ void BgfxBackend::Begin_Scene()
                           static_cast<uint16_t>(LbSwapHeight()));
         bgfx::setViewTransform(kBgfxDebugView, identity, identity);
         bgfx::setVertexBuffer(0, g_device.fullscreenClearVB);
-        bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A
+        bgfxc::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A
                        | BGFX_STATE_DEPTH_TEST_ALWAYS);
-        bgfx::submit(kBgfxDebugView, g_device.passthroughProgram);
+        bgfxc::submit(kBgfxDebugView, g_device.passthroughProgram);
         g_stats.debugSubmits++;
     }
     else
@@ -6481,7 +6827,11 @@ void BgfxBackend::End_Scene(bool /*flip_frame*/)
                         "render_total_us,traversal_us,mesh_flush_us,sort_flush_us,particles_us,terrain_us,"
                         "pointgroup_compress_us,pointgroup_view_xform_us,pointgroup_update_arrays_us,pointgroup_ground_fixup_us,pointgroup_vb_fill_us,"
                         "sort_pool_build_us,sort_pool_sort_us,sort_pool_draw_us,"
-                        "gpu_us,cpu_us,wait_sub_us,wait_ren_us,bgfx_ndraw\n");
+                        "gpu_us,cpu_us,wait_sub_us,wait_ren_us,bgfx_ndraw");
+#if defined(GGC_DIAGNOSTIC_TOOLS)
+                    WriteDrawStatsCsvHeader(f);
+#endif
+                    std::fputc('\n', f);
                     s_headerWritten = true;
                 }
                 const double us_per_tick = 1000000.0 / static_cast<double>(g_timing.freq);
@@ -6524,7 +6874,7 @@ void BgfxBackend::End_Scene(bool /*flip_frame*/)
                     "%.1f,%.1f,%.1f,%.1f,%.1f,%.1f,"
                     "%.1f,%.1f,%.1f,%.1f,%.1f,"
                     "%.1f,%.1f,%.1f,"
-                    "%.1f,%.1f,%.1f,%.1f,%u\n",
+                    "%.1f,%.1f,%.1f,%.1f,%u",
                     g_stats.frameIndex,
                     logicFrame,
                     inter_ticks * us_per_tick,
@@ -6601,6 +6951,10 @@ void BgfxBackend::End_Scene(bool /*flip_frame*/)
                     GGCRenderProfile::g_phase_snapshot[GGCRenderProfile::SORT_POOL_SORT].total_ticks * us_per_tick,
                     GGCRenderProfile::g_phase_snapshot[GGCRenderProfile::SORT_POOL_DRAW].total_ticks * us_per_tick,
                     gpu_us, cpu_us, wait_sub_us, wait_ren_us, bgfx_ndraw);
+#if defined(GGC_DIAGNOSTIC_TOOLS)
+                WriteDrawStatsCsvRow(f);
+#endif
+                std::fputc('\n', f);
                 std::fclose(f);
             }
         }
@@ -7430,7 +7784,7 @@ bool TryCaptureStaticVertexBuffer(const VertexBufferClass * vb,
         return false;
     }
 
-    bgfx::VertexBufferHandle h = bgfx::createVertexBuffer(bgfx::copy(data, size_bytes), layout);
+    bgfx::VertexBufferHandle h = bgfx::createVertexBuffer(bgfxc::copy(data, size_bytes), layout);
     DestroyStaticVertexResource(*entry);
     if (!bgfx::isValid(h))
     {
@@ -7472,7 +7826,7 @@ bool TryCaptureStaticIndexBuffer(const IndexBufferClass * ib,
         DeferDestroyStaticIndexResource(*entry);
         return false;
     }
-    bgfx::IndexBufferHandle h = bgfx::createIndexBuffer(bgfx::copy(data, size_bytes));
+    bgfx::IndexBufferHandle h = bgfx::createIndexBuffer(bgfxc::copy(data, size_bytes));
     DestroyStaticIndexResource(*entry);
     if (!bgfx::isValid(h))
     {
@@ -7669,7 +8023,7 @@ void FlushPendingVertexRangeUpload(const VertexBufferClass * vb)
     const uint32_t start_vertex = start_byte / stride;
     const uint32_t size_bytes = end_byte - start_byte;
     const unsigned char * src = FindVertexBufferCPUCopy(vb)->cpuData + start_byte;
-    const bgfx::Memory * mem = bgfx::copy(src, size_bytes);
+    const bgfx::Memory * mem = bgfxc::copy(src, size_bytes);
     LogBgfxBufferUpdate("vb-range-flush", vb, src, start_vertex, size_bytes, h.idx, mem);
     bgfx::update(h, start_vertex, mem);
 }
@@ -7725,7 +8079,7 @@ void FlushPendingIndexRangeUpload(const IndexBufferClass * ib)
     const uint32_t start_index = start_byte / index_size;
     const uint32_t size_bytes = end_byte - start_byte;
     const unsigned char * src = FindIndexBufferCPUCopy(ib)->cpuData + start_byte;
-    const bgfx::Memory * mem = bgfx::copy(src, size_bytes);
+    const bgfx::Memory * mem = bgfxc::copy(src, size_bytes);
     LogBgfxBufferUpdate("ib-range-flush", ib, src, start_index, size_bytes, h.idx, mem);
     bgfx::update(h, start_index, mem);
 }
@@ -7776,7 +8130,7 @@ void BgfxBackend::Upload_Vertex_Buffer_Data(const VertexBufferClass * vb,
     {
         return;
     }
-    const bgfx::Memory * mem = bgfx::copy(data, size_bytes);
+    const bgfx::Memory * mem = bgfxc::copy(data, size_bytes);
     LogBgfxBufferUpdate("vb-full", vb, data, 0, size_bytes, h.idx, mem);
     bgfx::update(h, 0, mem);
 }
@@ -7811,7 +8165,7 @@ void BgfxBackend::Upload_Index_Buffer_Data(const IndexBufferClass * ib,
     {
         return;
     }
-    const bgfx::Memory * mem = bgfx::copy(data, size_bytes);
+    const bgfx::Memory * mem = bgfxc::copy(data, size_bytes);
     LogBgfxBufferUpdate("ib-full", ib, data, 0, size_bytes, h.idx, mem);
     bgfx::update(h, 0, mem);
 }
@@ -7872,7 +8226,7 @@ void BgfxBackend::Upload_Vertex_Buffer_Sub_Range(const VertexBufferClass * vb,
     if (!reusesBuffer && FindVertexBufferCPUCopy(vb) != nullptr && FindVertexBufferCPUCopy(vb)->cpuSize >= buffer_bytes)
     {
         g_caches.pendingVbRangeUploads.erase(vb);
-        bgfx::update(h, 0, bgfx::copy(FindVertexBufferCPUCopy(vb)->cpuData, buffer_bytes));
+        bgfx::update(h, 0, bgfxc::copy(FindVertexBufferCPUCopy(vb)->cpuData, buffer_bytes));
         return;
     }
     const uint32_t byte_offset = start_vertex * stride;
@@ -7886,7 +8240,7 @@ void BgfxBackend::Upload_Vertex_Buffer_Sub_Range(const VertexBufferClass * vb,
         LogBgfxBufferUpdate("vb-range-defer", vb, data, start_vertex, size_bytes, h.idx, nullptr);
         return;
     }
-    const bgfx::Memory * mem = bgfx::copy(data, size_bytes);
+    const bgfx::Memory * mem = bgfxc::copy(data, size_bytes);
     LogBgfxBufferUpdate("vb-range", vb, data, start_vertex, size_bytes, h.idx, mem);
     bgfx::update(h, start_vertex, mem);
 
@@ -7938,7 +8292,7 @@ void BgfxBackend::Upload_Index_Buffer_Sub_Range(const IndexBufferClass * ib,
         LogBgfxBufferUpdate("ib-range-defer", ib, data, start_index, size_bytes, h.idx, nullptr);
         return;
     }
-    const bgfx::Memory * mem = bgfx::copy(data, size_bytes);
+    const bgfx::Memory * mem = bgfxc::copy(data, size_bytes);
     LogBgfxBufferUpdate("ib-range", ib, data, start_index, size_bytes, h.idx, mem);
     bgfx::update(h, start_index, mem);
 
@@ -8536,7 +8890,7 @@ static void BindShadowVolumeBiasUniform()
     {
         bias[1] = 1.0f;
     }
-    bgfx::setUniform(g_uniforms.uShadowBias, bias);
+    bgfxc::setUniform(g_uniforms.uShadowBias, bias);
 }
 
 static bool BgfxSwapTwoSidedStencilVolumeOps()
@@ -9517,7 +9871,7 @@ static void BindSoftParticleDepth(bool enable)
         params[0] = 1.0f;
         params[2] = 1.0f / static_cast<float>(g_device.width);
         params[3] = 1.0f / static_cast<float>(g_device.height);
-        bgfx::setTexture(kBgfxSceneDepthSamplerStage, g_uniforms.sSceneDepth,
+        bgfxc::setTexture(kBgfxSceneDepthSamplerStage, g_uniforms.sSceneDepth,
                          g_device.sceneReadableDepth,
                          BGFX_SAMPLER_POINT | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
         g_stats.textureBinds++;
@@ -9533,7 +9887,7 @@ static void BindSoftParticleDepth(bool enable)
         // creating a read/write hazard against the real depth target.
         if (bgfx::isValid(g_uniforms.sSceneDepth) && bgfx::isValid(g_device.defaultWhiteTexture))
         {
-            bgfx::setTexture(kBgfxSceneDepthSamplerStage, g_uniforms.sSceneDepth,
+            bgfxc::setTexture(kBgfxSceneDepthSamplerStage, g_uniforms.sSceneDepth,
                              g_device.defaultWhiteTexture,
                              BGFX_SAMPLER_POINT | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
         }
@@ -9545,7 +9899,7 @@ static void BindSoftParticleDepth(bool enable)
         // opaque scene-depth target for conservative soft particles. This
         // starts with standard alpha-blended sorted draws only so additive
         // lasers, fire, and scanner effects keep their legacy intensity.
-        bgfx::setUniform(g_uniforms.uSoftParticleParams, params);
+        bgfxc::setUniform(g_uniforms.uSoftParticleParams, params);
     }
 }
 
@@ -9749,7 +10103,7 @@ static void UploadLightUniforms(bool fixedFunctionLightInputsNeeded, bgfx::ViewI
             if (ShouldUploadFrameConstUniform(s_lightDirsGuard, submitView,
                                               g_draw.lightDirs, sizeof(g_draw.lightDirs)))
             {
-                bgfx::setUniform(g_uniforms.uLightDirs, g_draw.lightDirs, 4);
+                bgfxc::setUniform(g_uniforms.uLightDirs, g_draw.lightDirs, 4);
                 CountUniformCommand(g_stats.lightUniformCommands);
             }
         }
@@ -9759,7 +10113,7 @@ static void UploadLightUniforms(bool fixedFunctionLightInputsNeeded, bgfx::ViewI
             if (ShouldUploadFrameConstUniform(s_lightColorsGuard, submitView,
                                               g_draw.lightColors, sizeof(g_draw.lightColors)))
             {
-                bgfx::setUniform(g_uniforms.uLightColors, g_draw.lightColors, 4);
+                bgfxc::setUniform(g_uniforms.uLightColors, g_draw.lightColors, 4);
                 CountUniformCommand(g_stats.lightUniformCommands);
             }
         }
@@ -9769,7 +10123,7 @@ static void UploadLightUniforms(bool fixedFunctionLightInputsNeeded, bgfx::ViewI
             if (ShouldUploadFrameConstUniform(s_lightAmbientsGuard, submitView,
                                               g_draw.lightAmbients, sizeof(g_draw.lightAmbients)))
             {
-                bgfx::setUniform(g_uniforms.uLightAmbients, g_draw.lightAmbients, 4);
+                bgfxc::setUniform(g_uniforms.uLightAmbients, g_draw.lightAmbients, 4);
                 CountUniformCommand(g_stats.lightUniformCommands);
             }
         }
@@ -9779,7 +10133,7 @@ static void UploadLightUniforms(bool fixedFunctionLightInputsNeeded, bgfx::ViewI
             if (ShouldUploadFrameConstUniform(s_lightPositionsGuard, submitView,
                                               g_draw.lightPositions, sizeof(g_draw.lightPositions)))
             {
-                bgfx::setUniform(g_uniforms.uLightPositions, g_draw.lightPositions, 4);
+                bgfxc::setUniform(g_uniforms.uLightPositions, g_draw.lightPositions, 4);
                 CountUniformCommand(g_stats.lightUniformCommands);
             }
         }
@@ -9789,7 +10143,7 @@ static void UploadLightUniforms(bool fixedFunctionLightInputsNeeded, bgfx::ViewI
             if (ShouldUploadFrameConstUniform(s_lightParamsGuard, submitView,
                                               g_draw.lightParams, sizeof(g_draw.lightParams)))
             {
-                bgfx::setUniform(g_uniforms.uLightParams, g_draw.lightParams, 4);
+                bgfxc::setUniform(g_uniforms.uLightParams, g_draw.lightParams, 4);
                 CountUniformCommand(g_stats.lightUniformCommands);
             }
         }
@@ -9809,7 +10163,7 @@ static void UploadLightUniforms(bool fixedFunctionLightInputsNeeded, bgfx::ViewI
         static FrameConstUniformGuard s_eyePosGuard;
         if (ShouldUploadFrameConstUniform(s_eyePosGuard, submitView, eye, sizeof(eye)))
         {
-            bgfx::setUniform(g_uniforms.uEyePos, eye);
+            bgfxc::setUniform(g_uniforms.uEyePos, eye);
             CountUniformCommand(g_stats.lightUniformCommands);
         }
     }
@@ -9824,7 +10178,7 @@ static void UploadLightUniforms(bool fixedFunctionLightInputsNeeded, bgfx::ViewI
                                           g_frame.shadowMatrices,
                                           16 * sizeof(float)))
         {
-            bgfx::setUniform(g_uniforms.uShadowMatrices, g_frame.shadowMatrices, 1);
+            bgfxc::setUniform(g_uniforms.uShadowMatrices, g_frame.shadowMatrices, 1);
             CountUniformCommand(g_stats.shadowUniformCommands);
         }
     }
@@ -9855,7 +10209,7 @@ static void UploadLightUniforms(bool fixedFunctionLightInputsNeeded, bgfx::ViewI
         if (ShouldUploadFrameConstUniform(s_shadowParamsGuard, submitView,
                                           shadowParams, sizeof(shadowParams)))
         {
-            bgfx::setUniform(g_uniforms.uShadowParams, shadowParams);
+            bgfxc::setUniform(g_uniforms.uShadowParams, shadowParams);
             CountUniformCommand(g_stats.shadowUniformCommands);
         }
     }
@@ -9869,7 +10223,7 @@ static void UploadLightUniforms(bool fixedFunctionLightInputsNeeded, bgfx::ViewI
         if (ShouldUploadFrameConstUniform(s_shadowQualityGuard, submitView,
                                           shadowQuality, sizeof(shadowQuality)))
         {
-            bgfx::setUniform(g_uniforms.uShadowQuality, shadowQuality);
+            bgfxc::setUniform(g_uniforms.uShadowQuality, shadowQuality);
             CountUniformCommand(g_stats.shadowUniformCommands);
         }
     }
@@ -9881,7 +10235,7 @@ static void UploadLightUniforms(bool fixedFunctionLightInputsNeeded, bgfx::ViewI
                 : g_device.defaultWhiteTexture;
         if (bgfx::isValid(shadowTex))
         {
-            bgfx::setTexture(kBgfxShadowMapSamplerStage, g_uniforms.sShadowMap, shadowTex,
+            bgfxc::setTexture(kBgfxShadowMapSamplerStage, g_uniforms.sShadowMap, shadowTex,
                              BGFX_SAMPLER_POINT | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
         }
     }
@@ -9896,7 +10250,7 @@ static void UploadLightUniforms(bool fixedFunctionLightInputsNeeded, bgfx::ViewI
                                           g_draw.pointShadowParams,
                                           sizeof(g_draw.pointShadowParams)))
         {
-            bgfx::setUniform(g_uniforms.uPointShadowParams, g_draw.pointShadowParams);
+            bgfxc::setUniform(g_uniforms.uPointShadowParams, g_draw.pointShadowParams);
             CountUniformCommand(g_stats.pointShadowUniformCommands);
         }
         if (pointShadowLightActive)
@@ -9906,7 +10260,7 @@ static void UploadLightUniforms(bool fixedFunctionLightInputsNeeded, bgfx::ViewI
                                               g_draw.pointShadowMatrix,
                                               sizeof(g_draw.pointShadowMatrix)))
             {
-                bgfx::setUniform(g_uniforms.uPointShadowMatrix, g_draw.pointShadowMatrix);
+                bgfxc::setUniform(g_uniforms.uPointShadowMatrix, g_draw.pointShadowMatrix);
                 CountUniformCommand(g_stats.pointShadowUniformCommands);
             }
             static FrameConstUniformGuard s_pointShadowLightPosGuard;
@@ -9914,7 +10268,7 @@ static void UploadLightUniforms(bool fixedFunctionLightInputsNeeded, bgfx::ViewI
                                               g_draw.pointShadowLightPos,
                                               sizeof(g_draw.pointShadowLightPos)))
             {
-                bgfx::setUniform(g_uniforms.uPointShadowLightPos, g_draw.pointShadowLightPos);
+                bgfxc::setUniform(g_uniforms.uPointShadowLightPos, g_draw.pointShadowLightPos);
                 CountUniformCommand(g_stats.pointShadowUniformCommands);
             }
             static FrameConstUniformGuard s_pointShadowLightColorGuard;
@@ -9922,7 +10276,7 @@ static void UploadLightUniforms(bool fixedFunctionLightInputsNeeded, bgfx::ViewI
                                               g_draw.pointShadowLightColor,
                                               sizeof(g_draw.pointShadowLightColor)))
             {
-                bgfx::setUniform(g_uniforms.uPointShadowLightColor, g_draw.pointShadowLightColor);
+                bgfxc::setUniform(g_uniforms.uPointShadowLightColor, g_draw.pointShadowLightColor);
                 CountUniformCommand(g_stats.pointShadowUniformCommands);
             }
         }
@@ -9936,7 +10290,7 @@ static void UploadLightUniforms(bool fixedFunctionLightInputsNeeded, bgfx::ViewI
                 : g_device.defaultWhiteTexture;
         if (bgfx::isValid(pointShadowTex))
         {
-            bgfx::setTexture(kBgfxPointShadowMapSamplerStage, g_uniforms.sPointShadowMap, pointShadowTex,
+            bgfxc::setTexture(kBgfxPointShadowMapSamplerStage, g_uniforms.sPointShadowMap, pointShadowTex,
                              BGFX_SAMPLER_POINT | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
         }
     }
@@ -9950,7 +10304,7 @@ static void UploadLightUniforms(bool fixedFunctionLightInputsNeeded, bgfx::ViewI
                                           g_draw.pointShadow2Params,
                                           sizeof(g_draw.pointShadow2Params)))
         {
-            bgfx::setUniform(g_uniforms.uPointShadow2Params, g_draw.pointShadow2Params);
+            bgfxc::setUniform(g_uniforms.uPointShadow2Params, g_draw.pointShadow2Params);
             CountUniformCommand(g_stats.pointShadowUniformCommands);
         }
         if (pointShadow2Active)
@@ -9960,7 +10314,7 @@ static void UploadLightUniforms(bool fixedFunctionLightInputsNeeded, bgfx::ViewI
                                               g_draw.pointShadow2Matrix,
                                               sizeof(g_draw.pointShadow2Matrix)))
             {
-                bgfx::setUniform(g_uniforms.uPointShadow2Matrix, g_draw.pointShadow2Matrix);
+                bgfxc::setUniform(g_uniforms.uPointShadow2Matrix, g_draw.pointShadow2Matrix);
                 CountUniformCommand(g_stats.pointShadowUniformCommands);
             }
             static FrameConstUniformGuard s_pointShadow2LightPosGuard;
@@ -9968,7 +10322,7 @@ static void UploadLightUniforms(bool fixedFunctionLightInputsNeeded, bgfx::ViewI
                                               g_draw.pointShadow2LightPos,
                                               sizeof(g_draw.pointShadow2LightPos)))
             {
-                bgfx::setUniform(g_uniforms.uPointShadow2LightPos, g_draw.pointShadow2LightPos);
+                bgfxc::setUniform(g_uniforms.uPointShadow2LightPos, g_draw.pointShadow2LightPos);
                 CountUniformCommand(g_stats.pointShadowUniformCommands);
             }
             static FrameConstUniformGuard s_pointShadow2LightColorGuard;
@@ -9976,7 +10330,7 @@ static void UploadLightUniforms(bool fixedFunctionLightInputsNeeded, bgfx::ViewI
                                               g_draw.pointShadow2LightColor,
                                               sizeof(g_draw.pointShadow2LightColor)))
             {
-                bgfx::setUniform(g_uniforms.uPointShadow2LightColor, g_draw.pointShadow2LightColor);
+                bgfxc::setUniform(g_uniforms.uPointShadow2LightColor, g_draw.pointShadow2LightColor);
                 CountUniformCommand(g_stats.pointShadowUniformCommands);
             }
         }
@@ -9990,7 +10344,7 @@ static void UploadLightUniforms(bool fixedFunctionLightInputsNeeded, bgfx::ViewI
                 : g_device.defaultWhiteTexture;
         if (bgfx::isValid(pointShadow2Tex))
         {
-            bgfx::setTexture(kBgfxPointShadow2MapSamplerStage, g_uniforms.sPointShadowMap2, pointShadow2Tex,
+            bgfxc::setTexture(kBgfxPointShadow2MapSamplerStage, g_uniforms.sPointShadowMap2, pointShadow2Tex,
                              BGFX_SAMPLER_POINT | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
         }
     }
@@ -10031,7 +10385,7 @@ static void UploadLightUniforms(bool fixedFunctionLightInputsNeeded, bgfx::ViewI
                 std::fprintf(stderr, "[ggc] dramaDim upload view=%u {%.1f,%.1f,%.5f,%.3f}\n",
                     (unsigned)submitView, dramaDim[0], dramaDim[1], dramaDim[2], dramaDim[3]);
             }
-            bgfx::setUniform(g_uniforms.uDramaDim, dramaDim);
+            bgfxc::setUniform(g_uniforms.uDramaDim, dramaDim);
             CountUniformCommand(g_stats.pointShadowUniformCommands);
         }
     }
@@ -10039,7 +10393,7 @@ static void UploadLightUniforms(bool fixedFunctionLightInputsNeeded, bgfx::ViewI
     {
         float matFx[4];
         GGC_GetBgfxMaterialFxParams(matFx);
-        bgfx::setUniform(g_uniforms.uMatFx, matFx);
+        bgfxc::setUniform(g_uniforms.uMatFx, matFx);
         CountUniformCommand(g_stats.materialUniformCommands);
         static bool s_loggedMatFx = false;
         if (BgfxDiagVerbose() && !s_loggedMatFx && (matFx[0] > 0.0f || matFx[1] > 0.0f || matFx[3] != 1.0f))
@@ -10120,7 +10474,7 @@ static void PackAndUploadFrameConstTexture()
     std::memcpy(&texels[68], g_draw.pointShadow2Matrix, sizeof(g_draw.pointShadow2Matrix));
 
     bgfx::updateTexture2D(g_device.frameConstTexture, 0, 0, 0, 0,
-                          kFrameConstTexels, 1, bgfx::copy(texels, sizeof(texels)));
+                          kFrameConstTexels, 1, bgfxc::copy(texels, sizeof(texels)));
 }
 
 static void BindTextureStages()
@@ -10141,7 +10495,7 @@ static void BindTextureStages()
                 : (bgfx::isValid(stageTexture) ? stageTexture : g_device.defaultWhiteTexture);
         if (bgfx::isValid(bound))
         {
-            bgfx::setTexture(0, g_uniforms.sTex0, bound, GetCurrentStageSamplerFlags(0));
+            bgfxc::setTexture(0, g_uniforms.sTex0, bound, GetCurrentStageSamplerFlags(0));
             g_stats.textureBinds++;
         }
     }
@@ -10154,7 +10508,7 @@ static void BindTextureStages()
                 : (bgfx::isValid(stageTexture) ? stageTexture : g_device.defaultWhiteTexture);
         if (bgfx::isValid(bound))
         {
-            bgfx::setTexture(1, g_uniforms.sTex1, bound, GetCurrentStageSamplerFlags(1));
+            bgfxc::setTexture(1, g_uniforms.sTex1, bound, GetCurrentStageSamplerFlags(1));
             g_stats.textureBinds++;
         }
     }
@@ -10167,7 +10521,7 @@ static void BindTextureStages()
                 : (bgfx::isValid(stageTexture) ? stageTexture : g_device.defaultWhiteTexture);
         if (bgfx::isValid(bound))
         {
-            bgfx::setTexture(2, g_uniforms.sTex2, bound, GetCurrentStageSamplerFlags(2));
+            bgfxc::setTexture(2, g_uniforms.sTex2, bound, GetCurrentStageSamplerFlags(2));
             g_stats.textureBinds++;
         }
     }
@@ -10180,7 +10534,7 @@ static void BindTextureStages()
                 : (bgfx::isValid(stageTexture) ? stageTexture : g_device.defaultWhiteTexture);
         if (bgfx::isValid(bound))
         {
-            bgfx::setTexture(3, g_uniforms.sTex3, bound, GetCurrentStageSamplerFlags(3));
+            bgfxc::setTexture(3, g_uniforms.sTex3, bound, GetCurrentStageSamplerFlags(3));
             g_stats.textureBinds++;
         }
     }
@@ -10366,7 +10720,7 @@ static void UploadMaterialUniforms_Body(bgfx::ViewId submitView)
         static FrameConstUniformGuard s_materialBlockGuard;
         if (ShouldUploadFrameConstUniform(s_materialBlockGuard, submitView, m, sizeof(m)))
         {
-            bgfx::setUniform(g_uniforms.uMaterial, m, MU_COUNT);
+            bgfxc::setUniform(g_uniforms.uMaterial, m, MU_COUNT);
             CountUniformCommand(g_stats.materialUniformCommands);
         }
     }
@@ -10377,7 +10731,7 @@ static void UploadMaterialUniforms_Body(bgfx::ViewId submitView)
         if (ShouldUploadFrameConstUniform(s_matSpecularGuard, submitView,
                                           g_draw.matSpecular, sizeof(g_draw.matSpecular)))
         {
-            bgfx::setUniform(g_uniforms.uMatSpecular, g_draw.matSpecular);
+            bgfxc::setUniform(g_uniforms.uMatSpecular, g_draw.matSpecular);
             CountUniformCommand(g_stats.materialUniformCommands);
         }
     }
@@ -10387,7 +10741,7 @@ static void UploadMaterialUniforms_Body(bgfx::ViewId submitView)
         if (ShouldUploadFrameConstUniform(s_sunShadowReceiveGuard, submitView,
                                           g_draw.sunShadowReceive, sizeof(g_draw.sunShadowReceive)))
         {
-            bgfx::setUniform(g_uniforms.uSunShadowReceive, g_draw.sunShadowReceive);
+            bgfxc::setUniform(g_uniforms.uSunShadowReceive, g_draw.sunShadowReceive);
             CountUniformCommand(g_stats.materialUniformCommands);
         }
     }
@@ -10404,7 +10758,7 @@ static void UploadMaterialUniforms_Body(bgfx::ViewId submitView)
             : g_device.defaultWhiteTexture;
         if (bgfx::isValid(h))
         {
-            bgfx::setTexture(5, g_uniforms.sCloudMap, h, BGFX_SAMPLER_NONE);
+            bgfxc::setTexture(5, g_uniforms.sCloudMap, h, BGFX_SAMPLER_NONE);
             g_stats.textureBinds++;
         }
     }
@@ -10416,7 +10770,7 @@ static void UploadMaterialUniforms_Body(bgfx::ViewId submitView)
             : g_device.defaultWhiteTexture;
         if (bgfx::isValid(lm))
         {
-            bgfx::setTexture(11, g_uniforms.sLightMap, lm, BGFX_SAMPLER_NONE);
+            bgfxc::setTexture(11, g_uniforms.sLightMap, lm, BGFX_SAMPLER_NONE);
             g_stats.textureBinds++;
         }
     }
@@ -10591,7 +10945,7 @@ void BgfxBackend::Submit_Sorted_Draw(const DynamicVBAccessClass & dyn_vb,
     {
         g_views.skipNextSubmitEngineDraw = true;
         g_stats.skippedDraws++;
-        bgfx::discard(BGFX_DISCARD_ALL);
+        bgfxc::discard(BGFX_DISCARD_ALL);
         return;
     }
 
@@ -10724,7 +11078,7 @@ void BgfxBackend::Submit_Sorted_Draw(const DynamicVBAccessClass & dyn_vb,
     UploadMaterialUniforms(submitView);
     if (bgfx::isValid(g_uniforms.uTexcoordSelect))
     {
-        bgfx::setUniform(g_uniforms.uTexcoordSelect, g_draw.texcoordSelect);
+        bgfxc::setUniform(g_uniforms.uTexcoordSelect, g_draw.texcoordSelect);
     }
     const bool forceUnlitLighting = ShouldForceUnlitForBakedColorDraw(state);
     const bool fixedFunctionLightInputsNeeded =
@@ -10742,7 +11096,7 @@ void BgfxBackend::Submit_Sorted_Draw(const DynamicVBAccessClass & dyn_vb,
         {
             lit[0] = 0.0f;
         }
-        bgfx::setUniform(g_uniforms.uLightingEnabled, lit);
+        bgfxc::setUniform(g_uniforms.uLightingEnabled, lit);
     }
 
     state = ApplyCullModeOverride(state);
@@ -10765,7 +11119,7 @@ void BgfxBackend::Submit_Sorted_Draw(const DynamicVBAccessClass & dyn_vb,
         && IsRevealGridTexture(g_draw.sourceTextures[0]))
     {
         g_stats.skippedDraws++;
-        bgfx::discard(BGFX_DISCARD_ALL);
+        bgfxc::discard(BGFX_DISCARD_ALL);
         // A skipped sorted draw must also suppress the fallback
         // SubmitEngineDraw, matching the skip-missing path below.
         g_views.skipNextSubmitEngineDraw = true;
@@ -10781,12 +11135,12 @@ void BgfxBackend::Submit_Sorted_Draw(const DynamicVBAccessClass & dyn_vb,
         // VB/IB/textures/uniforms) and suppress the fallback SubmitEngineDraw, matching the success
         // path below. Without this the queued state leaks into the next draw and the outer
         // Draw_Triangles re-submits with stale sorting-VB args.
-        bgfx::discard(BGFX_DISCARD_ALL);
+        bgfxc::discard(BGFX_DISCARD_ALL);
         g_views.skipNextSubmitEngineDraw = true;
         return;
     }
 
-    bgfx::setState(state);
+    bgfxc::setState(state);
     // TheSuperHackers @bugfix bobtista 12/06/2026 Sorted translucent effects never use the stencil;
     // clear it explicitly so a preceding stencil pass (shadow volumes / shroud) can't leak its
     // stencil test into this submit. SubmitEngineDraw achieves the same via its applyStencil gate.
@@ -10799,13 +11153,13 @@ void BgfxBackend::Submit_Sorted_Draw(const DynamicVBAccessClass & dyn_vb,
         const bgfx::TextureHandle pageTex = BgfxSortedTextureArrayPageHandle(g_draw.sortedArrayPage);
         if (bgfx::isValid(pageTex) && bgfx::isValid(g_device.sortedArrayProgram))
         {
-            bgfx::setTexture(kBgfxSortedArraySamplerStage, g_uniforms.sTexArray,
+            bgfxc::setTexture(kBgfxSortedArraySamplerStage, g_uniforms.sTexArray,
                              pageTex,
                              g_draw.samplerFlags[0] | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
             program = g_device.sortedArrayProgram;
         }
     }
-    bgfx::submit(submitView, program);
+    bgfxc::submit(submitView, program);
     LogBgfxEffectSubmit("submit-sorted", submitView,
                         polygon_count, vertex_count, state, "submit");
     LogBgfxRevealDraw("submit-sorted", submitView,
@@ -10905,7 +11259,7 @@ void BgfxBackend::Capture_Dynamic_Vertex_Data(const DynamicVBAccessClass * vba,
         return;
     }
 
-    bgfx::allocTransientVertexBuffer(&g_draw.pendingVB.tvb, num_verts, layout);
+    bgfxc::allocTransientVertexBuffer(&g_draw.pendingVB.tvb, num_verts, layout);
     g_stats.transientVbAllocations++;
     const uint32_t copy_bytes = num_verts * layout.getStride();
     const uint32_t bytes = (size_bytes < copy_bytes) ? size_bytes : copy_bytes;
@@ -10958,7 +11312,7 @@ void BgfxBackend::Capture_Dynamic_Index_Data(const DynamicIBAccessClass * iba,
         return;
     }
 
-    bgfx::allocTransientIndexBuffer(&g_draw.pendingIB.tib, num_indices);
+    bgfxc::allocTransientIndexBuffer(&g_draw.pendingIB.tib, num_indices);
     g_stats.transientIbAllocations++;
     const uint32_t copy_bytes = num_indices * sizeof(uint16_t);
     const uint32_t bytes = (size_bytes < copy_bytes) ? size_bytes : copy_bytes;
@@ -10993,7 +11347,7 @@ void * BgfxBackend::Begin_Dynamic_Vertex_Write(const DynamicVBAccessClass * vba,
     }
     {
         PERF_TIME(PERF_SECT_DVW_ALLOC);
-        bgfx::allocTransientVertexBuffer(&g_draw.pendingVB.tvb, num_verts, layout);
+        bgfxc::allocTransientVertexBuffer(&g_draw.pendingVB.tvb, num_verts, layout);
     }
     g_draw.pendingVB.valid = true;
     g_stats.transientVbAllocations++;
@@ -11047,7 +11401,7 @@ void * BgfxBackend::Begin_Dynamic_Index_Write(const DynamicIBAccessClass * iba,
     if (num_indices == 0 || bgfx::getAvailTransientIndexBuffer(num_indices) < num_indices) {
         return nullptr;
     }
-    bgfx::allocTransientIndexBuffer(&g_draw.pendingIB.tib, num_indices);
+    bgfxc::allocTransientIndexBuffer(&g_draw.pendingIB.tib, num_indices);
     g_draw.pendingIB.valid = true;
     g_stats.transientIbAllocations++;
     return g_draw.pendingIB.tib.data;
@@ -11096,7 +11450,7 @@ bool BgfxBackend::Begin_Instanced_Batch(unsigned max_instances)
         return false;
     }
 
-    bgfx::allocInstanceDataBuffer(&g_draw.instanceBatch, max_instances, 64);
+    bgfxc::allocInstanceDataBuffer(&g_draw.instanceBatch, max_instances, 64);
     if (g_draw.instanceBatch.data == nullptr) {
         return false;
     }
@@ -12081,6 +12435,7 @@ void BgfxBackend::Set_Ground_Maps(const RenderBackendGroundMaps & maps)
 void BgfxBackend::Draw_Road(const RenderBackendRoadDraw & road, unsigned short start_index, unsigned short polygon_count,
                             unsigned short min_vertex_index, unsigned short vertex_count)
 {
+    GENONLINE_DRAW_STATS_CONTEXT(Context_Decals);
     const SavedGroundMaps saved = Save_Ground_Maps();
     Set_Ground_Maps(road.maps);
 
@@ -12159,6 +12514,7 @@ void BgfxBackend::Release_Effect_Resources()
 void BgfxBackend::Draw_Water(const RenderBackendWaterDraw & water, unsigned short start_index, unsigned short polygon_count,
                              unsigned short min_vertex_index, unsigned short vertex_count)
 {
+    GENONLINE_DRAW_STATS_CONTEXT(Context_Water);
     Draw_Water_Stages(m_waterShaders, water, start_index, polygon_count, min_vertex_index, vertex_count);
 }
 
@@ -12170,6 +12526,7 @@ static RenderBackendTextureSampleFilter Terrain_Min_Mag_Filter(RenderBackendTerr
 void BgfxBackend::Draw_Terrain(const RenderBackendTerrainDraw & terrain, VertexBufferClass * const * vertex_buffers,
                                unsigned int vertex_buffer_count, unsigned short polygon_count, unsigned short vertex_count)
 {
+    GENONLINE_DRAW_STATS_CONTEXT(Context_Terrain);
     const SavedGroundMaps saved = Save_Ground_Maps();
     Set_Ground_Maps(terrain.maps);
 
@@ -12365,12 +12722,12 @@ bool BgfxBackend::Begin_Smudge_Distortion(float tactical_width_fraction,
         ? WWMath::Clamp(static_cast<float>(viewportY + viewportH) / sceneHeight, 0.0f, 1.0f)
         : passedClipY;
 
-    bgfx::setTexture(0, g_uniforms.sTex0, g_device.sceneColor,
+    bgfxc::setTexture(0, g_uniforms.sTex0, g_device.sceneColor,
                      BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
     SetFullscreenPassFlip(false);
     bgfx::setVertexBuffer(0, g_device.fullscreenClearVB);
-    bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_DEPTH_TEST_ALWAYS);
-    bgfx::submit(kBgfxSmudgeCopyView, g_device.copyProgram);
+    bgfxc::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_DEPTH_TEST_ALWAYS);
+    bgfxc::submit(kBgfxSmudgeCopyView, g_device.copyProgram);
     g_views.smudgeActive = true;
     return true;
 }
@@ -12624,7 +12981,7 @@ void BgfxBackend::Submit_Shadow_Volume_Caps(unsigned strip_start_vertex,
     }
 
     bgfx::TransientIndexBuffer tib;
-    bgfx::allocTransientIndexBuffer(&tib, total_indices);
+    bgfxc::allocTransientIndexBuffer(&tib, total_indices);
     g_stats.transientIbAllocations++;
     uint16_t * idx = reinterpret_cast<uint16_t *>(tib.data);
 
@@ -12657,7 +13014,7 @@ void BgfxBackend::Submit_Shadow_Volume_Caps(unsigned strip_start_vertex,
 
     // No face culling, two-sided stencil matching the side-wall submit.
     uint64_t state = BgfxShadowVolumeDepthState();
-    bgfx::setState(state);
+    bgfxc::setState(state);
     const uint32_t commonBits = g_draw.stencilFuncBits
         | BGFX_STENCIL_FUNC_REF(g_draw.stencilRef & 0xFF)
         | BGFX_STENCIL_FUNC_RMASK(g_draw.stencilReadMask & 0xFF)
@@ -12671,7 +13028,7 @@ void BgfxBackend::Submit_Shadow_Volume_Caps(unsigned strip_start_vertex,
     bgfx::setTransform(g_frame.world);
     BindShadowVolumeBiasUniform();
 
-    bgfx::submit(BgfxShadowVolumeSubmitView(), g_device.shadowVolumeProgram);
+    bgfxc::submit(BgfxShadowVolumeSubmitView(), g_device.shadowVolumeProgram);
     g_stats.shadowVolumeSubmits++;
     LogBgfxStencilShadowEvent("caps-submit", nullptr,
                               num_silhouette_verts, total_indices);
@@ -12706,7 +13063,7 @@ void BgfxBackend::Submit_Shadow_Volume_Triangulated_Caps(
     }
 
     bgfx::TransientIndexBuffer tib;
-    bgfx::allocTransientIndexBuffer(&tib, total_indices);
+    bgfxc::allocTransientIndexBuffer(&tib, total_indices);
     g_stats.transientIbAllocations++;
     uint16_t * idx = reinterpret_cast<uint16_t *>(tib.data);
 
@@ -12744,7 +13101,7 @@ void BgfxBackend::Submit_Shadow_Volume_Triangulated_Caps(
     {
         state |= BGFX_STATE_CULL_CCW;
     }
-    bgfx::setState(state);
+    bgfxc::setState(state);
     SetDrawStencil(g_draw.shadowStencilFront, g_draw.shadowStencilBack);
 
     bgfx::setVertexBuffer(0, g_draw.vb);
@@ -12752,7 +13109,7 @@ void BgfxBackend::Submit_Shadow_Volume_Triangulated_Caps(
     bgfx::setTransform(g_frame.world);
     BindShadowVolumeBiasUniform();
 
-    bgfx::submit(BgfxShadowVolumeSubmitView(), g_device.shadowVolumeProgram);
+    bgfxc::submit(BgfxShadowVolumeSubmitView(), g_device.shadowVolumeProgram);
     g_stats.shadowVolumeSubmits++;
     LogBgfxStencilShadowEvent("tri-caps-submit", nullptr,
                               cap_index_count, total_indices);
@@ -12800,7 +13157,7 @@ void BgfxBackend::Apply_Stencil_Shadow_Darken(unsigned shadow_color,
     bgfx::VertexLayout layout;
     layout.begin().add(bgfx::Attrib::Position, 3, bgfx::AttribType::Float).end();
 
-    if (!bgfx::allocTransientBuffers(&tvb, layout, 4, &tib, 6))
+    if (!bgfxc::allocTransientBuffers(&tvb, layout, 4, &tib, 6))
     {
         LogBgfxStencilShadowEvent("darken-skip", "no-transient-buffers",
                                   stencil_read_mask, stencil_ref);
@@ -12829,14 +13186,14 @@ void BgfxBackend::Apply_Stencil_Shadow_Darken(unsigned shadow_color,
     color[3] = static_cast<float>((shadow_color >> 24) & 0xFF) / 255.0f;
     if (bgfx::isValid(g_uniforms.uShadowColor))
     {
-        bgfx::setUniform(g_uniforms.uShadowColor, color);
+        bgfxc::setUniform(g_uniforms.uShadowColor, color);
     }
 
     uint64_t state = BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A
         | BGFX_STATE_DEPTH_TEST_ALWAYS
         | BGFX_STATE_MSAA
         | BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_DST_COLOR, BGFX_STATE_BLEND_ZERO);
-    bgfx::setState(state);
+    bgfxc::setState(state);
 
     // Shadow volumes leave a non-zero count in stencil where the fullscreen
     // darken quad should apply. Use an explicit front/back state because the
@@ -12849,7 +13206,7 @@ void BgfxBackend::Apply_Stencil_Shadow_Darken(unsigned shadow_color,
         | BGFX_STENCIL_OP_PASS_Z_KEEP;
     bgfx::setStencil(stencil, stencil);
 
-    bgfx::submit(BgfxShadowVolumeSubmitView(), g_device.shadowApplyProgram);
+    bgfxc::submit(BgfxShadowVolumeSubmitView(), g_device.shadowApplyProgram);
     g_stats.shadowApplySubmits++;
     LogBgfxStencilShadowEvent("darken-submit", nullptr,
                               stencil_read_mask, stencil_ref);
@@ -13263,7 +13620,7 @@ void BgfxBackend::Draw_Screen_Multiply_Quad(unsigned color, int x, int y, int wi
     {
         return;
     }
-    bgfx::allocTransientVertexBuffer(&vb, 6, g_device.triangleLayout);
+    bgfxc::allocTransientVertexBuffer(&vb, 6, g_device.triangleLayout);
     const ScreenVert verts[6] = {
         { left, bottom, 0.0f, color }, { left, top, 0.0f, color }, { right, top, 0.0f, color },
         { left, bottom, 0.0f, color }, { right, top, 0.0f, color }, { right, bottom, 0.0f, color },
@@ -13274,9 +13631,9 @@ void BgfxBackend::Draw_Screen_Multiply_Quad(unsigned color, int x, int y, int wi
     IdentityMatrix(identity);
     bgfx::setViewTransform(kBgfxUIView, identity, identity);
     bgfx::setVertexBuffer(0, &vb);
-    bgfx::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A
+    bgfxc::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A
                    | BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_ZERO, BGFX_STATE_BLEND_SRC_COLOR));
-    bgfx::submit(kBgfxUIView, g_device.passthroughProgram);
+    bgfxc::submit(kBgfxUIView, g_device.passthroughProgram);
 }
 
 // -- Draw calls --------------------------------------------------------------
@@ -13338,7 +13695,7 @@ void SubmitEngineDraw(unsigned short start_index,
     if (g_overrides.suppressDraw)
     {
         g_stats.skippedDraws++;
-        bgfx::discard(BGFX_DISCARD_ALL);
+        bgfxc::discard(BGFX_DISCARD_ALL);
         return;
     }
     if (!g_device.initialized)
@@ -13376,7 +13733,7 @@ void SubmitEngineDraw(unsigned short start_index,
         // other skip path in this function. An instanced batch has already bound its instance
         // buffer by the time this runs; without the discard that state leaks into the next
         // submit, which then draws instanceCount overlapping copies.
-        bgfx::discard(BGFX_DISCARD_ALL);
+        bgfxc::discard(BGFX_DISCARD_ALL);
         return;
     }
     FlushPendingBoundDynamicRangeUploads();
@@ -13395,7 +13752,7 @@ void SubmitEngineDraw(unsigned short start_index,
                             g_draw.state,
                             !have_vb && !have_ib ? "skip-no-vb-ib" : (!have_vb ? "skip-no-vb" : "skip-no-ib"));
         g_stats.skippedDraws++;
-        bgfx::discard(BGFX_DISCARD_ALL);
+        bgfxc::discard(BGFX_DISCARD_ALL);
         return;
     }
     if (g_draw.useTransientVB)
@@ -13487,7 +13844,7 @@ void SubmitEngineDraw(unsigned short start_index,
         || (BgfxProbeFlag("GGC_PROBE_NO_SORTED") && submitView == kBgfxEngineSortView))
     {
         g_stats.skippedDraws++;
-        bgfx::discard(BGFX_DISCARD_ALL);
+        bgfxc::discard(BGFX_DISCARD_ALL);
         return;
     }
     if (ShouldAllowBgfxDiagnosticDrawOverrides()
@@ -13495,7 +13852,7 @@ void SubmitEngineDraw(unsigned short start_index,
         && submitView == kBgfxEffectOverlayView)
     {
         g_stats.skippedDraws++;
-        bgfx::discard(BGFX_DISCARD_ALL);
+        bgfxc::discard(BGFX_DISCARD_ALL);
         return;
     }
     if (ShouldAllowBgfxDiagnosticDrawOverrides()
@@ -13503,7 +13860,7 @@ void SubmitEngineDraw(unsigned short start_index,
         && submitView == kBgfxEngineSortView)
     {
         g_stats.skippedDraws++;
-        bgfx::discard(BGFX_DISCARD_ALL);
+        bgfxc::discard(BGFX_DISCARD_ALL);
         return;
     }
     // Push the engine view+projection when they change. setViewTransform
@@ -13677,24 +14034,24 @@ void SubmitEngineDraw(unsigned short start_index,
     {
         if (bgfx::isValid(g_device.smudgeProgram))
         {
-            bgfx::setTexture(0, g_uniforms.sTex0, g_device.sceneSmudgeCopy,
+            bgfxc::setTexture(0, g_uniforms.sTex0, g_device.sceneSmudgeCopy,
                              BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
             if (bgfx::isValid(g_uniforms.uSmudgeClip))
             {
-                bgfx::setUniform(g_uniforms.uSmudgeClip, g_views.smudgeClip);
+                bgfxc::setUniform(g_uniforms.uSmudgeClip, g_views.smudgeClip);
             }
-            bgfx::setState(BGFX_STATE_WRITE_RGB
+            bgfxc::setState(BGFX_STATE_WRITE_RGB
                            | BGFX_STATE_DEPTH_TEST_ALWAYS
                            | BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_SRC_ALPHA,
                                                    BGFX_STATE_BLEND_INV_SRC_ALPHA)
                            | BGFX_STATE_MSAA);
-            bgfx::submit(kBgfxSmudgeView, g_device.smudgeProgram);
+            bgfxc::submit(kBgfxSmudgeView, g_device.smudgeProgram);
             g_stats.smudgeSubmits++;
         }
         else
         {
             g_stats.skippedDraws++;
-            bgfx::discard(BGFX_DISCARD_ALL);
+            bgfxc::discard(BGFX_DISCARD_ALL);
         }
         return;
     }
@@ -13876,7 +14233,7 @@ void SubmitEngineDraw(unsigned short start_index,
             g_draw.texcoordSelect[2] = 1.0f;
             if (bgfx::isValid(g_uniforms.uShroudParams))
             {
-                bgfx::setUniform(g_uniforms.uShroudParams, g_draw.shroudTextureParams);
+                bgfxc::setUniform(g_uniforms.uShroudParams, g_draw.shroudTextureParams);
             }
         }
         if (!shroudDetected)
@@ -13886,7 +14243,7 @@ void SubmitEngineDraw(unsigned short start_index,
         else if (ShouldAllowBgfxDiagnosticDrawOverrides()
             && GgcFlags::Enabled(GgcFlag_BgfxSkipShroudOverlay))
         {
-            bgfx::discard(BGFX_DISCARD_ALL);
+            bgfxc::discard(BGFX_DISCARD_ALL);
             return;
         }
         const bool delayedObjectShroudPass =
@@ -13964,7 +14321,7 @@ void SubmitEngineDraw(unsigned short start_index,
                                           g_draw.sceneAmbient,
                                           sizeof(g_draw.sceneAmbient)))
         {
-            bgfx::setUniform(g_uniforms.uSceneAmbient, g_draw.sceneAmbient);
+            bgfxc::setUniform(g_uniforms.uSceneAmbient, g_draw.sceneAmbient);
         }
     }
     if (bgfx::isValid(g_uniforms.uLightingEnabled))
@@ -13978,7 +14335,7 @@ void SubmitEngineDraw(unsigned short start_index,
         if (ShouldUploadFrameConstUniform(s_lightingEnabledGuard, submitView,
                                           lightingEnabledValue, sizeof(forced)))
         {
-            bgfx::setUniform(g_uniforms.uLightingEnabled, lightingEnabledValue);
+            bgfxc::setUniform(g_uniforms.uLightingEnabled, lightingEnabledValue);
         }
     }
 
@@ -13988,7 +14345,7 @@ void SubmitEngineDraw(unsigned short start_index,
         if (ShouldUploadFrameConstUniform(s_texcoordSelectGuard, submitView,
                                           g_draw.texcoordSelect, sizeof(g_draw.texcoordSelect)))
         {
-            bgfx::setUniform(g_uniforms.uTexcoordSelect, g_draw.texcoordSelect);
+            bgfxc::setUniform(g_uniforms.uTexcoordSelect, g_draw.texcoordSelect);
         }
     }
 
@@ -14056,7 +14413,7 @@ void SubmitEngineDraw(unsigned short start_index,
         && IsRevealGridTexture(g_draw.sourceTextures[0]))
     {
         g_stats.skippedDraws++;
-        bgfx::discard(BGFX_DISCARD_ALL);
+        bgfxc::discard(BGFX_DISCARD_ALL);
         return;
     }
 
@@ -14065,7 +14422,7 @@ void SubmitEngineDraw(unsigned short start_index,
         LogBgfxRevealDraw("submit-engine", submitView,
                           polygon_count, vertex_count, state, "skip-missing");
         g_stats.skippedDraws++;
-        bgfx::discard(BGFX_DISCARD_ALL);
+        bgfxc::discard(BGFX_DISCARD_ALL);
         return;
     }
 
@@ -14078,7 +14435,7 @@ void SubmitEngineDraw(unsigned short start_index,
                     || g_draw.stencilPassOpBits == BGFX_STENCIL_OP_PASS_Z_DECRSAT))
             {
                 g_stats.skippedDraws++;
-                bgfx::discard(BGFX_DISCARD_ALL);
+                bgfxc::discard(BGFX_DISCARD_ALL);
                 return;
             }
             uint64_t volumeState = BgfxShadowVolumeDepthState() | (state & BGFX_STATE_PT_MASK);
@@ -14091,7 +14448,7 @@ void SubmitEngineDraw(unsigned short start_index,
             {
                 volumeState |= BGFX_STATE_CULL_CCW;
             }
-            bgfx::setState(volumeState);
+            bgfxc::setState(volumeState);
             if (BgfxTwoSidedStencilVolumes())
             {
                 const uint32_t common = g_draw.stencilFuncBits
@@ -14115,7 +14472,7 @@ void SubmitEngineDraw(unsigned short start_index,
                 SetDrawStencil(BuildCurrentStencilState());
             }
             BindShadowVolumeBiasUniform();
-            bgfx::submit(BgfxShadowVolumeSubmitView(), g_device.shadowVolumeProgram);
+            bgfxc::submit(BgfxShadowVolumeSubmitView(), g_device.shadowVolumeProgram);
             g_stats.shadowVolumeSubmits++;
             LogBgfxStencilShadowEvent("side-wall-submit", nullptr,
                                       polygon_count, vertex_count);
@@ -14124,7 +14481,7 @@ void SubmitEngineDraw(unsigned short start_index,
         LogBgfxStencilShadowEvent("side-wall-skip", "legacy-stencil-disabled",
                                   polygon_count, vertex_count);
         g_stats.skippedDraws++;
-        bgfx::discard(BGFX_DISCARD_ALL);
+        bgfxc::discard(BGFX_DISCARD_ALL);
         return;
     }
 
@@ -14179,7 +14536,7 @@ void SubmitEngineDraw(unsigned short start_index,
         && !sortedMaterialDecal
         && !localModelMaterialDecal;
 
-    bgfx::setState(state);
+    bgfxc::setState(state);
     if (applyStencil)
     {
         SetDrawStencil(BuildCurrentStencilState());
@@ -14198,15 +14555,15 @@ void SubmitEngineDraw(unsigned short start_index,
         program = g_device.treeProgram;
         if (bgfx::isValid(g_uniforms.uSwayTable))
         {
-            bgfx::setUniform(g_uniforms.uSwayTable, g_draw.swayTable, kSwayTableEntries);
+            bgfxc::setUniform(g_uniforms.uSwayTable, g_draw.swayTable, kSwayTableEntries);
         }
         if (bgfx::isValid(g_uniforms.uShroudOffset))
         {
-            bgfx::setUniform(g_uniforms.uShroudOffset, g_draw.shroudOffset);
+            bgfxc::setUniform(g_uniforms.uShroudOffset, g_draw.shroudOffset);
         }
         if (bgfx::isValid(g_uniforms.uShroudScale))
         {
-            bgfx::setUniform(g_uniforms.uShroudScale, g_draw.shroudScale);
+            bgfxc::setUniform(g_uniforms.uShroudScale, g_draw.shroudScale);
         }
     }
     // TheSuperHackers @bugfix bobtista 10/07/2026 Bind the sorted texture-array
@@ -14218,7 +14575,7 @@ void SubmitEngineDraw(unsigned short start_index,
         const bgfx::TextureHandle pageTex = BgfxSortedTextureArrayPageHandle(g_draw.sortedArrayPage);
         if (bgfx::isValid(pageTex) && bgfx::isValid(g_device.sortedArrayProgram))
         {
-            bgfx::setTexture(kBgfxSortedArraySamplerStage, g_uniforms.sTexArray,
+            bgfxc::setTexture(kBgfxSortedArraySamplerStage, g_uniforms.sTexArray,
                              pageTex,
                              g_draw.samplerFlags[0] | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
             program = g_device.sortedArrayProgram;
@@ -14240,7 +14597,7 @@ void SubmitEngineDraw(unsigned short start_index,
                 s_frameConstUpdatedFrame = g_stats.frameIndex;
                 PackAndUploadFrameConstTexture();
             }
-            bgfx::setTexture(kBgfxFrameConstSamplerStage, g_uniforms.sFrameConst,
+            bgfxc::setTexture(kBgfxFrameConstSamplerStage, g_uniforms.sFrameConst,
                              g_device.frameConstTexture,
                              BGFX_SAMPLER_POINT | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
             program = g_device.uberFrameConstProgram;
@@ -14248,11 +14605,11 @@ void SubmitEngineDraw(unsigned short start_index,
     }
     if (shadowOnlyDraw)
     {
-        bgfx::discard(BGFX_DISCARD_ALL);
+        bgfxc::discard(BGFX_DISCARD_ALL);
     }
     else
     {
-        bgfx::submit(submitView, program);
+        bgfxc::submit(submitView, program);
         LogBgfxEffectSubmit("submit-engine", submitView,
                             polygon_count, vertex_count, state, "submit");
         LogBgfxRevealDraw("submit-engine", submitView,
@@ -14421,7 +14778,7 @@ void SubmitEngineDraw(unsigned short start_index,
             | BGFX_STATE_DEPTH_TEST_LESS
             | (state & BGFX_STATE_CULL_MASK)
             | (state & BGFX_STATE_PT_MASK);
-        bgfx::setState(depthState);
+        bgfxc::setState(depthState);
         // The alpha-aware shadow caster shader samples the base texture and re-applies
         // the draw's alpha test; bind both so cutout geometry casts its real silhouette.
         // Opaque draws pass an inactive test (y = 0) and skip the discard. Preserved
@@ -14435,7 +14792,7 @@ void SubmitEngineDraw(unsigned short start_index,
             }
             if (bgfx::isValid(baseTex) && bgfx::isValid(g_uniforms.sTex0))
             {
-                bgfx::setTexture(0, g_uniforms.sTex0, baseTex, GetCurrentStageSamplerFlags(0));
+                bgfxc::setTexture(0, g_uniforms.sTex0, baseTex, GetCurrentStageSamplerFlags(0));
             }
             if (bgfx::isValid(g_uniforms.uAtestParams))
             {
@@ -14453,7 +14810,7 @@ void SubmitEngineDraw(unsigned short start_index,
                     shadowAtest[0] = 0.12f;
                     shadowAtest[1] = 1.0f;
                 }
-                bgfx::setUniform(g_uniforms.uAtestParams, shadowAtest);
+                bgfxc::setUniform(g_uniforms.uAtestParams, shadowAtest);
             }
         }
         if (casterToDepth)
@@ -14467,7 +14824,7 @@ void SubmitEngineDraw(unsigned short start_index,
             }
             const bgfx::ProgramHandle depthProg = g_draw.drawIsInstanced
                 ? g_device.sceneDepthInstancedProgram : g_device.sceneDepthProgram;
-            bgfx::submit(kBgfxSceneDepthView, depthProg, 0, discard);
+            bgfxc::submit(kBgfxSceneDepthView, depthProg, 0, discard);
             g_stats.sceneDepthSubmits++;
         }
         if (casterToPointShadow)
@@ -14483,7 +14840,7 @@ void SubmitEngineDraw(unsigned short start_index,
             // limited to the sun-shadow caster set: solid buildings/vehicles can be ordinary depth
             // casters even when they are not otherwise being submitted to the sun map, and the particle
             // cannon beam still needs their silhouettes.
-            bgfx::submit(kBgfxPointShadowView, pointProg, 0,
+            bgfxc::submit(kBgfxPointShadowView, pointProg, 0,
                          (casterToShadow || casterToPointShadow2) ? BGFX_DISCARD_NONE : BGFX_DISCARD_ALL);
         }
         if (casterToPointShadow2)
@@ -14494,7 +14851,7 @@ void SubmitEngineDraw(unsigned short start_index,
             }
             const bgfx::ProgramHandle point2Prog = g_draw.drawIsInstanced
                 ? g_device.shadowCasterInstancedProgram : g_device.shadowCasterProgram;
-            bgfx::submit(kBgfxPointShadow2View, point2Prog, 0,
+            bgfxc::submit(kBgfxPointShadow2View, point2Prog, 0,
                          casterToShadow ? BGFX_DISCARD_NONE : BGFX_DISCARD_ALL);
         }
         if (casterToShadow)
@@ -14507,7 +14864,7 @@ void SubmitEngineDraw(unsigned short start_index,
             }
             const bgfx::ProgramHandle sunProg = g_draw.drawIsInstanced
                 ? g_device.shadowCasterInstancedProgram : g_device.shadowCasterProgram;
-            bgfx::submit(kBgfxShadowMapView, sunProg, 0, BGFX_DISCARD_ALL);
+            bgfxc::submit(kBgfxShadowMapView, sunProg, 0, BGFX_DISCARD_ALL);
             ++s_shadowCasterSubmitCount;
             static int s_loggedAlphaCaster = 0;
             if (BgfxDiagVerbose() && isAlphaTested && s_loggedAlphaCaster < 1)
@@ -14640,7 +14997,7 @@ void BgfxBackend::Draw_Triangles(unsigned short start_index,
     {
         if (g_device.initialized)
         {
-            bgfx::discard(BGFX_DISCARD_ALL);
+            bgfxc::discard(BGFX_DISCARD_ALL);
         }
         return;
     }
@@ -14664,7 +15021,7 @@ void BgfxBackend::Draw_Triangles(unsigned int buffer_type,
     {
         if (g_device.initialized)
         {
-            bgfx::discard(BGFX_DISCARD_ALL);
+            bgfxc::discard(BGFX_DISCARD_ALL);
         }
         return;
     }
@@ -14847,7 +15204,7 @@ const bgfx::Memory * CopySliceToBgfxMemory(const TextureDesc & desc, const MipSl
     }
 
     const unsigned uploadBytes = rows * expectedPitch;
-    const bgfx::Memory * mem = bgfx::alloc(uploadBytes);
+    const bgfx::Memory * mem = bgfxc::alloc(uploadBytes);
     const uint8_t * src = static_cast<const uint8_t *>(slice.data);
     uint8_t * dst = mem->data;
     for (unsigned row = 0; row < rows; ++row) {
@@ -14909,7 +15266,7 @@ bgfx::VertexBufferHandle CreateStaticVertexBufferFromInitialData(const BufferDes
         return BGFX_INVALID_HANDLE;
     }
 
-    bgfx::VertexBufferHandle h = bgfx::createVertexBuffer(bgfx::copy(initial_data, desc.size_bytes), layout);
+    bgfx::VertexBufferHandle h = bgfx::createVertexBuffer(bgfxc::copy(initial_data, desc.size_bytes), layout);
     return h;
 }
 
@@ -14926,7 +15283,7 @@ bgfx::IndexBufferHandle CreateStaticIndexBufferFromInitialData(const BufferDesc 
     }
 
     const uint64_t flags = indices_are_32bit ? BGFX_BUFFER_INDEX32 : BGFX_BUFFER_NONE;
-    bgfx::IndexBufferHandle h = bgfx::createIndexBuffer(bgfx::copy(initial_data, desc.size_bytes), flags);
+    bgfx::IndexBufferHandle h = bgfx::createIndexBuffer(bgfxc::copy(initial_data, desc.size_bytes), flags);
     return h;
 }
 

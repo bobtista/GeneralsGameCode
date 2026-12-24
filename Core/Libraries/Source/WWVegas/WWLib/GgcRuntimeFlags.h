@@ -131,7 +131,7 @@ enum GgcFlagType
 	X(GgcFlag_Dx8ScreenshotLogicFrame, "GGC_DX8_SCREENSHOT_LOGICFRAME", NULL, GgcTier_Harness, GgcFlagType_Int, 0, 0.0f, "logic frame that triggers one deterministic DX8 screenshot") \
 	X(GgcFlag_BgfxFrameTimingAfter, "GGC_BGFX_FRAME_TIMING_AFTER", NULL, GgcTier_Harness, GgcFlagType_Int, -1, 0.0f, "frame at which to start the per-section frame-timing CSV capture") \
 	X(GgcFlag_BgfxFrameTimingInterval, "GGC_BGFX_FRAME_TIMING_INTERVAL", NULL, GgcTier_Harness, GgcFlagType_Int, 60, 0.0f, "frames between frame-timing CSV emits") \
-	X(GgcFlag_BgfxFrameTimingPath, "GGC_BGFX_FRAME_TIMING_PATH", NULL, GgcTier_Harness, GgcFlagType_String, 0, 0.0f, "base path for the frame-timing CSV output") \
+	X(GgcFlag_BgfxFrameTimingPath, "GGC_BGFX_FRAME_TIMING_PATH", NULL, GgcTier_Harness, GgcFlagType_String, 0, 0.0f, "base path for the frame-timing CSV output, which GGC_DIAGNOSTIC_TOOLS builds extend with ds_<category>_<counter> draw stats columns") \
 	X(GgcFlag_RenderDocCaptureAfter, "GGC_RENDERDOC_CAPTURE_AFTER", NULL, GgcTier_Harness, GgcFlagType_Int, -1, 0.0f, "frame at which to trigger a RenderDoc capture") \
 	X(GgcFlag_RenderDocCaptureInterval, "GGC_RENDERDOC_CAPTURE_INTERVAL", NULL, GgcTier_Harness, GgcFlagType_Int, 0, 0.0f, "frames between repeated RenderDoc captures") \
 	X(GgcFlag_AutoExitSeconds, "GGC_AUTO_EXIT_SECONDS", NULL, GgcTier_Harness, GgcFlagType_Int, 0, 0.0f, "exit the game after N wall-clock seconds of engine update") \
