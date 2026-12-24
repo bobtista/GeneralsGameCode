@@ -125,8 +125,16 @@ void StoreCache(const std::string& body)
 			return;
 		}
 	}
-	std::remove(path.c_str());
-	std::rename(temporary.c_str(), path.c_str());
+#if defined(_WIN32)
+	const bool bReplaced = MoveFileExA(temporary.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH) != 0;
+#else
+	const bool bReplaced = std::rename(temporary.c_str(), path.c_str()) == 0;
+#endif
+	if (!bReplaced)
+	{
+		std::remove(temporary.c_str());
+		NetworkLog(ELogVerbosity::LOG_RELEASE, "[REPLAY]: Could not replace the cached replay generation table");
+	}
 }
 
 const Release* Find(uint32_t exeCRC, uint32_t iniCRC)

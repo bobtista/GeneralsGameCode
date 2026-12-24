@@ -1182,7 +1182,7 @@ Bool RecorderClass::replayMatchesGameVersion(const ReplayHeader& header)
 {
 	// TheSuperHackers @fix No longer checks the build time here to prevent incorrect Replay playback incompatibility messages when the Replay playback would actually be technically compatible.
 #if defined(GENONLINE)
-	// GenOnline @feature bobtista 19/12/2026 A replay of another release with the same logic generation plays the same
+	// GenOnline @feature bobtista 19/12/2026 A replay of another release with the same logic generation plays back the same.
 	if (GenOnlineReplayGenerations::SameGeneration(header.exeCRC, header.iniCRC, TheGlobalData->m_exeCRC, TheGlobalData->m_iniCRC))
 	{
 		return true;
@@ -1321,7 +1321,7 @@ Bool RecorderClass::playbackFile(AsciiString filename)
 		debugString.concat(tempStr);
 	}
 #if defined(GENONLINE)
-	// GenOnline @feature bobtista 19/12/2026 A replay of another release with the same logic generation plays the same
+	// GenOnline @feature bobtista 19/12/2026 A replay of another release with the same logic generation plays back the same.
 	if (GenOnlineReplayGenerations::SameGeneration(header.exeCRC, header.iniCRC, TheGlobalData->m_exeCRC, TheGlobalData->m_iniCRC))
 	{
 		exeDifferent = FALSE;
