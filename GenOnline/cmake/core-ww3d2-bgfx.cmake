@@ -3,8 +3,6 @@
 
 # Sources only the bgfx backend compiles.
 set(GGC_BGFX_EXTRA_SOURCES
-    FixedFunctionState.cpp
-    FixedFunctionState.h
     RenderStateDefs.h
     fixedfunctionlegacytypes.h
     Backend/BgfxBackendTypes.h
