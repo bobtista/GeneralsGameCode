@@ -623,6 +623,11 @@ struct OptionsResolution { int w; int h; };
 
 extern SDL_Window *TheSDL3Window;
 
+#if defined(__APPLE__)
+// GenOnline @bugfix bobtista 23/12/2026 Set by the main menu while it follows a resized window, so a mode change from the options always applies.
+Bool TheGameFollowsWindowSize = FALSE;
+#endif
+
 // Sizes a window in game resolution units. On Linux the window has SDL_WINDOW_HIGH_PIXEL_DENSITY, so on a scaled
 // desktop the game resolution is the window size in pixels and SDL takes the size in points: divide by the density.
 // Elsewhere everything stays in points. SDL rounds, so read the real size back with GetGameWindowSize.
@@ -899,7 +904,20 @@ Bool W3DDisplay::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt
 	extern SDL_Window *TheSDL3Window;
 	if (TheSDL3Window != nullptr)
 	{
-		if (windowed)
+#if defined(__APPLE__)
+		// GenOnline @bugfix bobtista 22/12/2026 A window that already has the size stays as it is, because the green button puts a windowed game into fullscreen and the code below takes it out again.
+		int currentW = 0;
+		int currentH = 0;
+		GetGameWindowSize(&currentW, &currentH);
+		const bool keepWindow = TheGameFollowsWindowSize && currentW == (int)xres && currentH == (int)yres;
+#else
+		const bool keepWindow = false;
+#endif
+		if (keepWindow)
+		{
+			SDL_SyncWindow(TheSDL3Window);
+		}
+		else if (windowed)
 		{
 			SDL_SetWindowFullscreen(TheSDL3Window, false);
 			SetGameWindowSize((int)xres, (int)yres);
