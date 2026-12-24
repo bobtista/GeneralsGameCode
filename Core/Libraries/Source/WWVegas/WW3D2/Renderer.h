@@ -376,6 +376,13 @@ public:
                                    unsigned int polygon_count, unsigned int vertex_count);
     static void Begin_Sorted_Batch_Pass();
     static void End_Sorted_Batch_Pass();
+#if defined(GENONLINE)
+    // GenOnline @performance bobtista 22/12/2026 Sorted triangle batching asks the backend for the projection and routing the sorted draws really get.
+    // Returns false when the sorted draws would not use one known projection, so the pool keeps its depth order.
+    static bool Get_Sorted_Reorder_Projection(Matrix4x4 & projection);
+    // screen_box is false when the draw uses another transform than the captured view and world, additive is false when the final blend is not additive.
+    static void Get_Sorted_Reorder_Node(const RenderSortedBatchState & state, bool & screen_box, bool & additive);
+#endif
     static void Set_Mesh_Render_Active(bool active);
     static void Set_Point_Group_Render_Active(bool active);
     static void Set_Streak_Render_Active(bool active);

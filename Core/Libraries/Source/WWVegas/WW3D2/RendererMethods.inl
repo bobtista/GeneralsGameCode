@@ -197,6 +197,10 @@ GGC_RENDERER_METHOD(bool, Submit_Sorted_Packet, (const RenderSortedBatchState & 
 GGC_RENDERER_METHOD(void, Submit_Sorted_Draw, (const DynamicVBAccessClass & dyn_vb, const DynamicIBAccessClass & dyn_ib, unsigned int polygon_count, unsigned int vertex_count), (dyn_vb, dyn_ib, polygon_count, vertex_count))
 GGC_RENDERER_METHOD(void, Begin_Sorted_Batch_Pass, (), ())
 GGC_RENDERER_METHOD(void, End_Sorted_Batch_Pass, (), ())
+#if defined(GENONLINE)
+GGC_RENDERER_METHOD(bool, Get_Sorted_Reorder_Projection, (Matrix4x4 & projection), (projection))
+GGC_RENDERER_METHOD(void, Get_Sorted_Reorder_Node, (const RenderSortedBatchState & state, bool & screen_box, bool & additive), (state, screen_box, additive))
+#endif
 GGC_RENDERER_METHOD(void, Set_Mesh_Render_Active, (bool active), (active))
 GGC_RENDERER_METHOD(void, Set_Point_Group_Render_Active, (bool active), (active))
 GGC_RENDERER_METHOD(void, Set_Streak_Render_Active, (bool active), (active))

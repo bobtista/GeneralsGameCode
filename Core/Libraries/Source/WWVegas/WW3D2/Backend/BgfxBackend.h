@@ -211,6 +211,11 @@ public:
                                          unsigned int size_bytes);
     static void Begin_Sorted_Batch_Pass();
     static void End_Sorted_Batch_Pass();
+#if defined(GENONLINE)
+    // GenOnline @performance bobtista 22/12/2026 Sorted triangle batching queries.
+    static bool Get_Sorted_Reorder_Projection(Matrix4x4 & projection);
+    static void Get_Sorted_Reorder_Node(unsigned int draw_flags, TextureBaseClass * texture, bool & screen_box, bool & additive);
+#endif
     static void Apply_Sorted_Batch_State(const RenderBackendSortedBatchState & state);
     static void Set_Point_Group_Render_Active(bool active);
     static void Set_Streak_Render_Active(bool active);
