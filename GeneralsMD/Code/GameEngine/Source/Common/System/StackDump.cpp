@@ -461,6 +461,18 @@ void WriteStackLine(void*address, void (*callback)(const char*))
 
 //*****************************************************************************
 //*****************************************************************************
+#if defined(_M_X64) || defined(__x86_64__) || defined(_M_ARM64)
+// GenOnline @fix bobtista 23/12/2026 A 64 bit exception context walks as it is, because the DWORD registers of StackDumpFromContext cut addresses above 4 GiB.
+static void StackDumpFromExceptionContext(const CONTEXT* exceptionContext)
+{
+	if (!InitSymbolInfo())
+		return;
+
+	CONTEXT context = *exceptionContext;
+	MakeStackTrace(context, 0, StackDumpDefaultHandler);
+}
+#endif
+
 void DumpExceptionInfo( unsigned int u, EXCEPTION_POINTERS* e_info )
 {
 	DEBUG_LOG_RAW(("\n"));
@@ -588,7 +600,7 @@ void DumpExceptionInfo( unsigned int u, EXCEPTION_POINTERS* e_info )
 	// register dump truncates the 64-bit IP only for the legacy StackDumpFromContext call (the real
 	// x64 walk uses RtlCaptureContext/StackWalk64 above), the dump itself prints the full registers.
 #if defined(_M_X64) || defined(__x86_64__)
-	StackDumpFromContext((DWORD)context->Rip, (DWORD)context->Rsp, (DWORD)context->Rbp, nullptr);
+	StackDumpFromExceptionContext(context);
 
 	/*
 	** Dump the registers.
@@ -607,7 +619,7 @@ void DumpExceptionInfo( unsigned int u, EXCEPTION_POINTERS* e_info )
 	eip_ptr = (unsigned char *) (context->Rip);
 #elif defined(_M_ARM64)
 	// GenOnline @fix bobtista 19/12/2026 The ARM64 CONTEXT holds Pc, Sp, Fp, Lr and the X registers.
-	StackDumpFromContext((DWORD)context->Pc, (DWORD)context->Sp, (DWORD)context->Fp, nullptr);
+	StackDumpFromExceptionContext(context);
 
 	DOUBLE_DEBUG ( ( "Pc:%016llX\tSp:%016llX\tFp:%016llX\tLr:%016llX", context->Pc, context->Sp, context->Fp, context->Lr));
 	DOUBLE_DEBUG ( ( "X0:%016llX\tX1:%016llX\tX2:%016llX\tX3:%016llX", context->X0, context->X1, context->X2, context->X3));
