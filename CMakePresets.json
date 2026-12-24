@@ -281,6 +281,19 @@
             }
         },
         {
+            "name": "win-arm64-vcpkg-bgfx-sdl3",
+            "inherits": "win64-vcpkg-bgfx-sdl3",
+            "displayName": "Windows ARM64 VCPKG Release (bgfx, SDL3)",
+            "description": "Zero Hour game only for Windows on Arm, with bgfx DX11, SDL3, OpenAL Soft and FFmpeg.",
+            "architecture": {
+                "value": "ARM64",
+                "strategy": "external"
+            },
+            "cacheVariables": {
+                "VCPKG_TARGET_TRIPLET": "arm64-windows-static-md"
+            }
+        },
+        {
             "name": "macos",
             "inherits": "default-vcpkg",
             "displayName": "macOS VCPKG Release (bgfx Metal, SDL3)",
@@ -520,6 +533,14 @@
             "configurePreset": "win64-vcpkg-bgfx-sdl3",
             "displayName": "Build Windows 64bit VCPKG Release (bgfx, SDL3)",
             "description": "Build Windows 64bit VCPKG Release (bgfx, SDL3)",
+            "configuration": "Release",
+            "targets": ["z_generals"]
+        },
+        {
+            "name": "win-arm64-vcpkg-bgfx-sdl3",
+            "configurePreset": "win-arm64-vcpkg-bgfx-sdl3",
+            "displayName": "Build Windows ARM64 VCPKG Release (bgfx, SDL3)",
+            "description": "Build Windows ARM64 VCPKG Release (bgfx, SDL3)",
             "configuration": "Release",
             "targets": ["z_generals"]
         },

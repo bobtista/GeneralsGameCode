@@ -86,13 +86,18 @@ static inline uint32_t _lrotl(uint32_t value, int shift)
 #ifndef _rdtsc
 #ifdef _WIN32
 #include <intrin.h>
+#if !defined(_M_ARM64)
 #pragma intrinsic(__rdtsc)
+#endif
 #endif // _WIN32
 #endif // _rdtsc
 #ifndef _rdtsc
 static inline uint64_t _rdtsc()
 {
-#ifdef _WIN32
+#if defined(_WIN32) && defined(_M_ARM64)
+    // GenOnline @fix bobtista 19/12/2026 MSVC for ARM64 has no __rdtsc, so read the virtual counter as the aarch64 branch does.
+    return _ReadStatusReg(ARM64_CNTVCT);
+#elif defined(_WIN32)
     return __rdtsc();
 #elif defined(__has_builtin) && __has_builtin(__builtin_readcyclecounter)
     return __builtin_readcyclecounter();

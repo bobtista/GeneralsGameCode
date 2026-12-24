@@ -7,6 +7,16 @@ vcpkg_from_github(
     HEAD_REF main
 )
 
+# MSVC names arm64 _M_ARM64, not __aarch64__, so minbase cannot tell the byte order on Windows on Arm.
+set(_minbase_identify "${SOURCE_PATH}/src/public/minbase/minbase_identify.h")
+file(READ "${_minbase_identify}" _minbase_identify_contents)
+string(REPLACE
+    "defined(__arm64__) || defined(__aarch64__) ||"
+    "defined(__arm64__) || defined(__aarch64__) || defined(_M_ARM64) ||"
+    _minbase_identify_contents
+    "${_minbase_identify_contents}")
+file(WRITE "${_minbase_identify}" "${_minbase_identify_contents}")
+
 vcpkg_check_features(
     OUT_FEATURE_OPTIONS FEATURE_OPTIONS
     FEATURES

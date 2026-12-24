@@ -532,6 +532,9 @@ void Dump_Exception_Info(EXCEPTION_POINTERS *e_info)
 	} else {
 		DebugString ("Exception Handler: context->Eip is bad code pointer\n");
 	}
+#elif defined(_M_ARM64)
+	// GenOnline @fix bobtista 19/12/2026 The ARM64 CONTEXT names the program counter Pc.
+	sprintf (scrap, "Exception occurred at %p\r\n", (void*)context->Pc);
 #else
 	// TODO: Symbolize the faulting address on x64 by wiring
 	// SymGetSymFromAddr64 into Load_Image_Helper. Build+verify on a Windows x64 machine. The raw
