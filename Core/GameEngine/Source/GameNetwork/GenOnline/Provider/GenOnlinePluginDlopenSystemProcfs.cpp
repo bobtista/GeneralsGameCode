@@ -23,10 +23,6 @@
 
 #include "GameNetwork/GenOnline/Provider/GenOnlinePluginDlopenSystem.h"
 
-#include <linux/fs.h>
-#include <linux/magic.h>
-#include <sys/ioctl.h>
-#include <sys/vfs.h>
 #include <unistd.h>
 
 #include <climits>
@@ -38,9 +34,6 @@ namespace GenOnlinePluginDlopenSystem
 {
 namespace
 {
-// The exFAT magic number is missing from older kernel headers.
-constexpr long kExfatSuperMagic = 0x2011BAB0;
-
 bool ReadLink(const std::string& link, std::string& outTarget)
 {
 	std::vector<char> buffer(PATH_MAX);
@@ -100,30 +93,8 @@ bool GetExecutablePath(std::string& outPath)
 	return true;
 }
 
-// A folder with the casefold attribute and the FAT and exFAT file systems compare names without case. Every other
-// Linux file system compares them with case.
-bool HasCaseSensitiveNames(int folderDescriptor)
-{
-#if defined(FS_CASEFOLD_FL)
-	int flags = 0;
-	if (ioctl(folderDescriptor, FS_IOC_GETFLAGS, &flags) == 0 && (flags & FS_CASEFOLD_FL) != 0)
-	{
-		return false;
-	}
-#endif
-
-	struct statfs fileSystem = {};
-	if (fstatfs(folderDescriptor, &fileSystem) != 0)
-	{
-		return false;
-	}
-
-	const long type = static_cast<long>(fileSystem.f_type);
-	return type != MSDOS_SUPER_MAGIC && type != kExfatSuperMagic;
-}
-
-// The manifest keys fold only ASCII letters, and a folder that is not case sensitive cannot hold two names that
-// differ only in the case of other letters.
+// A manifest path holds no letters other than ASCII letters, so folding those finds every pair of names that differ
+// only in case.
 std::string FoldName(const std::string& name)
 {
 	std::string folded = name;
