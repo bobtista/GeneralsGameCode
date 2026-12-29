@@ -84,6 +84,10 @@
 #include <bgfx/bgfx.h>
 #include <bgfx/platform.h>
 #include <bx/math.h>
+#if defined(_M_X64) || defined(__SSE2__) || (defined(_M_IX86_FP) && _M_IX86_FP >= 2)
+#define BGFX_BACKEND_SSE2 1
+#include <emmintrin.h>
+#endif
 #include <bx/file.h>
 #include <bx/error.h>
 #include <bimg/bimg.h>
@@ -10105,6 +10109,46 @@ struct FrameConstUniformGuard
     uint8_t value[512]; // fits the packed material block (MU_COUNT vec4s) and the cascade matrices
 };
 
+// GenOnline @performance bobtista 29/12/2026 MSVC expands memcmp to a four byte loop here, and the material block is compared on every draw.
+static bool UniformBytesEqual(const uint8_t * a, const uint8_t * b, unsigned sizeBytes)
+{
+#if defined(BGFX_BACKEND_SSE2)
+    while (sizeBytes >= 16)
+    {
+        const __m128i va = _mm_loadu_si128(reinterpret_cast<const __m128i *>(a));
+        const __m128i vb = _mm_loadu_si128(reinterpret_cast<const __m128i *>(b));
+        if (_mm_movemask_epi8(_mm_cmpeq_epi8(va, vb)) != 0xFFFF)
+        {
+            return false;
+        }
+        a += 16;
+        b += 16;
+        sizeBytes -= 16;
+    }
+    if (sizeBytes == 0)
+    {
+        return true;
+    }
+#endif
+    return std::memcmp(a, b, sizeBytes) == 0;
+}
+
+// GenOnline @performance bobtista 29/12/2026 The kill switch is read only here, because a guard that records nothing never matches. Inlining this would put the static initializer check back on every call.
+static BX_NO_INLINE void RecordFrameConstUniform(FrameConstUniformGuard & guard,
+                                                 bgfx::ViewId view,
+                                                 const void * data,
+                                                 unsigned sizeBytes)
+{
+    if (UniformFrequencySplitDisabled() || sizeBytes > sizeof(guard.value))
+    {
+        return;
+    }
+    guard.frameIndex = g_stats.frameIndex;
+    guard.viewId = static_cast<uint16_t>(view);
+    guard.sizeBytes = static_cast<uint16_t>(sizeBytes);
+    std::memcpy(guard.value, data, sizeBytes);
+}
+
 static bool ShouldUploadFrameConstUniform(FrameConstUniformGuard & guard,
                                           bgfx::ViewId view,
                                           const void * data,
@@ -10115,21 +10159,14 @@ static bool ShouldUploadFrameConstUniform(FrameConstUniformGuard & guard,
     {
         return false;
     }
-    if (UniformFrequencySplitDisabled() || sizeBytes > sizeof(guard.value))
-    {
-        return true;
-    }
     if (guard.frameIndex == g_stats.frameIndex
         && guard.viewId == static_cast<uint16_t>(view)
         && guard.sizeBytes == sizeBytes
-        && std::memcmp(guard.value, data, sizeBytes) == 0)
+        && UniformBytesEqual(guard.value, static_cast<const uint8_t *>(data), sizeBytes))
     {
         return false;
     }
-    guard.frameIndex = g_stats.frameIndex;
-    guard.viewId = static_cast<uint16_t>(view);
-    guard.sizeBytes = static_cast<uint16_t>(sizeBytes);
-    std::memcpy(guard.value, data, sizeBytes);
+    RecordFrameConstUniform(guard, view, data, sizeBytes);
     return true;
 }
 
