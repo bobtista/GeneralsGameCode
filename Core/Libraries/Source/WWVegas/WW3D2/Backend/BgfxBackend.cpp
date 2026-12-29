@@ -345,7 +345,7 @@ BgfxFrame      g_frame;
 BgfxStats      g_stats;
 BgfxCaches     g_caches;
 // Asset-ingress resource side-table. id 0 is reserved invalid.
-BgfxResourceRegistry g_resourceRegistry = { {}, 1 };
+BgfxResourceRegistry g_resourceRegistry = { {}, 1, {} };
 
 // Defined in BgfxBackendTextures.cpp.
 bgfx::TextureFormat::Enum TranslateWW3DFormat(WW3DFormat fmt);
@@ -5453,6 +5453,7 @@ void BgfxBackend::Shutdown()
             }
             delete[] entry.cpuData;
         }
+        std::memset(g_resourceRegistry.slots, 0, sizeof(g_resourceRegistry.slots));
         g_resourceRegistry.table.clear();
         // TheSuperHackers @bugfix bobtista 02/06/2026 bgfx releases native GPU resources
         // lazily across its frame-latency window, so a single bgfx::frame() after queuing
@@ -7482,6 +7483,22 @@ static void LogBgfxBufferUpdate(const char *kind,
     }
 }
 
+static BgfxResourceEntry * FindResourceEntry(uint32_t id)
+{
+    BgfxResourceEntry *& slot = g_resourceRegistry.slots[id % BgfxResourceRegistry::kSlotCount];
+    if (slot != nullptr && slot->id == id)
+    {
+        return slot;
+    }
+    auto it = g_resourceRegistry.table.find(id);
+    if (it == g_resourceRegistry.table.end())
+    {
+        return nullptr;
+    }
+    slot = &it->second;
+    return slot;
+}
+
 // TheSuperHackers @refactor bobtista 11/04/2026 Dynamic buffer
 // ensure helpers. Return the cached dynamic VB / IB handle for the given
 // engine buffer, creating it sized to the full capacity on first sight.
@@ -7494,12 +7511,12 @@ BgfxResourceEntry * FindVertexBufferResourceEntry(const VertexBufferClass * vb)
     {
         return nullptr;
     }
-    auto it = g_resourceRegistry.table.find(vb->Get_Backend_Resource().id);
-    if (it == g_resourceRegistry.table.end())
+    BgfxResourceEntry * found = FindResourceEntry(vb->Get_Backend_Resource().id);
+    if (found == nullptr)
     {
         return nullptr;
     }
-    BgfxResourceEntry & entry = it->second;
+    BgfxResourceEntry & entry = *found;
     if (entry.kind != BGFX_RR_KIND_VB || entry.owner != vb)
     {
         return nullptr;
@@ -7513,12 +7530,12 @@ BgfxResourceEntry * FindIndexBufferResourceEntry(const IndexBufferClass * ib)
     {
         return nullptr;
     }
-    auto it = g_resourceRegistry.table.find(ib->Get_Backend_Resource().id);
-    if (it == g_resourceRegistry.table.end())
+    BgfxResourceEntry * found = FindResourceEntry(ib->Get_Backend_Resource().id);
+    if (found == nullptr)
     {
         return nullptr;
     }
-    BgfxResourceEntry & entry = it->second;
+    BgfxResourceEntry & entry = *found;
     if (entry.kind != BGFX_RR_KIND_IB || entry.owner != ib)
     {
         return nullptr;
@@ -15251,7 +15268,9 @@ RenderResource RegisterResourceEntry(const BgfxResourceEntry & entry)
 {
     RenderResource rr;
     rr.id = AllocResourceId();
-    g_resourceRegistry.table[rr.id] = entry;
+    BgfxResourceEntry & stored = g_resourceRegistry.table[rr.id];
+    stored = entry;
+    stored.id = rr.id;
     return rr;
 }
 
@@ -15514,6 +15533,11 @@ void BgfxBackend::Destroy_Resource(RenderResource h)
     }
 
     delete[] entry.cpuData;
+    BgfxResourceEntry *& slot = g_resourceRegistry.slots[h.id % BgfxResourceRegistry::kSlotCount];
+    if (slot == &entry)
+    {
+        slot = nullptr;
+    }
     g_resourceRegistry.table.erase(it);
 }
 

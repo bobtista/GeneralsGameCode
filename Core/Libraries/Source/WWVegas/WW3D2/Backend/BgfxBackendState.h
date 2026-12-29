@@ -756,6 +756,7 @@ struct BgfxResourceEntry
     uint32_t cpuSize;
     bool cpuValid;
     bool staticEligible;
+    uint32_t id;
 };
 
 struct BgfxResourceRegistry
@@ -763,6 +764,9 @@ struct BgfxResourceRegistry
     // id 0 is reserved for kInvalidRenderResource. Allocate starting at 1.
     std::unordered_map<uint32_t, BgfxResourceEntry> table;
     uint32_t next_id;
+    // GenOnline @performance bobtista 29/12/2026 Every buffer bind reads the table several times, so recent entries are found by id without hashing. An erased entry must leave its slot first.
+    static const uint32_t kSlotCount = 1024;
+    BgfxResourceEntry * slots[kSlotCount];
 };
 
 extern BgfxResourceRegistry g_resourceRegistry;

@@ -18,6 +18,7 @@
 // Release_Cached_Texture, Capture_Shroud_Texture.
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cstring>
 #include <cstdio>
@@ -3190,7 +3191,8 @@ bool BgfxBuildTextureThumbnail(
 
 struct BgfxTextureData
 {
-    BgfxTextureData() : Revision(0), Missing(false), NameFlags(0) {}
+    BgfxTextureData() : Id(0), Revision(0), Missing(false), NameFlags(0) {}
+    uint64_t Id;
     std::vector<BgfxTextureMip> Mips;
     unsigned Revision;
     bool Missing;
@@ -3205,15 +3207,31 @@ static std::unordered_map<uint64_t, BgfxTextureData> & TextureDataTable()
     return *table;
 }
 
+// GenOnline @performance bobtista 29/12/2026 Every texture bind reads this table several times, so recent entries are found by id without hashing. An erased entry must leave its slot first.
+static const size_t kTextureDataSlotCount = 1024;
+static std::atomic<const BgfxTextureData *> s_textureDataSlots[kTextureDataSlotCount];
+
 static const BgfxTextureData * FindTextureData(const TextureBaseClass * texture)
 {
     if (texture == nullptr || !texture->Has_Backend_Resource())
     {
         return nullptr;
     }
+    const uint64_t id = texture->Get_Backend_Resource().id;
+    std::atomic<const BgfxTextureData *> & slot = s_textureDataSlots[id % kTextureDataSlotCount];
+    const BgfxTextureData * recent = slot.load(std::memory_order_acquire);
+    if (recent != nullptr && recent->Id == id)
+    {
+        return recent;
+    }
     std::unordered_map<uint64_t, BgfxTextureData> & table = TextureDataTable();
-    auto it = table.find(texture->Get_Backend_Resource().id);
-    return it != table.end() ? &it->second : nullptr;
+    auto it = table.find(id);
+    if (it == table.end())
+    {
+        return nullptr;
+    }
+    slot.store(&it->second, std::memory_order_release);
+    return &it->second;
 }
 
 static BgfxTextureData & GetTextureData(TextureBaseClass * texture)
@@ -3222,7 +3240,9 @@ static BgfxTextureData & GetTextureData(TextureBaseClass * texture)
     {
         texture->Set_Backend_Resource(BgfxRegisterTextureData(texture));
     }
-    return TextureDataTable()[texture->Get_Backend_Resource().id];
+    BgfxTextureData & data = TextureDataTable()[texture->Get_Backend_Resource().id];
+    data.Id = texture->Get_Backend_Resource().id;
+    return data;
 }
 
 const std::vector<BgfxTextureMip> & BgfxGetTextureMips(const TextureBaseClass * texture)
@@ -3312,6 +3332,12 @@ const std::vector<BgfxTextureAtlasRegion> & BgfxGetTextureAtlasRegions(const Tex
 
 void BgfxEraseTextureData(RenderResource resource)
 {
+    std::atomic<const BgfxTextureData *> & slot = s_textureDataSlots[resource.id % kTextureDataSlotCount];
+    const BgfxTextureData * recent = slot.load(std::memory_order_acquire);
+    if (recent != nullptr && recent->Id == resource.id)
+    {
+        slot.store(nullptr, std::memory_order_release);
+    }
     TextureDataTable().erase(resource.id);
 }
 
