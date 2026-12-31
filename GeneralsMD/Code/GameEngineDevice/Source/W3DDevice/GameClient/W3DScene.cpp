@@ -78,6 +78,7 @@ extern void DoShadows(RenderInfoClass & rinfo, Bool stencilPass);
 extern void DoParticles(RenderInfoClass & rinfo);
 
 static bool queryPointShadowLight(unsigned int slot, RenderPointShadowLight & light);
+static int queryLocalLights(RenderLocalLight * lights, int maxLights, float * surfaceScale3);
 
 // No texturing, no zbuffer reading/writing, primary gradient, no
 // blending, no fogging - mostly for use in solid-colored opaque objects.
@@ -109,6 +110,7 @@ RTS3DScene::RTS3DScene()
 
 	// GenOnline @tweak bobtista 22/12/2026 Backends that draw point light shadows ask the scene for its shadow casting lights.
 	Renderer::Set_Point_Shadow_Light_Query(queryPointShadowLight);
+	Renderer::Set_Local_Light_Query(queryLocalLights);
 
 #if ENABLE_CONFIGURABLE_SHROUD
 	if (TheGlobalData->m_shroudOn)
@@ -788,7 +790,8 @@ void RTS3DScene::renderOneObject(RenderInfoClass &rinfo, RenderObjClass *robj, I
 			}
 		}
 
-    if( draw && draw->getReceivesDynamicLights() )
+    // GenOnline @feature bobtista 30/12/2026 A backend that draws the local lights itself lights the objects too.
+    if( draw && draw->getReceivesDynamicLights() && !Renderer::Draws_Local_Lights() )
     {
 		  // dynamic lights
 		  RefRenderObjListIterator dynaLightIt(&m_dynamicLightList);
@@ -2053,6 +2056,78 @@ static bool queryPointShadowLight(unsigned int slot, RenderPointShadowLight & li
 	}
 	light.is_tracking_light = isTrackingLight != 0;
 	return found != 0;
+}
+
+// GenOnline @feature bobtista 30/12/2026 The lights of explosions and weapon fire for a backend that draws them itself. A light that casts
+// shadows already lights the scene through the point shadow path.
+static int queryLocalLights(RenderLocalLight * lights, int maxLights, float * surfaceScale3)
+{
+	RTS3DScene *scene = W3DDisplay::m_3DScene;
+	if (scene == nullptr || TheGlobalData == nullptr)
+	{
+		return 0;
+	}
+
+	Real mapLight[3] = { 0.0f, 0.0f, 0.0f };
+	for (Int i = 0; i < MAX_GLOBAL_LIGHTS; ++i)
+	{
+		const GlobalData::TerrainLighting &terrain = TheGlobalData->m_terrainLighting[TheGlobalData->m_timeOfDay][i];
+		const Real length = terrain.lightPos.length();
+		const Real down = length > 0.0001f ? WWMath::Clamp(-terrain.lightPos.z / length, 0.0f, 1.0f) : 0.0f;
+		mapLight[0] += terrain.ambient.red + terrain.diffuse.red * down;
+		mapLight[1] += terrain.ambient.green + terrain.diffuse.green * down;
+		mapLight[2] += terrain.ambient.blue + terrain.diffuse.blue * down;
+	}
+	for (Int channel = 0; channel < 3; ++channel)
+	{
+		surfaceScale3[channel] = 1.0f / WWMath::Clamp(mapLight[channel], 0.25f, 1.0f);
+	}
+
+	// GenOnline @feature bobtista 31/12/2026 Sunlight drowns a local light, so it keeps half of its strength by day.
+	Real strength = 1.0f;
+	if (TheGlobalData->m_timeOfDay == TIME_OF_DAY_MORNING || TheGlobalData->m_timeOfDay == TIME_OF_DAY_AFTERNOON)
+	{
+		strength = 0.5f;
+	}
+	else if (TheGlobalData->m_timeOfDay == TIME_OF_DAY_EVENING)
+	{
+		strength = 0.75f;
+	}
+
+	Int count = 0;
+	RefRenderObjListIterator it(scene->getDynamicLights());
+	for (it.First(); !it.Is_Done() && count < maxLights; it.Next())
+	{
+		W3DDynamicLight *light = (W3DDynamicLight *)it.Peek_Obj();
+		if (!light->isEnabled() || light->getExcludeFromLightEnv() || light->Get_Type() != LightClass::POINT)
+		{
+			continue;
+		}
+		double inner = 0.0;
+		double outer = 0.0;
+		light->Get_Far_Attenuation_Range(inner, outer);
+		const Vector3 position = light->Get_Position();
+		Vector3 diffuse;
+		Vector3 ambient;
+		light->Get_Diffuse(&diffuse);
+		light->Get_Ambient(&ambient);
+		const Real intensity = light->Get_Intensity() * strength;
+		if (outer < 0.5 || (diffuse.X + diffuse.Y + diffuse.Z + ambient.X + ambient.Y + ambient.Z) * intensity <= 0.002f)
+		{
+			continue;
+		}
+		RenderLocalLight &out = lights[count++];
+		// The smaller inner radius keeps the rim of a wide light soft.
+		out.inner_radius = (float)std::min(inner, outer * 0.7);
+		out.outer_radius = (float)outer;
+		for (Int axis = 0; axis < 3; ++axis)
+		{
+			out.position[axis] = position[axis];
+			out.diffuse[axis] = diffuse[axis] * intensity;
+			out.ambient[axis] = ambient[axis] * intensity;
+		}
+	}
+	return count;
 }
 
 //=============================================================================

@@ -300,6 +300,8 @@ GGC_RENDERER_METHOD(bool, Get_Sun_Shadow_Cull_Sphere, (float * center3, float * 
 GGC_RENDERER_METHOD(bool, Get_Sun_Shadow_Reach, (const float * center3, float radius, float * reach_center3, float * reach_radius), (center3, radius, reach_center3, reach_radius))
 GGC_RENDERER_METHOD(void, Set_Shadow_Caster_Pass_Active, (bool active), (active))
 GGC_RENDERER_METHOD(void, Set_Point_Shadow_Light_Query, (RenderPointShadowLightQuery query), (query))
+GGC_RENDERER_METHOD(void, Set_Local_Light_Query, (RenderLocalLightQuery query), (query))
+GGC_RENDERER_METHOD(bool, Draws_Local_Lights, (), ())
 GGC_RENDERER_METHOD(void, Get_Shadow_Ring_Capacity, (RenderShadowRing ring, int & vertex_count, int & index_count), (ring, vertex_count, index_count))
 GGC_RENDERER_METHOD(bool, Create_Shadow_Ring, (RenderShadowRing ring, unsigned fvf, unsigned vertex_size, unsigned vertex_count, unsigned index_count), (ring, fvf, vertex_size, vertex_count, index_count))
 GGC_RENDERER_METHOD(void, Release_Shadow_Ring, (RenderShadowRing ring), (ring))

@@ -3061,7 +3061,14 @@ void W3DDisplay::createLightPulse( const Coord3D *pos, const RGBColor *color,
 	if (AdaptiveQualityLevels::lightPulsesOff(TheGlobalData->m_adaptiveQualityLevel))
 		return;
 #endif
-	if (innerRadius+attenuationWidth<2.0*PATHFIND_CELL_SIZE_F + 1.0f) {
+	// GenOnline @feature bobtista 31/12/2026 A light drawn per pixel shows at any size, so a muzzle flash gets a reach that meets the ground.
+	const Bool perPixelLight = Renderer::Draws_Local_Lights();
+	if (perPixelLight)
+	{
+		const Real minimumReach = 18.0f;
+		attenuationWidth = std::max(attenuationWidth, minimumReach - innerRadius);
+	}
+	if (!perPixelLight && innerRadius+attenuationWidth<2.0*PATHFIND_CELL_SIZE_F + 1.0f) {
 		return; // it basically won't make any visual difference.  jba.
 	}
 	W3DDynamicLight * theDynamicLight = m_3DScene->getADynamicLight();
@@ -3073,7 +3080,11 @@ void W3DDisplay::createLightPulse( const Coord3D *pos, const RGBColor *color,
 	theDynamicLight->Set_Position(Vector3(pos->x, pos->y, pos->z));
 	theDynamicLight->Set_Far_Attenuation_Range(innerRadius, innerRadius + attenuationWidth);
 	theDynamicLight->setFrameFade(increaseFrameTime, decayFrameTime);
-	theDynamicLight->setDecayRange();
+	// GenOnline @feature bobtista 31/12/2026 A light drawn per pixel keeps its reach and only dims, or a muzzle flash leaves the ground before it is seen.
+	if (!perPixelLight)
+	{
+		theDynamicLight->setDecayRange();
+	}
 	theDynamicLight->setDecayColor();
 	theDynamicLight->setCastsShadows(castsShadows);
 	theDynamicLight->setShadowBias(shadowBias);

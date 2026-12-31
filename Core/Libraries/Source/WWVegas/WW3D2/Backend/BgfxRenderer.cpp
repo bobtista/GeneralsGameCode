@@ -3299,6 +3299,25 @@ void BGFX_RENDERER::Set_Point_Shadow_Light_Query(RenderPointShadowLightQuery que
     PointShadowLightQuery = query;
 }
 
+static RenderLocalLightQuery LocalLightQuery = nullptr;
+
+void BGFX_RENDERER::Set_Local_Light_Query(RenderLocalLightQuery query)
+{
+    LocalLightQuery = query;
+}
+
+extern "C" int GGC_BgfxDrawsLocalLights();
+
+bool BGFX_RENDERER::Draws_Local_Lights()
+{
+    return LocalLightQuery != nullptr && GGC_BgfxDrawsLocalLights() != 0;
+}
+
+int Query_Bgfx_Local_Lights(RenderLocalLight * lights, int max_lights, float * surface_scale3)
+{
+    return LocalLightQuery != nullptr ? LocalLightQuery(lights, max_lights, surface_scale3) : 0;
+}
+
 // GenOnline @tweak bobtista 22/12/2026 BgfxBackend reads the point shadow lights through these hooks, which ask the query of the scene.
 extern "C" int GGC_GetBgfxPointShadowLight(float * outPosRange, float * outDiffuseBias, float * outShadowStrength,
                                            int * outIsTrackingLight)

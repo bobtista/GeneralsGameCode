@@ -3687,6 +3687,15 @@ void DX8_RENDERER::Set_Point_Shadow_Light_Query(RenderPointShadowLightQuery quer
 {
 }
 
+void DX8_RENDERER::Set_Local_Light_Query(RenderLocalLightQuery query)
+{
+}
+
+bool DX8_RENDERER::Draws_Local_Lights()
+{
+    return false;
+}
+
 static IDirect3DVertexBuffer8 * ShadowRingVertexBuffers[RenderShadowRing_Count];
 static IDirect3DIndexBuffer8 * ShadowRingIndexBuffers[RenderShadowRing_Count];
 static IDirect3DVertexBuffer8 * ShadowVolumeStream;

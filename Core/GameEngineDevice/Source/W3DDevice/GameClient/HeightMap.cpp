@@ -167,6 +167,9 @@ VERTEX_FORMAT *HeightMapRenderObjClass::getVertexBufferBackup(Int x, Int y)
 	return m_vertexBufferBackup + y*m_numVBTilesX*HEIGHTMAP_VERTEX_NUM + x*HEIGHTMAP_VERTEX_NUM;
 }
 
+// GenOnline @feature bobtista 30/12/2026 A backend that draws the local lights itself takes them off the terrain vertices.
+static Bool s_localLightsLeaveTerrain = FALSE;
+
 //=============================================================================
 // HeightMapRenderObjClass::doTheDynamicLight
 //=============================================================================
@@ -193,7 +196,7 @@ UnsignedInt HeightMapRenderObjClass::doTheDynamicLight(VERTEX_FORMAT *vb, VERTEX
 	Int k;
 	for (k=0; k<numLights; k++) {
 		W3DDynamicLight *pLight = pLights[k];
-		if (!pLight->isEnabled()) {
+		if (!pLight->isEnabled() || s_localLightsLeaveTerrain) {
 			continue; // he is turned off.
 		}
 		Vector3 lightDirection(vbMirror->x, vbMirror->y, vbMirror->z);
@@ -1381,6 +1384,7 @@ void HeightMapRenderObjClass::On_Frame_Update()
 	}
 #endif
 
+	s_localLightsLeaveTerrain = Renderer::Draws_Local_Lights();
 	Int numDynaLights=0;
 	W3DDynamicLight *enabledLights[MAX_ENABLED_DYNAMIC_LIGHTS];
 
@@ -1402,7 +1406,8 @@ void HeightMapRenderObjClass::On_Frame_Update()
 			continue;
 		}
 #endif
-		if (pLight->m_enabled || pLight->m_priorEnable) {
+		const Bool lightsTerrain = pLight->m_enabled && !s_localLightsLeaveTerrain;
+		if (lightsTerrain || pLight->m_priorEnable) {
 			Real range = pLight->Get_Attenuation_Range();
 			if (pLight->m_priorEnable) {
 				pLight->m_prevMinX = pLight->m_minX;
@@ -1443,7 +1448,7 @@ void HeightMapRenderObjClass::On_Frame_Update()
 				}
 			}
 		}
-		pLight->m_priorEnable = pLight->m_enabled;
+		pLight->m_priorEnable = lightsTerrain;
 	}
 	if (numDynaLights > 0) {
 		//step through each vertex buffer that needs updating

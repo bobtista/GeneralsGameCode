@@ -131,6 +131,7 @@ extern bool DX8Wrapper_IsWindowed;
 #include "fs_bloom_blur_metal.bin.h"
 #include "fs_ssao_metal.bin.h"
 #include "fs_ssao_blur_metal.bin.h"
+#include "fs_local_light_metal.bin.h"
 #include "fs_copy_metal.bin.h"
 #include "fs_gamma_metal.bin.h"
 #include "vs_scene_depth_metal.bin.h"
@@ -167,6 +168,7 @@ extern bool DX8Wrapper_IsWindowed;
 #include "fs_bloom_blur_essl.bin.h"
 #include "fs_ssao_essl.bin.h"
 #include "fs_ssao_blur_essl.bin.h"
+#include "fs_local_light_essl.bin.h"
 #include "fs_copy_essl.bin.h"
 #include "fs_gamma_essl.bin.h"
 #include "vs_scene_depth_essl.bin.h"
@@ -202,6 +204,7 @@ extern bool DX8Wrapper_IsWindowed;
 #include "fs_bloom_blur_spirv.bin.h"
 #include "fs_ssao_spirv.bin.h"
 #include "fs_ssao_blur_spirv.bin.h"
+#include "fs_local_light_spirv.bin.h"
 #include "fs_copy_spirv.bin.h"
 #include "fs_gamma_spirv.bin.h"
 #include "vs_scene_depth_spirv.bin.h"
@@ -245,6 +248,7 @@ extern bool DX8Wrapper_IsWindowed;
 #include "fs_bloom_blur_dx11.bin.h"
 #include "fs_ssao_dx11.bin.h"
 #include "fs_ssao_blur_dx11.bin.h"
+#include "fs_local_light_dx11.bin.h"
 #include "fs_copy_dx11.bin.h"
 #include "fs_gamma_dx11.bin.h"
 #include "vs_scene_depth_dx11.bin.h"
@@ -269,6 +273,8 @@ extern "C" void GGC_GetBgfxPostProcessParams(float * params);
 extern "C" void GGC_GetBgfxWipeParams(float * params);
 extern "C" void GGC_GetBgfxColorGradeParams(float * params);
 extern "C" void GGC_GetBgfxBloomParams(float * params);
+int Query_Bgfx_Local_Lights(RenderLocalLight * lights, int max_lights, float * surface_scale3);
+extern "C" int  GGC_GetBgfxLocalLightsEnabled();
 extern "C" int  GGC_GetBgfxHdrEnabled();
 extern "C" void GGC_GetBgfxPostFx2Params(float * params);
 extern "C" void GGC_GetBgfxSSAOParams(float * params);
@@ -2064,6 +2070,8 @@ const bgfx::ViewId kBgfxSsaoView         = 17;
 const bgfx::ViewId kBgfxSsaoBlurHView    = 18;
 const bgfx::ViewId kBgfxSsaoBlurVView    = 19;
 const bgfx::ViewId kBgfxSsaoApplyView    = 27;
+const bgfx::ViewId kBgfxLocalLightCopyView = 28;
+const bgfx::ViewId kBgfxLocalLightView   = 29;
 // TheSuperHackers @feature bobtista 15/06/2026 Sun shadow map. Caster geometry is
 // duplicated here from the sun's POV into an R32F depth target (reusing the
 // scene-depth program); the uber shader samples it to shadow the sun's diffuse term.
@@ -2122,6 +2130,8 @@ const float kPostSaturation              = 1.015f;
 const float kPostContrast                = 1.01f;
 const float kPostFxaaAmount              = 0.35f;
 const float kBloomDefaultThreshold       = 0.85f;
+const int   kMaxLocalLights              = 128;
+const float kLocalLightOverbright        = 1.5f;
 const float kBloomForcedIntensity        = 0.8f;
 const float kBloomStepAt900Rows          = 0.8f;
 const float kVignetteForcedStrength      = 0.4f;
@@ -2328,6 +2338,8 @@ static BgfxDrawStatsCategory ClassifyDrawStatsSubmit(bgfx::ViewId view, bgfx::Pr
         case kBgfxSsaoBlurHView:
         case kBgfxSsaoBlurVView:
         case kBgfxSsaoApplyView:
+        case kBgfxLocalLightCopyView:
+        case kBgfxLocalLightView:
         case kBgfxPointShadowVizView:
         case kBgfxGammaView:
             return DRAW_STATS_POST;
@@ -2829,6 +2841,7 @@ static void GetSoftParticleParams(float * params)
 }
 
 static bool IsBgfxSSAOEnabled();
+static bool IsBgfxLocalLightsEnabled();
 
 // TheSuperHackers @feature bobtista 15/06/2026 MSAA sample count for the offscreen
 // scene framebuffer (0/2/4/8). Env GGC_BGFX_MSAA overrides the Antialiasing option.
@@ -2888,7 +2901,7 @@ static bool IsReadableSceneDepthEnabled()
 
     float softParticleParams[4];
     GetSoftParticleParams(softParticleParams);
-    return softParticleParams[0] > 0.5f || IsBgfxSSAOEnabled();
+    return softParticleParams[0] > 0.5f || IsBgfxSSAOEnabled() || IsBgfxLocalLightsEnabled();
 }
 
 // TheSuperHackers @feature bobtista 15/06/2026 Opt-in HDR scene color (RGBA16F +
@@ -2906,6 +2919,16 @@ static bool IsBgfxHdrEnabled()
     }
 #endif
     return false;
+}
+
+// GenOnline @feature bobtista 31/12/2026 The Local lights option turns the local lights on, and GGC_BGFX_LOCAL_LIGHTS forces them on.
+static bool IsBgfxLocalLightsEnabled()
+{
+#ifdef RTS_ZEROHOUR
+    return GgcFlags::Enabled(GgcFlag_BgfxLocalLights) || GGC_GetBgfxLocalLightsEnabled() != 0;
+#else
+    return false;
+#endif
 }
 
 // TheSuperHackers @feature bobtista 15/06/2026 SSAO needs the readable scene depth,
@@ -4134,9 +4157,51 @@ static void ApplySceneFramebufferToViews()
     bgfx::setViewFrameBuffer(kBgfxSsaoBlurHView, g_device.ssaoBlurFB);
     bgfx::setViewFrameBuffer(kBgfxSsaoBlurVView, g_device.ssaoFB);
     bgfx::setViewFrameBuffer(kBgfxSsaoApplyView, sceneFB);
+    // The heat haze snapshot is taken later in the frame, so its texture is free for the copy the local lights read.
+    bgfx::setViewFrameBuffer(kBgfxLocalLightCopyView, g_device.sceneSmudgeCopyFB);
+    bgfx::setViewFrameBuffer(kBgfxLocalLightView, sceneFB);
     bgfx::setViewFrameBuffer(kBgfxSceneCompositeView, BGFX_INVALID_HANDLE);
     bgfx::setViewFrameBuffer(kBgfxSceneDepthView, g_device.sceneReadableDepthFB);
     bgfx::setViewFrameBuffer(kBgfxUIView, BGFX_INVALID_HANDLE);
+}
+
+// GenOnline @feature bobtista 30/12/2026 What a fullscreen shader needs to turn the readable scene depth back into view space positions.
+struct SceneDepthParams
+{
+    float projScale[4];
+    float projDepth[4];
+    float viewport[4];
+    float depthSize[4];
+};
+
+static void GetSceneDepthParams(SceneDepthParams & params, uint16_t w, uint16_t h, bool flip)
+{
+    const float * proj = g_frame.cameraProj;
+    params = {
+        { proj[0], proj[5], proj[8], proj[9] },
+        { proj[10], proj[11], proj[14], 0.0f },
+        { 0.0f, 0.0f, 1.0f, 1.0f },
+        { 1.0f / static_cast<float>(w), 1.0f / static_cast<float>(h), static_cast<float>(w), static_cast<float>(h) }
+    };
+    if (g_views.sceneViewportW > 0 && g_views.sceneViewportH > 0)
+    {
+        params.viewport[0] = static_cast<float>(g_views.sceneViewportX) * params.depthSize[0];
+        params.viewport[1] = static_cast<float>(g_views.sceneViewportY) * params.depthSize[1];
+        params.viewport[2] = static_cast<float>(g_views.sceneViewportW) * params.depthSize[0];
+        params.viewport[3] = static_cast<float>(g_views.sceneViewportH) * params.depthSize[1];
+        if (flip)
+        {
+            params.viewport[1] = 1.0f - params.viewport[1] - params.viewport[3];
+        }
+    }
+}
+
+static void SetSceneDepthUniforms(const SceneDepthParams & params)
+{
+    bgfxc::setUniform(g_uniforms.uSsaoProjScale, params.projScale);
+    bgfxc::setUniform(g_uniforms.uSsaoProjDepth, params.projDepth);
+    bgfxc::setUniform(g_uniforms.uSsaoViewport, params.viewport);
+    bgfxc::setUniform(g_uniforms.uSsaoDepthSize, params.depthSize);
 }
 
 // GenOnline @feature bobtista 30/12/2026 SSAO: half resolution occlusion from the scene depth, a depth-aware blur across
@@ -4176,31 +4241,15 @@ static void SubmitSSAO()
 
     float ssaoParams[4];
     GetSSAOParams(ssaoParams);
-    const float projScale[4] = { proj[0], proj[5], proj[8], proj[9] };
-    const float projDepth[4] = { proj[10], proj[11], proj[14], 0.0f };
-    const float depthSize[4] = { 1.0f / static_cast<float>(w), 1.0f / static_cast<float>(h), static_cast<float>(w), static_cast<float>(h) };
-    float viewport[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
-    if (g_views.sceneViewportW > 0 && g_views.sceneViewportH > 0)
-    {
-        viewport[0] = static_cast<float>(g_views.sceneViewportX) * depthSize[0];
-        viewport[1] = static_cast<float>(g_views.sceneViewportY) * depthSize[1];
-        viewport[2] = static_cast<float>(g_views.sceneViewportW) * depthSize[0];
-        viewport[3] = static_cast<float>(g_views.sceneViewportH) * depthSize[1];
-        if (flip)
-        {
-            viewport[1] = 1.0f - viewport[1] - viewport[3];
-        }
-    }
+    SceneDepthParams depthParams;
+    GetSceneDepthParams(depthParams, w, h, flip);
 
     bgfx::setViewTransform(kBgfxSsaoView, identity, identity);
     bgfx::setViewRect(kBgfxSsaoView, 0, 0, aoW, aoH);
     bgfx::setViewClear(kBgfxSsaoView, BGFX_CLEAR_NONE, 0, 1.0f, 0);
     bgfxc::setTexture(1, g_uniforms.sSceneDepth, g_device.sceneReadableDepth, pointFlags);
     bgfxc::setUniform(g_uniforms.uSsaoParams, ssaoParams);
-    bgfxc::setUniform(g_uniforms.uSsaoProjScale, projScale);
-    bgfxc::setUniform(g_uniforms.uSsaoProjDepth, projDepth);
-    bgfxc::setUniform(g_uniforms.uSsaoViewport, viewport);
-    bgfxc::setUniform(g_uniforms.uSsaoDepthSize, depthSize);
+    SetSceneDepthUniforms(depthParams);
     SetFullscreenPassFlip(flip);
     bgfx::setVertexBuffer(0, g_device.fullscreenClearVB);
     bgfxc::setState(fullscreenState);
@@ -4220,8 +4269,8 @@ static void SubmitSSAO()
         bgfxc::setTexture(0, g_uniforms.sTex0, blurSources[i], pointFlags);
         bgfxc::setTexture(1, g_uniforms.sSceneDepth, g_device.sceneReadableDepth, pointFlags);
         bgfxc::setUniform(g_uniforms.uSsaoBlurParams, blurParams[i]);
-        bgfxc::setUniform(g_uniforms.uSsaoProjDepth, projDepth);
-        bgfxc::setUniform(g_uniforms.uSsaoDepthSize, depthSize);
+        bgfxc::setUniform(g_uniforms.uSsaoProjDepth, depthParams.projDepth);
+        bgfxc::setUniform(g_uniforms.uSsaoDepthSize, depthParams.depthSize);
         SetFullscreenPassFlip(flip);
         bgfx::setVertexBuffer(0, g_device.fullscreenClearVB);
         bgfxc::setState(fullscreenState);
@@ -4242,6 +4291,157 @@ static void SubmitSSAO()
         | BGFX_STATE_MSAA
         | (viewOnly ? 0 : BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_ZERO, BGFX_STATE_BLEND_SRC_COLOR)));
     bgfxc::submit(kBgfxSsaoApplyView, g_device.copyProgram);
+}
+
+// GenOnline @feature bobtista 30/12/2026 True while the local light pass can draw, so the game leaves these lights out of its own lighting.
+extern "C" int GGC_BgfxDrawsLocalLights()
+{
+    return IsBgfxLocalLightsEnabled()
+        && !GetBgfxDiagnosticFlags().noSceneFramebuffer
+        && bgfx::isValid(g_device.sceneFB)
+        && bgfx::isValid(g_device.sceneSmudgeCopyFB)
+        && bgfx::isValid(g_device.sceneReadableDepthFB)
+        && bgfx::isValid(g_device.localLightProgram)
+        && bgfx::isValid(g_device.copyProgram) ? 1 : 0;
+}
+
+// The pixels a light can reach, from the corners of the box around its sphere. False means it is off screen.
+static bool GetLocalLightRect(const float * center, float radius, uint16_t w, uint16_t h, uint16_t * rect)
+{
+    const float * proj = g_frame.cameraProj;
+    const float vx = g_views.sceneViewportW > 0 ? static_cast<float>(g_views.sceneViewportX) : 0.0f;
+    const float vy = g_views.sceneViewportH > 0 ? static_cast<float>(g_views.sceneViewportY) : 0.0f;
+    const float vw = g_views.sceneViewportW > 0 ? static_cast<float>(g_views.sceneViewportW) : static_cast<float>(w);
+    const float vh = g_views.sceneViewportH > 0 ? static_cast<float>(g_views.sceneViewportH) : static_cast<float>(h);
+    float minX = 1.0f;
+    float minY = 1.0f;
+    float maxX = -1.0f;
+    float maxY = -1.0f;
+    const float depth = center[2] * proj[11];
+    if (depth + radius <= 0.0f)
+    {
+        return false;
+    }
+    if (depth - radius < 1.0f)
+    {
+        minX = minY = -1.0f;
+        maxX = maxY = 1.0f;
+    }
+    else
+    {
+        for (int corner = 0; corner < 8; ++corner)
+        {
+            const float x = center[0] + ((corner & 1) ? radius : -radius);
+            const float y = center[1] + ((corner & 2) ? radius : -radius);
+            const float z = center[2] + ((corner & 4) ? radius : -radius);
+            const float clipW = z * proj[11];
+            const float ndcX = (x * proj[0] + z * proj[8]) / clipW;
+            const float ndcY = (y * proj[5] + z * proj[9]) / clipW;
+            minX = std::min(minX, ndcX);
+            minY = std::min(minY, ndcY);
+            maxX = std::max(maxX, ndcX);
+            maxY = std::max(maxY, ndcY);
+        }
+        minX = std::max(minX, -1.0f);
+        minY = std::max(minY, -1.0f);
+        maxX = std::min(maxX, 1.0f);
+        maxY = std::min(maxY, 1.0f);
+    }
+    if (minX >= maxX || minY >= maxY)
+    {
+        return false;
+    }
+    const float left = vx + (minX * 0.5f + 0.5f) * vw;
+    const float right = vx + (maxX * 0.5f + 0.5f) * vw;
+    const float top = vy + (0.5f - maxY * 0.5f) * vh;
+    const float bottom = vy + (0.5f - minY * 0.5f) * vh;
+    rect[0] = static_cast<uint16_t>(left);
+    rect[1] = static_cast<uint16_t>(top);
+    rect[2] = static_cast<uint16_t>(std::ceil(right) - std::floor(left));
+    rect[3] = static_cast<uint16_t>(std::ceil(bottom) - std::floor(top));
+    return rect[2] > 0 && rect[3] > 0;
+}
+
+// GenOnline @feature bobtista 30/12/2026 Local lights: each light is added over the pixels it reaches, after the ambient occlusion and the
+// stencil shadows and before water, particles and other see-through draws.
+static void SubmitLocalLights()
+{
+    const float * proj = g_frame.cameraProj;
+    if (GGC_BgfxDrawsLocalLights() == 0 || proj[0] == 0.0f || proj[5] == 0.0f || proj[11] == 0.0f)
+    {
+        return;
+    }
+    static RenderLocalLight s_lights[kMaxLocalLights];
+    float surfaceScale[3] = { 1.0f, 1.0f, 1.0f };
+    const int count = Query_Bgfx_Local_Lights(s_lights, kMaxLocalLights, surfaceScale);
+    if (count <= 0)
+    {
+        return;
+    }
+
+    float identity[16];
+    IdentityMatrix(identity);
+    const uint16_t w = g_device.sceneRenderWidth > 0 ? g_device.sceneRenderWidth : static_cast<uint16_t>(g_device.width);
+    const uint16_t h = g_device.sceneRenderHeight > 0 ? g_device.sceneRenderHeight : static_cast<uint16_t>(g_device.height);
+    const bool flip = RenderTargetOriginIsBottomLeft();
+    const uint64_t pointFlags = BGFX_SAMPLER_POINT | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP;
+    SceneDepthParams depthParams;
+    GetSceneDepthParams(depthParams, w, h, flip);
+    const char * mode = GgcFlags::StringValue(GgcFlag_BgfxLocalLights);
+    const float viewOnly = mode != nullptr && std::strcmp(mode, "view") == 0 ? 1.0f : 0.0f;
+    const float * view = g_frame.cameraView;
+
+    bool copied = false;
+    for (int i = 0; i < count; ++i)
+    {
+        const RenderLocalLight & light = s_lights[i];
+        const float * p = light.position;
+        const float center[3] = {
+            p[0] * view[0] + p[1] * view[4] + p[2] * view[8] + view[12],
+            p[0] * view[1] + p[1] * view[5] + p[2] * view[9] + view[13],
+            p[0] * view[2] + p[1] * view[6] + p[2] * view[10] + view[14]
+        };
+        uint16_t rect[4];
+        if (!GetLocalLightRect(center, light.outer_radius, w, h, rect))
+        {
+            continue;
+        }
+        if (!copied)
+        {
+            copied = true;
+            bgfx::setViewTransform(kBgfxLocalLightCopyView, identity, identity);
+            bgfx::setViewRect(kBgfxLocalLightCopyView, 0, 0, w, h);
+            bgfx::setViewClear(kBgfxLocalLightCopyView, BGFX_CLEAR_NONE, 0, 1.0f, 0);
+            bgfxc::setTexture(0, g_uniforms.sTex0, g_device.sceneColor, pointFlags);
+            SetFullscreenPassFlip(flip);
+            bgfx::setVertexBuffer(0, g_device.fullscreenClearVB);
+            bgfxc::setState(BGFX_STATE_WRITE_RGB | BGFX_STATE_WRITE_A | BGFX_STATE_DEPTH_TEST_ALWAYS);
+            bgfxc::submit(kBgfxLocalLightCopyView, g_device.copyProgram);
+
+            bgfx::setViewTransform(kBgfxLocalLightView, identity, identity);
+            bgfx::setViewRect(kBgfxLocalLightView, 0, 0, w, h);
+            bgfx::setViewClear(kBgfxLocalLightView, BGFX_CLEAR_NONE, 0, 1.0f, 0);
+        }
+        const float fade = std::max(light.outer_radius - light.inner_radius, 0.5f);
+        const float uniform[4][4] = {
+            { center[0], center[1], center[2], 1.0f / fade },
+            { light.diffuse[0], light.diffuse[1], light.diffuse[2], light.inner_radius },
+            { light.ambient[0], light.ambient[1], light.ambient[2], kLocalLightOverbright },
+            { surfaceScale[0], surfaceScale[1], surfaceScale[2], viewOnly }
+        };
+        bgfxc::setTexture(0, g_uniforms.sTex0, g_device.sceneSmudgeCopy, pointFlags);
+        bgfxc::setTexture(1, g_uniforms.sSceneDepth, g_device.sceneReadableDepth, pointFlags);
+        SetSceneDepthUniforms(depthParams);
+        bgfxc::setUniform(g_uniforms.uLocalLight, uniform, 4);
+        SetFullscreenPassFlip(flip);
+        bgfx::setScissor(rect[0], rect[1], rect[2], rect[3]);
+        bgfx::setVertexBuffer(0, g_device.fullscreenClearVB);
+        bgfxc::setState(BGFX_STATE_WRITE_RGB
+            | BGFX_STATE_DEPTH_TEST_ALWAYS
+            | BGFX_STATE_MSAA
+            | BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_ONE, BGFX_STATE_BLEND_ONE));
+        bgfxc::submit(kBgfxLocalLightView, g_device.localLightProgram);
+    }
 }
 
 // TheSuperHackers @feature bobtista 15/06/2026 Bloom passes: extract highlights
@@ -4850,6 +5050,9 @@ void BgfxBackend::Initialize(void * hwnd, int /*width*/, int /*height*/)
     g_device.ssaoBlurProgram = CreateShaderProgram(
         GGC_BGFX_SHADER(vs_scene_composite), sizeof(GGC_BGFX_SHADER(vs_scene_composite)), "vs_scene_composite",
         GGC_BGFX_SHADER(fs_ssao_blur), sizeof(GGC_BGFX_SHADER(fs_ssao_blur)), "fs_ssao_blur");
+    g_device.localLightProgram = CreateShaderProgram(
+        GGC_BGFX_SHADER(vs_scene_composite), sizeof(GGC_BGFX_SHADER(vs_scene_composite)), "vs_scene_composite",
+        GGC_BGFX_SHADER(fs_local_light), sizeof(GGC_BGFX_SHADER(fs_local_light)), "fs_local_light");
     g_device.copyProgram = CreateShaderProgram(
         GGC_BGFX_SHADER(vs_scene_composite), sizeof(GGC_BGFX_SHADER(vs_scene_composite)), "vs_scene_composite",
         GGC_BGFX_SHADER(fs_copy), sizeof(GGC_BGFX_SHADER(fs_copy)), "fs_copy");
@@ -5035,6 +5238,7 @@ void BgfxBackend::Initialize(void * hwnd, int /*width*/, int /*height*/)
     g_uniforms.uSsaoProjDepth = bgfx::createUniform("u_ssaoProjDepth", bgfx::UniformType::Vec4);
     g_uniforms.uSsaoViewport = bgfx::createUniform("u_ssaoViewport", bgfx::UniformType::Vec4);
     g_uniforms.uSsaoDepthSize = bgfx::createUniform("u_ssaoDepthSize", bgfx::UniformType::Vec4);
+    g_uniforms.uLocalLight = bgfx::createUniform("u_localLight", bgfx::UniformType::Vec4, 4);
     g_uniforms.uSsaoBlurParams = bgfx::createUniform("u_ssaoBlurParams", bgfx::UniformType::Vec4);
     g_uniforms.uSoftParticleParams = bgfx::createUniform("u_softParticleParams", bgfx::UniformType::Vec4);
 
@@ -5056,6 +5260,8 @@ void BgfxBackend::Initialize(void * hwnd, int /*width*/, int /*height*/)
         kBgfxSsaoApplyView,
         kBgfxShadowVolumeView,
         kBgfxShadowApplyView,
+        kBgfxLocalLightCopyView,
+        kBgfxLocalLightView,
         kBgfxWaterView,
         kBgfxEngineSortView,
         kBgfxEffectOverlayView,
@@ -5276,6 +5482,7 @@ void BgfxBackend::Shutdown()
         DestroyBgfxHandle(g_device.bloomBlurProgram);
         DestroyBgfxHandle(g_device.ssaoProgram);
         DestroyBgfxHandle(g_device.ssaoBlurProgram);
+        DestroyBgfxHandle(g_device.localLightProgram);
         DestroyBgfxHandle(g_device.copyProgram);
         DestroyBgfxHandle(g_device.sceneDepthProgram);
         DestroyBgfxHandle(g_device.sceneDepthCutoutProgram);
@@ -5353,6 +5560,7 @@ void BgfxBackend::Shutdown()
         DestroyBgfxHandle(g_uniforms.uSsaoProjDepth);
         DestroyBgfxHandle(g_uniforms.uSsaoViewport);
         DestroyBgfxHandle(g_uniforms.uSsaoDepthSize);
+        DestroyBgfxHandle(g_uniforms.uLocalLight);
         DestroyBgfxHandle(g_uniforms.uSsaoBlurParams);
         DestroyBgfxHandle(g_uniforms.uSoftParticleParams);
         DestroyBgfxHandle(g_uniforms.uShadowBias);
@@ -6464,11 +6672,13 @@ void BgfxBackend::Begin_Scene()
         }
     }
 
-    // GenOnline @feature bobtista 30/12/2026 The Ambient occlusion option changes in a running game, and its targets live with the scene framebuffer.
+    // GenOnline @feature bobtista 30/12/2026 The Ambient occlusion and Local lights options change in a running game, and their targets live with the scene framebuffer.
     static bool s_ssaoWasEnabled = IsBgfxSSAOEnabled();
-    if (s_ssaoWasEnabled != IsBgfxSSAOEnabled())
+    static bool s_localLightsWereEnabled = IsBgfxLocalLightsEnabled();
+    if (s_ssaoWasEnabled != IsBgfxSSAOEnabled() || s_localLightsWereEnabled != IsBgfxLocalLightsEnabled())
     {
-        s_ssaoWasEnabled = !s_ssaoWasEnabled;
+        s_ssaoWasEnabled = IsBgfxSSAOEnabled();
+        s_localLightsWereEnabled = IsBgfxLocalLightsEnabled();
         g_requestSceneFramebufferRebuild = true;
     }
 
@@ -6730,6 +6940,8 @@ void BgfxBackend::End_Scene(bool /*flip_frame*/)
         kBgfxSsaoApplyView,        // 27 — SSAO multiply over the solid scene
         kBgfxShadowVolumeView,     // 6 — stencil shadow volume fill
         kBgfxShadowApplyView,      // 7 — stencil shadow darken
+        kBgfxLocalLightCopyView,   // 28, solid scene copy for the local lights
+        kBgfxLocalLightView,       // 29, local lights added over the solid scene
         kBgfxWaterView,            // 4
         kBgfxEngineSortView,       // 2
         kBgfxEffectOverlayView,    // 5
@@ -6751,6 +6963,7 @@ void BgfxBackend::End_Scene(bool /*flip_frame*/)
     GetBloomParams(bloomPass);
     SubmitBloom(bloomPass);
     SubmitSSAO();
+    SubmitLocalLights();
     SubmitSceneComposite();
     SubmitPointShadowViz();
     if (gammaPass)
@@ -14737,7 +14950,7 @@ void SubmitEngineDraw(unsigned short start_index,
         && isAlphaTested
         && !shadowOnlyDraw
         && (cutoutFunc == static_cast<float>(RB_CMP_GREATER) || cutoutFunc == static_cast<float>(RB_CMP_GREATER_EQUAL))
-        && IsBgfxSSAOEnabled()
+        && (IsBgfxSSAOEnabled() || IsBgfxLocalLightsEnabled())
         && bgfx::isValid(g_device.sceneReadableDepthFB);
     bool casterToShadow = isShadowCaster
         && g_frame.shadowActive

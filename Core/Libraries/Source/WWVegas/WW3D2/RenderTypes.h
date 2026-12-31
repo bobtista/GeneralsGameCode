@@ -67,6 +67,15 @@ struct RenderLight
     float phi;
 };
 
+struct RenderLocalLight
+{
+    float position[3];
+    float inner_radius;
+    float outer_radius;
+    float diffuse[3];
+    float ambient[3];
+};
+
 struct RenderImage
 {
     unsigned Width = 0;

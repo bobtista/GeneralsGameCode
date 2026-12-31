@@ -168,6 +168,9 @@ struct RenderPointShadowLight
 
 typedef bool (*RenderPointShadowLightQuery)(unsigned int slot, RenderPointShadowLight & light);
 
+// GenOnline @feature bobtista 30/12/2026 The query fills the enabled lights of the scene and the scale that turns a lit surface back into its own colour.
+typedef int (*RenderLocalLightQuery)(RenderLocalLight * lights, int max_lights, float * surface_scale3);
+
 // The interface holds only the methods that callers route through. The rest of
 // the DX8Wrapper API is called directly.
 
@@ -505,6 +508,9 @@ public:
     static void Set_Shadow_Caster_Pass_Active(bool active);
     // GenOnline @tweak bobtista 22/12/2026 The query returns the shadow casting point light of a slot, the first slot being the strongest.
     static void Set_Point_Shadow_Light_Query(RenderPointShadowLightQuery query);
+    // GenOnline @feature bobtista 30/12/2026 While a backend draws the local lights itself, the scene and the terrain leave them out of their own lighting.
+    static void Set_Local_Light_Query(RenderLocalLightQuery query);
+    static bool Draws_Local_Lights();
 
     // GenOnline @tweak bobtista 22/12/2026 Each backend owns the dynamic shadow volume and decal rings and binds them in its own order.
     static void Get_Shadow_Ring_Capacity(RenderShadowRing ring, int & vertex_count, int & index_count);

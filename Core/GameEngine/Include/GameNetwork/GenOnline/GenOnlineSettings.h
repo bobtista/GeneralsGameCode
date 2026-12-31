@@ -47,6 +47,7 @@ public:
 	void Graphics_SetFxaa(bool enabled) { m_Render_Fxaa = enabled; }
 	void Graphics_SetSharpen(bool enabled) { m_Render_Sharpen = enabled; }
 	void Graphics_SetBloom(bool enabled) { m_Render_Bloom = enabled; }
+	void Graphics_SetLocalLights(bool enabled) { m_Render_LocalLights = enabled; }
 	void Chat_SetLifeSeconds(int seconds) { m_Chat_LifeSeconds = std::max<int>(seconds, 10); }
 	void Social_SetFriendComesOnline(bool menus, bool gameplay) { m_Social_Notification_FriendComesOnline_Menus = menus; m_Social_Notification_FriendComesOnline_Gameplay = gameplay; }
 	void Social_SetFriendGoesOffline(bool menus, bool gameplay) { m_Social_Notification_FriendGoesOffline_Menus = menus; m_Social_Notification_FriendGoesOffline_Gameplay = gameplay; }
@@ -116,6 +117,7 @@ public:
 	bool Graphics_Fxaa() const { return m_Render_Fxaa; }
 	bool Graphics_Sharpen() const { return m_Render_Sharpen; }
 	bool Graphics_Bloom() const { return m_Render_Bloom; }
+	bool Graphics_LocalLights() const { return m_Render_LocalLights; }
 	bool Graphics_VSync() const { return m_Render_VSync; }
 	void Graphics_SetVSync(bool vsync) { m_Render_VSync = vsync; }
 	int Graphics_GetFPSLimit() const
@@ -258,6 +260,7 @@ private:
 	bool m_Render_Fxaa = false;
 	bool m_Render_Sharpen = false;
 	bool m_Render_Bloom = false;
+	bool m_Render_LocalLights = false;
 	bool m_Render_VSync = GenOnlineClientOptions::VSyncDefault;
 	int m_Render_FramerateLimit_FPSVal = 60;
 	GenOnlineRenderBackend m_Render_Backend = GenOnlineRenderBackends::Default;

@@ -150,6 +150,7 @@ struct BgfxDevice
     bgfx::ProgramHandle bloomBlurProgram = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle ssaoProgram = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle ssaoBlurProgram = BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle localLightProgram = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle copyProgram = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle sceneDepthProgram = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle sceneDepthCutoutProgram = BGFX_INVALID_HANDLE;
@@ -328,6 +329,7 @@ struct BgfxUniforms
     bgfx::UniformHandle uSsaoProjDepth       = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle uSsaoViewport        = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle uSsaoDepthSize       = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle uLocalLight          = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle uSsaoBlurParams      = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle uSoftParticleParams  = BGFX_INVALID_HANDLE;
     // Polygon-offset equivalent for stencil-shadow-volume passes. bgfx has no state bit for polygon offset, so the post-projection Z bias is applied in vs_shadow_volume.sc. .x is the offset; negative = toward the camera.

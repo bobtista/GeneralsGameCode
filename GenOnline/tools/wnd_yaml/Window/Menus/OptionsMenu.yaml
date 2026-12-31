@@ -340,6 +340,8 @@ windows:
                                                           - {component: row_check, name: CheckSharpen}
                                                           - {component: row_label, name: CheckBloomLabel}
                                                           - {component: row_check, name: CheckBloom}
+                                                          - {component: row_label, name: CheckLocalLightsLabel}
+                                                          - {component: row_check, name: CheckLocalLights}
                                   - component: group
                                     name: PageAudio
                                     column:

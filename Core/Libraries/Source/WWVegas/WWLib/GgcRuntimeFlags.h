@@ -57,6 +57,7 @@ enum GgcFlagType
 	X(GgcFlag_BgfxRenderScale, "GGC_BGFX_RENDER_SCALE", NULL, GgcTier_Setting, GgcFlagType_Float, 0, 1.0f, "internal supersampling scale for the 3D scene, clamped to [1.0, 2.0]") \
 	X(GgcFlag_BgfxHdr, "GGC_BGFX_HDR", NULL, GgcTier_Setting, GgcFlagType_Presence, 0, 0.0f, "RGBA16F scene color target with ACES tonemap") \
 	X(GgcFlag_BgfxSsao, "GGC_BGFX_SSAO", NULL, GgcTier_Setting, GgcFlagType_Presence, 0, 0.0f, "screen-space ambient occlusion") \
+	X(GgcFlag_BgfxLocalLights, "GGC_BGFX_LOCAL_LIGHTS", NULL, GgcTier_Setting, GgcFlagType_Presence, 0, 0.0f, "per-pixel lights for explosions and weapon fire, view = the light alone") \
 	X(GgcFlag_BgfxSrgb, "GGC_BGFX_SRGB", NULL, GgcTier_Setting, GgcFlagType_Presence, 0, 0.0f, "sRGB backbuffer (INI: BgfxSrgb)") \
 	X(GgcFlag_BgfxShadowMap, "GGC_BGFX_SHADOWMAP", NULL, GgcTier_Setting, GgcFlagType_String, 0, 0.0f, "sun shadow map: unset = INI, 0 = force off, anything else = force on") \
 	X(GgcFlag_BgfxShadowMode, "GGC_BGFX_SHADOW_MODE", NULL, GgcTier_Setting, GgcFlagType_String, 0, 0.0f, "shadow mode: stencil (default), or none/off to disable stencil volumes (INI: BgfxStencilShadows)") \

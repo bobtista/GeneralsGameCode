@@ -29,6 +29,7 @@
 
 #include "W3DDevice/GameClient/W3DDynamicLight.h"
 #include "GameLogic/GameLogic.h"
+#include "WW3D2/Renderer.h"
 
 W3DDynamicLight::W3DDynamicLight():
 LightClass(LightClass::POINT)
@@ -58,7 +59,8 @@ void W3DDynamicLight::On_Frame_Update()
 	// per logic frame so its ramp/decay tracks real time, not render framerate. Without this a
 	// load-settle or high-fps burst runs the whole pulse in a handful of render frames, flashing the
 	// cast shadow on and off. Vanilla (non-shadow) lights keep their original per-render-frame fade.
-	if (m_castsShadows && TheGameLogic != NULL) {
+	// GenOnline @feature bobtista 31/12/2026 A light drawn per pixel fades the same way, so a muzzle flash lasts as long at every frame rate.
+	if ((m_castsShadows || Renderer::Draws_Local_Lights()) && TheGameLogic != NULL) {
 		UnsignedInt logicFrame = TheGameLogic->getFrame();
 		if (logicFrame == m_lastFadeLogicFrame) {
 			return;
