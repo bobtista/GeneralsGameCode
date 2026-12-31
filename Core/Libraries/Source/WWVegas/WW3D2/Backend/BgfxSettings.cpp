@@ -47,19 +47,6 @@ extern "C" void GGC_GetBgfxColorGradeParams(float * params)
 	params[3] = 0.0f;
 }
 
-extern "C" void GGC_GetBgfxBloomParams(float * params)
-{
-	if (!params)
-	{
-		return;
-	}
-
-	params[0] = 0.0f;
-	params[1] = 0.75f;
-	params[2] = 0.0f;
-	params[3] = 0.0f;
-}
-
 extern "C" int GGC_GetBgfxHdrEnabled()
 {
 	return 0;

@@ -8,7 +8,7 @@ $input v_texcoord0
 
 SAMPLER2D(s_tex0, 0);
 
-uniform vec4 u_bloomParams; // x = threshold, y = intensity (unused here)
+uniform vec4 u_bloomParams; // x = threshold, y = intensity (unused here), zw = one scene texel
 
 #define LUMA_WEIGHTS vec3(0.299, 0.587, 0.114)
 #define BLOOM_SOFT_KNEE 0.05
@@ -16,7 +16,13 @@ uniform vec4 u_bloomParams; // x = threshold, y = intensity (unused here)
 
 void main()
 {
-	vec3 c = texture2D(s_tex0, v_texcoord0).rgb;
+	// GenOnline @tweak bobtista 30/12/2026 Four linear reads cover the 4x4 scene texels under one bloom texel, so small sparks do not flicker.
+	vec2 px = u_bloomParams.zw;
+	vec3 c = texture2D(s_tex0, v_texcoord0 + vec2(-px.x, -px.y)).rgb;
+	c += texture2D(s_tex0, v_texcoord0 + vec2( px.x, -px.y)).rgb;
+	c += texture2D(s_tex0, v_texcoord0 + vec2(-px.x,  px.y)).rgb;
+	c += texture2D(s_tex0, v_texcoord0 + vec2( px.x,  px.y)).rgb;
+	c *= 0.25;
 	float luma = dot(c, LUMA_WEIGHTS);
 	float threshold = u_bloomParams.x;
 	// TheSuperHackers @tweak bobtista 15/06/2026 Soft-knee bright-pass with a tight
@@ -28,5 +34,7 @@ void main()
 	soft = (soft * soft) / (4.0 * knee + EPS_DIV_GUARD);
 	float contrib = max(soft, luma - threshold);
 	contrib = contrib / max(luma, EPS_DIV_GUARD);
+	// GenOnline @tweak bobtista 30/12/2026 White keeps its full light whatever the threshold is.
+	contrib = contrib / max(1.0 - threshold, EPS_DIV_GUARD);
 	gl_FragColor = vec4(c * contrib, 1.0);
 }

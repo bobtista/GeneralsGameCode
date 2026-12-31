@@ -268,14 +268,14 @@ windows:
                                       - component: group
                                         name: WinAdvancedDisplayOptions
                                         column:
-                                          gap: section_gap
+                                          gap: 4   # tighter than the other pages, so that the last row clears the info text
                                           items:
                                               - column:
                                                   items:
                                                     - {component: section_title, name: SectionGraphics1}
                                                     - {component: line, id: LineGraphics1}
                                                     - grid:
-                                                        pad: [4, 0, 0, 0]   # a gap between the section line and its first row
+                                                        pad: [0, 0, 0, 0]
                                                         columns: [label_wide, fill, value_w]
                                                         items:
                                                           - {component: row_label, name: DetailLabel, text: "GUI:Detail"}
@@ -295,7 +295,7 @@ windows:
                                                     - {component: section_title, name: SectionGraphics2}
                                                     - {component: line, id: LineGraphics2}
                                                     - grid:
-                                                        pad: [4, 0, 0, 0]   # a gap between the section line and its first row
+                                                        pad: [0, 0, 0, 0]
                                                         columns: [fill, check_size, fill, check_size]
                                                         items:
                                                           - {component: row_label, name: CheckGroundLightingLabel, text: "GUI:GroundLighting"}
@@ -319,7 +319,7 @@ windows:
                                                     - {component: section_title, name: SectionGraphics4}
                                                     - {component: line, id: LineGraphics4}
                                                     - grid:
-                                                        pad: [4, 0, 0, 0]   # a gap between the section line and its first row
+                                                        pad: [0, 0, 0, 0]
                                                         columns: [fill, check_size, fill, check_size]
                                                         items:
                                                           - {component: row_label, name: CheckSmoothWaterLabel, text: "GUI:SmoothWater"}
@@ -338,8 +338,8 @@ windows:
                                                           - {component: row_check, name: CheckFxaa}
                                                           - {component: row_label, name: CheckSharpenLabel}
                                                           - {component: row_check, name: CheckSharpen}
-                                                          - ~
-                                                          - ~
+                                                          - {component: row_label, name: CheckBloomLabel}
+                                                          - {component: row_check, name: CheckBloom}
                                   - component: group
                                     name: PageAudio
                                     column:

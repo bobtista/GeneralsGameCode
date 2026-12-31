@@ -6117,8 +6117,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 176 104,
-                         BOTTOMRIGHT: 344 128,
+            SCREENRECT = UPPERLEFT: 176 100,
+                         BOTTOMRIGHT: 344 124,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:DetailLabel";
             STATUS = ENABLED;
@@ -6166,8 +6166,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = COMBOBOX;
-            SCREENRECT = UPPERLEFT: 348 106,
-                         BOTTOMRIGHT: 628 126,
+            SCREENRECT = UPPERLEFT: 348 102,
+                         BOTTOMRIGHT: 628 122,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:ComboBoxDetail";
             STATUS = ENABLED+IMAGE;
@@ -6407,8 +6407,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 176 128,
-                         BOTTOMRIGHT: 344 152,
+            SCREENRECT = UPPERLEFT: 176 124,
+                         BOTTOMRIGHT: 344 148,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:ComboBoxAntiAliasingLabel";
             STATUS = ENABLED;
@@ -6455,8 +6455,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = COMBOBOX;
-            SCREENRECT = UPPERLEFT: 348 130,
-                         BOTTOMRIGHT: 628 150,
+            SCREENRECT = UPPERLEFT: 348 126,
+                         BOTTOMRIGHT: 628 146,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:ComboBoxAntiAliasing";
             STATUS = ENABLED+IMAGE;
@@ -6696,8 +6696,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 176 152,
-                         BOTTOMRIGHT: 344 176,
+            SCREENRECT = UPPERLEFT: 176 148,
+                         BOTTOMRIGHT: 344 172,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:ComboBoxTextureFilterLabel";
             STATUS = ENABLED;
@@ -6744,8 +6744,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = COMBOBOX;
-            SCREENRECT = UPPERLEFT: 348 154,
-                         BOTTOMRIGHT: 628 174,
+            SCREENRECT = UPPERLEFT: 348 150,
+                         BOTTOMRIGHT: 628 170,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:ComboBoxTextureFilter";
             STATUS = ENABLED+IMAGE;
@@ -6985,8 +6985,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 176 176,
-                         BOTTOMRIGHT: 344 200,
+            SCREENRECT = UPPERLEFT: 176 172,
+                         BOTTOMRIGHT: 344 196,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:LowResSliderLabel";
             STATUS = ENABLED;
@@ -7034,8 +7034,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = HORZSLIDER;
-            SCREENRECT = UPPERLEFT: 348 182,
-                         BOTTOMRIGHT: 584 194,
+            SCREENRECT = UPPERLEFT: 348 178,
+                         BOTTOMRIGHT: 584 190,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:LowResSlider";
             STATUS = ENABLED+IMAGE+TABSTOP;
@@ -7111,8 +7111,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 584 176,
-                         BOTTOMRIGHT: 628 200,
+            SCREENRECT = UPPERLEFT: 584 172,
+                         BOTTOMRIGHT: 628 196,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:LowResSliderValue";
             STATUS = ENABLED;
@@ -7159,8 +7159,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 176 200,
-                         BOTTOMRIGHT: 344 224,
+            SCREENRECT = UPPERLEFT: 176 196,
+                         BOTTOMRIGHT: 344 220,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:ParticleCapSliderLabel";
             STATUS = ENABLED;
@@ -7208,8 +7208,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = HORZSLIDER;
-            SCREENRECT = UPPERLEFT: 348 206,
-                         BOTTOMRIGHT: 584 218,
+            SCREENRECT = UPPERLEFT: 348 202,
+                         BOTTOMRIGHT: 584 214,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:ParticleCapSlider";
             STATUS = ENABLED+IMAGE+TABSTOP;
@@ -7285,8 +7285,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 584 200,
-                         BOTTOMRIGHT: 628 224,
+            SCREENRECT = UPPERLEFT: 584 196,
+                         BOTTOMRIGHT: 628 220,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:ParticleCapSliderValue";
             STATUS = ENABLED;
@@ -7333,8 +7333,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 176 232,
-                         BOTTOMRIGHT: 628 251,
+            SCREENRECT = UPPERLEFT: 176 224,
+                         BOTTOMRIGHT: 628 243,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:SectionGraphics2";
             STATUS = ENABLED+WRAP_CENTERED;
@@ -7381,8 +7381,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = USER;
-            SCREENRECT = UPPERLEFT: 172 251,
-                         BOTTOMRIGHT: 628 252,
+            SCREENRECT = UPPERLEFT: 172 243,
+                         BOTTOMRIGHT: 628 244,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:";
             STATUS = ENABLED;
@@ -7428,8 +7428,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 176 256,
-                         BOTTOMRIGHT: 378 280,
+            SCREENRECT = UPPERLEFT: 176 244,
+                         BOTTOMRIGHT: 378 268,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckGroundLightingLabel";
             STATUS = ENABLED;
@@ -7477,8 +7477,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = CHECKBOX;
-            SCREENRECT = UPPERLEFT: 382 259,
-                         BOTTOMRIGHT: 400 277,
+            SCREENRECT = UPPERLEFT: 382 247,
+                         BOTTOMRIGHT: 400 265,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckGroundLighting";
             STATUS = ENABLED+IMAGE+BORDER;
@@ -7525,8 +7525,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 404 256,
-                         BOTTOMRIGHT: 606 280,
+            SCREENRECT = UPPERLEFT: 404 244,
+                         BOTTOMRIGHT: 606 268,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckCloudShadowsLabel";
             STATUS = ENABLED;
@@ -7574,8 +7574,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = CHECKBOX;
-            SCREENRECT = UPPERLEFT: 610 259,
-                         BOTTOMRIGHT: 628 277,
+            SCREENRECT = UPPERLEFT: 610 247,
+                         BOTTOMRIGHT: 628 265,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckCloudShadows";
             STATUS = ENABLED+IMAGE+BORDER;
@@ -7622,8 +7622,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 176 280,
-                         BOTTOMRIGHT: 378 304,
+            SCREENRECT = UPPERLEFT: 176 268,
+                         BOTTOMRIGHT: 378 292,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:Check3DShadowsLabel";
             STATUS = ENABLED;
@@ -7671,8 +7671,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = CHECKBOX;
-            SCREENRECT = UPPERLEFT: 382 283,
-                         BOTTOMRIGHT: 400 301,
+            SCREENRECT = UPPERLEFT: 382 271,
+                         BOTTOMRIGHT: 400 289,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:Check3DShadows";
             STATUS = ENABLED+IMAGE+BORDER;
@@ -7719,8 +7719,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 404 280,
-                         BOTTOMRIGHT: 606 304,
+            SCREENRECT = UPPERLEFT: 404 268,
+                         BOTTOMRIGHT: 606 292,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:Check2DShadowsLabel";
             STATUS = ENABLED;
@@ -7768,8 +7768,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = CHECKBOX;
-            SCREENRECT = UPPERLEFT: 610 283,
-                         BOTTOMRIGHT: 628 301,
+            SCREENRECT = UPPERLEFT: 610 271,
+                         BOTTOMRIGHT: 628 289,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:Check2DShadows";
             STATUS = ENABLED+IMAGE+BORDER;
@@ -7816,8 +7816,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 176 304,
-                         BOTTOMRIGHT: 378 328,
+            SCREENRECT = UPPERLEFT: 176 292,
+                         BOTTOMRIGHT: 378 316,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckSuperweaponEffectsLabel";
             STATUS = ENABLED;
@@ -7864,8 +7864,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = CHECKBOX;
-            SCREENRECT = UPPERLEFT: 382 307,
-                         BOTTOMRIGHT: 400 325,
+            SCREENRECT = UPPERLEFT: 382 295,
+                         BOTTOMRIGHT: 400 313,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckSuperweaponEffects";
             STATUS = ENABLED+IMAGE+BORDER;
@@ -7911,8 +7911,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 404 304,
-                         BOTTOMRIGHT: 606 328,
+            SCREENRECT = UPPERLEFT: 404 292,
+                         BOTTOMRIGHT: 606 316,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckSunShadowsLabel";
             STATUS = ENABLED;
@@ -7959,8 +7959,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = CHECKBOX;
-            SCREENRECT = UPPERLEFT: 610 307,
-                         BOTTOMRIGHT: 628 325,
+            SCREENRECT = UPPERLEFT: 610 295,
+                         BOTTOMRIGHT: 628 313,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckSunShadows";
             STATUS = ENABLED+IMAGE+BORDER;
@@ -8006,8 +8006,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 176 336,
-                         BOTTOMRIGHT: 628 355,
+            SCREENRECT = UPPERLEFT: 176 320,
+                         BOTTOMRIGHT: 628 339,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:SectionGraphics4";
             STATUS = ENABLED+WRAP_CENTERED;
@@ -8054,8 +8054,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = USER;
-            SCREENRECT = UPPERLEFT: 172 355,
-                         BOTTOMRIGHT: 628 356,
+            SCREENRECT = UPPERLEFT: 172 339,
+                         BOTTOMRIGHT: 628 340,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:";
             STATUS = ENABLED;
@@ -8101,8 +8101,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 176 360,
-                         BOTTOMRIGHT: 378 384,
+            SCREENRECT = UPPERLEFT: 176 340,
+                         BOTTOMRIGHT: 378 364,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckSmoothWaterLabel";
             STATUS = ENABLED;
@@ -8150,8 +8150,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = CHECKBOX;
-            SCREENRECT = UPPERLEFT: 382 363,
-                         BOTTOMRIGHT: 400 381,
+            SCREENRECT = UPPERLEFT: 382 343,
+                         BOTTOMRIGHT: 400 361,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckSmoothWater";
             STATUS = ENABLED+IMAGE+BORDER;
@@ -8198,8 +8198,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 404 360,
-                         BOTTOMRIGHT: 606 384,
+            SCREENRECT = UPPERLEFT: 404 340,
+                         BOTTOMRIGHT: 606 364,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckShowPropsLabel";
             STATUS = ENABLED;
@@ -8247,8 +8247,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = CHECKBOX;
-            SCREENRECT = UPPERLEFT: 610 363,
-                         BOTTOMRIGHT: 628 381,
+            SCREENRECT = UPPERLEFT: 610 343,
+                         BOTTOMRIGHT: 628 361,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckShowProps";
             STATUS = ENABLED+IMAGE+BORDER;
@@ -8295,8 +8295,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 176 384,
-                         BOTTOMRIGHT: 378 408,
+            SCREENRECT = UPPERLEFT: 176 364,
+                         BOTTOMRIGHT: 378 388,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckBehindBuildingLabel";
             STATUS = ENABLED;
@@ -8344,8 +8344,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = CHECKBOX;
-            SCREENRECT = UPPERLEFT: 382 387,
-                         BOTTOMRIGHT: 400 405,
+            SCREENRECT = UPPERLEFT: 382 367,
+                         BOTTOMRIGHT: 400 385,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckBehindBuilding";
             STATUS = ENABLED+IMAGE+BORDER;
@@ -8392,8 +8392,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 404 384,
-                         BOTTOMRIGHT: 606 408,
+            SCREENRECT = UPPERLEFT: 404 364,
+                         BOTTOMRIGHT: 606 388,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckExtraAnimationsLabel";
             STATUS = ENABLED;
@@ -8441,8 +8441,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = CHECKBOX;
-            SCREENRECT = UPPERLEFT: 610 387,
-                         BOTTOMRIGHT: 628 405,
+            SCREENRECT = UPPERLEFT: 610 367,
+                         BOTTOMRIGHT: 628 385,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckExtraAnimations";
             STATUS = ENABLED+IMAGE+BORDER;
@@ -8489,8 +8489,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 176 408,
-                         BOTTOMRIGHT: 378 432,
+            SCREENRECT = UPPERLEFT: 176 388,
+                         BOTTOMRIGHT: 378 412,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckNoDynamicLODLabel";
             STATUS = ENABLED;
@@ -8538,8 +8538,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = CHECKBOX;
-            SCREENRECT = UPPERLEFT: 382 411,
-                         BOTTOMRIGHT: 400 429,
+            SCREENRECT = UPPERLEFT: 382 391,
+                         BOTTOMRIGHT: 400 409,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckNoDynamicLOD";
             STATUS = ENABLED+IMAGE+BORDER;
@@ -8586,8 +8586,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 404 408,
-                         BOTTOMRIGHT: 606 432,
+            SCREENRECT = UPPERLEFT: 404 388,
+                         BOTTOMRIGHT: 606 412,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckAdaptiveQualityLabel";
             STATUS = ENABLED;
@@ -8634,8 +8634,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = CHECKBOX;
-            SCREENRECT = UPPERLEFT: 610 411,
-                         BOTTOMRIGHT: 628 429,
+            SCREENRECT = UPPERLEFT: 610 391,
+                         BOTTOMRIGHT: 628 409,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckAdaptiveQuality";
             STATUS = ENABLED+IMAGE+BORDER;
@@ -8681,8 +8681,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 176 432,
-                         BOTTOMRIGHT: 378 456,
+            SCREENRECT = UPPERLEFT: 176 412,
+                         BOTTOMRIGHT: 378 436,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckFxaaLabel";
             STATUS = ENABLED;
@@ -8729,8 +8729,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = CHECKBOX;
-            SCREENRECT = UPPERLEFT: 382 435,
-                         BOTTOMRIGHT: 400 453,
+            SCREENRECT = UPPERLEFT: 382 415,
+                         BOTTOMRIGHT: 400 433,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckFxaa";
             STATUS = ENABLED+IMAGE+BORDER;
@@ -8776,8 +8776,8 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = STATICTEXT;
-            SCREENRECT = UPPERLEFT: 404 432,
-                         BOTTOMRIGHT: 606 456,
+            SCREENRECT = UPPERLEFT: 404 412,
+                         BOTTOMRIGHT: 606 436,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckSharpenLabel";
             STATUS = ENABLED;
@@ -8824,10 +8824,105 @@ WINDOW
           CHILD
           WINDOW
             WINDOWTYPE = CHECKBOX;
-            SCREENRECT = UPPERLEFT: 610 435,
-                         BOTTOMRIGHT: 628 453,
+            SCREENRECT = UPPERLEFT: 610 415,
+                         BOTTOMRIGHT: 628 433,
                          CREATIONRESOLUTION: 800 600;
             NAME = "OptionsMenu.wnd:CheckSharpen";
+            STATUS = ENABLED+IMAGE+BORDER;
+            STYLE = CHECKBOX+MOUSETRACK;
+            SYSTEMCALLBACK = "[None]";
+            INPUTCALLBACK = "[None]";
+            TOOLTIPCALLBACK = "[None]";
+            DRAWCALLBACK = "[None]";
+            FONT = NAME: "Arial", SIZE: 10, BOLD: 0;
+            HEADERTEMPLATE = "GOLabelRegular";
+            TOOLTIPDELAY = -1;
+            TEXTCOLOR = ENABLED:  255 255 255 255, ENABLEDBORDER:  0 0 0 255,
+                        DISABLED: 133 137 197 255, DISABLEDBORDER: 64 64 64 255,
+                        HILITE:   186 255 12 255, HILITEBORDER:   0 0 0 255;
+            ENABLEDDRAWDATA = IMAGE: NoImage, COLOR: 255 0 0 255, BORDERCOLOR: 255 128 128 255,
+                              IMAGE: Active-Unchecked, COLOR: 255 255 255 0, BORDERCOLOR: 98 109 250 255,
+                              IMAGE: Active-Checked, COLOR: 0 0 255 255, BORDERCOLOR: 98 109 250 255,
+                              IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                              IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                              IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                              IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                              IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                              IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0;
+            DISABLEDDRAWDATA = IMAGE: NoImage, COLOR: 128 128 128 255, BORDERCOLOR: 192 192 192 255,
+                               IMAGE: Disabled-Unchecked, COLOR: 255 255 255 0, BORDERCOLOR: 192 192 192 255,
+                               IMAGE: Disabled-Checked, COLOR: 64 64 64 255, BORDERCOLOR: 254 254 254 255,
+                               IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                               IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                               IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                               IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                               IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                               IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0;
+            HILITEDRAWDATA = IMAGE: NoImage, COLOR: 0 255 0 255, BORDERCOLOR: 128 255 128 255,
+                             IMAGE: Active-HiLighted, COLOR: 255 255 255 0, BORDERCOLOR: 98 109 250 255,
+                             IMAGE: Active-HiLighted-Checked, COLOR: 255 255 0 255, BORDERCOLOR: 254 254 254 255,
+                             IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                             IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                             IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                             IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                             IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                             IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0;
+          END
+          CHILD
+          WINDOW
+            WINDOWTYPE = STATICTEXT;
+            SCREENRECT = UPPERLEFT: 176 436,
+                         BOTTOMRIGHT: 378 460,
+                         CREATIONRESOLUTION: 800 600;
+            NAME = "OptionsMenu.wnd:CheckBloomLabel";
+            STATUS = ENABLED;
+            STYLE = STATICTEXT+MOUSETRACK;
+            SYSTEMCALLBACK = "[None]";
+            INPUTCALLBACK = "[None]";
+            TOOLTIPCALLBACK = "[None]";
+            DRAWCALLBACK = "[None]";
+            FONT = NAME: "Arial", SIZE: 10, BOLD: 0;
+            HEADERTEMPLATE = "GOLabelRegular";
+            TOOLTIPDELAY = -1;
+            TEXTCOLOR = ENABLED:  255 255 255 255, ENABLEDBORDER:  0 0 0 255,
+                        DISABLED: 192 192 192 255, DISABLEDBORDER: 64 64 64 255,
+                        HILITE:   128 128 255 255, HILITEBORDER:   0 0 128 255;
+            ENABLEDDRAWDATA = IMAGE: NoImage, COLOR: 255 4 0 0, BORDERCOLOR: 255 132 130 0,
+                              IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                              IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                              IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                              IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                              IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                              IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                              IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                              IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0;
+            DISABLEDDRAWDATA = IMAGE: NoImage, COLOR: 7 10 24 255, BORDERCOLOR: 78 80 115 255,
+                               IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                               IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                               IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                               IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                               IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                               IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                               IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                               IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0;
+            HILITEDRAWDATA = IMAGE: NoImage, COLOR: 43 52 184 255, BORDERCOLOR: 98 109 250 255,
+                             IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                             IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                             IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                             IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                             IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                             IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                             IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0,
+                             IMAGE: NoImage, COLOR: 255 255 255 0, BORDERCOLOR: 255 255 255 0;
+            STATICTEXTDATA = CENTERED: 0;
+          END
+          CHILD
+          WINDOW
+            WINDOWTYPE = CHECKBOX;
+            SCREENRECT = UPPERLEFT: 382 439,
+                         BOTTOMRIGHT: 400 457,
+                         CREATIONRESOLUTION: 800 600;
+            NAME = "OptionsMenu.wnd:CheckBloom";
             STATUS = ENABLED+IMAGE+BORDER;
             STYLE = CHECKBOX+MOUSETRACK;
             SYSTEMCALLBACK = "[None]";

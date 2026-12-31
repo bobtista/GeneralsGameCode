@@ -47,6 +47,7 @@
 #define SETTINGS_KEY_RENDER_AMBIENT_OCCLUSION "ambient_occlusion"
 #define SETTINGS_KEY_RENDER_FXAA "fxaa"
 #define SETTINGS_KEY_RENDER_SHARPEN "sharpen"
+#define SETTINGS_KEY_RENDER_BLOOM "bloom"
 #define SETTINGS_KEY_RENDER_BACKEND "backend"
 #define SETTINGS_KEY_RENDER_FULLSCREEN_MODE "fullscreen_mode"
 
@@ -188,6 +189,7 @@ static const std::vector<GenOnlineClientFile::KnownKey>& ClientFileKeys()
 		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_AMBIENT_OCCLUSION, ValueType::Boolean },
 		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_FXAA, ValueType::Boolean },
 		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_SHARPEN, ValueType::Boolean },
+		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_BLOOM, ValueType::Boolean },
 		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_BACKEND, ValueType::String },
 		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_FULLSCREEN_MODE, ValueType::String },
 		{ SETTINGS_KEY_CHAT, ValueType::Object },
@@ -449,6 +451,11 @@ void GenOnlineSettings::Load(void)
 				if (renderSettings.contains(SETTINGS_KEY_RENDER_SHARPEN) && renderSettings[SETTINGS_KEY_RENDER_SHARPEN].is_boolean())
 				{
 					m_Render_Sharpen = renderSettings[SETTINGS_KEY_RENDER_SHARPEN].get<bool>();
+				}
+
+				if (renderSettings.contains(SETTINGS_KEY_RENDER_BLOOM) && renderSettings[SETTINGS_KEY_RENDER_BLOOM].is_boolean())
+				{
+					m_Render_Bloom = renderSettings[SETTINGS_KEY_RENDER_BLOOM].get<bool>();
 				}
 
 				// an unknown backend or fullscreen mode falls back to the default, the save then writes it
@@ -769,6 +776,7 @@ void GenOnlineSettings::Load(void)
 		m_Render_AmbientOcclusion = false;
 		m_Render_Fxaa = false;
 		m_Render_Sharpen = false;
+		m_Render_Bloom = false;
 		m_Render_VSync = GenOnlineClientOptions::VSyncDefault;
 		m_Render_Backend = GenOnlineRenderBackends::Default;
 		m_Render_FullscreenMode = "borderless";
@@ -1010,6 +1018,7 @@ bool GenOnlineSettings::Save()
 					{SETTINGS_KEY_RENDER_AMBIENT_OCCLUSION, m_Render_AmbientOcclusion},
 					{SETTINGS_KEY_RENDER_FXAA, m_Render_Fxaa},
 					{SETTINGS_KEY_RENDER_SHARPEN, m_Render_Sharpen},
+					{SETTINGS_KEY_RENDER_BLOOM, m_Render_Bloom},
 					{SETTINGS_KEY_RENDER_BACKEND, GenOnlineRenderBackends::Name(m_Render_Backend)},
 					{SETTINGS_KEY_RENDER_FULLSCREEN_MODE, m_Render_FullscreenMode},
 				}
@@ -1314,6 +1323,24 @@ extern "C" void GGC_GetBgfxPostProcessParams(float * params)
 	params[1] = sharpen ? 1.015f : 1.0f;
 	params[2] = sharpen ? 1.01f : 1.0f;
 	params[3] = fxaa ? 0.35f : 0.0f;
+}
+
+// GenOnline @feature bobtista 30/12/2026 The bgfx bloom follows the Bloom option.
+extern "C" void GGC_GetBgfxBloomParams(float * params)
+{
+	if (!params)
+	{
+		return;
+	}
+#if RTS_ZEROHOUR
+	const bool enabled = Renderer::Supports_Scene_Post_Process() && GenOnlineServicesManager::Settings.Graphics_Bloom();
+#else
+	const bool enabled = false;
+#endif
+	params[0] = enabled ? 1.0f : 0.0f;
+	params[1] = 0.85f;
+	params[2] = 0.8f;
+	params[3] = 0.0f;
 }
 
 // The bgfx logic frame screenshot reads the simulation frame, which only the engine knows.

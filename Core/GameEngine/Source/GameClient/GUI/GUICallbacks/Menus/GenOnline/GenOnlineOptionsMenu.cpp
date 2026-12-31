@@ -590,6 +590,7 @@ static const OptionText optionTexts[] =
 	{ "CheckAmbientOcclusionLabel", L"Ambient occlusion", "CheckAmbientOcclusion", L"Adds soft shade where units, buildings and the ground meet. Not in the original game." },
 	{ "CheckFxaaLabel", L"FXAA", "CheckFxaa", L"Smooths jagged edges with a screen filter. It also softens fine texture detail. Not in the original game." },
 	{ "CheckSharpenLabel", L"Sharpen", "CheckSharpen", L"Sharpens the picture and slightly raises color and contrast. Not in the original game." },
+	{ "CheckBloomLabel", L"Bloom", "CheckBloom", L"Adds a soft glow around very bright things such as beams and explosions. Not in the original game." },
 	{ "ComboBoxAntiAliasingLabel", L"Antialiasing", "ComboBoxAntiAliasing", L"Smooths the jagged edges of units, buildings and terrain. Higher levels cost more frame rate." },
 	{ "ComboBoxTextureFilterLabel", L"Texture filtering", "ComboBoxTextureFilter", L"How textures are smoothed. Anisotropic keeps surfaces seen at an angle sharp." },
 	{ "LowResSliderLabel", nullptr, "LowResSlider", L"The detail of the textures. Lower uses less video memory." },
@@ -958,7 +959,7 @@ static void optionShadowChecksEnable()
 	}
 }
 
-// Only the bgfx renderer of Zero Hour has the FXAA and sharpen passes, so other builds hide their rows.
+// Only the bgfx renderer of Zero Hour has the FXAA, sharpen and bloom passes, so other builds hide their rows.
 static void optionPostEffectsShow()
 {
 #if RTS_ZEROHOUR
@@ -967,7 +968,7 @@ static void optionPostEffectsShow()
 		return;
 	}
 #endif
-	for (const char *name : { "CheckFxaaLabel", "CheckFxaa", "CheckSharpenLabel", "CheckSharpen" })
+	for (const char *name : { "CheckFxaaLabel", "CheckFxaa", "CheckSharpenLabel", "CheckSharpen", "CheckBloomLabel", "CheckBloom" })
 	{
 		if (GameWindow *window = optionControl(name))
 		{
@@ -1461,6 +1462,7 @@ static void optionValuesInit(OptionPreferences &pref)
 	optionShadowChecksEnable();
 	optionCheck("CheckFxaa", settings.Graphics_Fxaa());
 	optionCheck("CheckSharpen", settings.Graphics_Sharpen());
+	optionCheck("CheckBloom", settings.Graphics_Bloom());
 	optionPostEffectsShow();
 	optionCheck("CheckVSync", settings.Graphics_VSync());
 	optionRendererInit();
@@ -1594,6 +1596,7 @@ static void optionDefaults()
 	optionShadowChecksEnable();
 	optionCheck("CheckFxaa", FALSE);
 	optionCheck("CheckSharpen", FALSE);
+	optionCheck("CheckBloom", FALSE);
 	optionCheck("CheckVSync", GenOnlineClientOptions::VSyncDefault);
 	optionDisplayTipsShow();
 	optionSelectValue("ComboBoxJpegQuality", DEFAULT_JPEG_QUALITY);
@@ -1771,6 +1774,7 @@ static void optionSettingsAccept()
 	settings.Graphics_SetAmbientOcclusion(optionChecked("CheckAmbientOcclusion", settings.Graphics_AmbientOcclusion()));
 	settings.Graphics_SetFxaa(optionChecked("CheckFxaa", settings.Graphics_Fxaa()));
 	settings.Graphics_SetSharpen(optionChecked("CheckSharpen", settings.Graphics_Sharpen()));
+	settings.Graphics_SetBloom(optionChecked("CheckBloom", settings.Graphics_Bloom()));
 	optionVSyncApply(optionChecked("CheckVSync", settings.Graphics_VSync()));
 	optionAntiAliasingApply();
 	settings.Camera_SetFactors(

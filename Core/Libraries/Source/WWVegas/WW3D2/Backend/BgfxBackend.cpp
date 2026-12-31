@@ -2121,8 +2121,9 @@ const float kPostSharpenAmount           = 0.08f;
 const float kPostSaturation              = 1.015f;
 const float kPostContrast                = 1.01f;
 const float kPostFxaaAmount              = 0.35f;
-const float kBloomDefaultThreshold       = 0.75f;
+const float kBloomDefaultThreshold       = 0.85f;
 const float kBloomForcedIntensity        = 0.8f;
+const float kBloomStepAt900Rows          = 0.8f;
 const float kVignetteForcedStrength      = 0.4f;
 const float kChromaForcedAmount          = 0.5f;
 const float kFilmGrainForcedStrength     = 0.08f;
@@ -3870,8 +3871,9 @@ static bool CreateSceneFramebuffer()
     // targets. The bright-pass and separable blur run here; the result is added
     // back over the scene in the composite.
     {
-        const uint16_t bloomW = static_cast<uint16_t>(w > 1 ? w / 2 : 1);
-        const uint16_t bloomH = static_cast<uint16_t>(h > 1 ? h / 2 : 1);
+        // GenOnline @tweak bobtista 30/12/2026 A quarter of the size makes a wide glow cheap to blur.
+        const uint16_t bloomW = static_cast<uint16_t>(w > 3 ? w / 4 : 1);
+        const uint16_t bloomH = static_cast<uint16_t>(h > 3 ? h / 4 : 1);
         const uint64_t bloomFlags = BGFX_TEXTURE_RT
             | BGFX_SAMPLER_U_CLAMP
             | BGFX_SAMPLER_V_CLAMP;
@@ -4273,7 +4275,9 @@ static void SubmitBloom(const float * bloomParams)
     const uint64_t fullscreenState = BGFX_STATE_WRITE_RGB
         | BGFX_STATE_WRITE_A
         | BGFX_STATE_DEPTH_TEST_ALWAYS;
-    float bloomUniform[4] = { bloomParams[1], bloomParams[2], 0.0f, 0.0f };
+    float bloomUniform[4] = { bloomParams[1], bloomParams[2], 0.25f / static_cast<float>(bw), 0.25f / static_cast<float>(bh) };
+    // GenOnline @tweak bobtista 30/12/2026 The step follows the height, so the glow covers the same share of the picture at every resolution.
+    const float bloomStep = kBloomStepAt900Rows * static_cast<float>(bh) * 4.0f / 900.0f;
 
     bgfx::setViewTransform(kBgfxBloomBrightView, identity, identity);
     bgfx::setViewRect(kBgfxBloomBrightView, 0, 0, bw, bh);
@@ -4285,7 +4289,7 @@ static void SubmitBloom(const float * bloomParams)
     bgfxc::setState(fullscreenState);
     bgfxc::submit(kBgfxBloomBrightView, g_device.bloomBrightProgram);
 
-    const float dirH[4] = { 1.0f / static_cast<float>(bw), 0.0f, 0.0f, 0.0f };
+    const float dirH[4] = { bloomStep / static_cast<float>(bw), 0.0f, 0.0f, 0.0f };
     bgfx::setViewTransform(kBgfxBloomBlurHView, identity, identity);
     bgfx::setViewRect(kBgfxBloomBlurHView, 0, 0, bw, bh);
     bgfx::setViewClear(kBgfxBloomBlurHView, BGFX_CLEAR_NONE, 0, 1.0f, 0);
@@ -4296,7 +4300,7 @@ static void SubmitBloom(const float * bloomParams)
     bgfxc::setState(fullscreenState);
     bgfxc::submit(kBgfxBloomBlurHView, g_device.bloomBlurProgram);
 
-    const float dirV[4] = { 0.0f, 1.0f / static_cast<float>(bh), 0.0f, 0.0f };
+    const float dirV[4] = { 0.0f, bloomStep / static_cast<float>(bh), 0.0f, 0.0f };
     bgfx::setViewTransform(kBgfxBloomBlurVView, identity, identity);
     bgfx::setViewRect(kBgfxBloomBlurVView, 0, 0, bw, bh);
     bgfx::setViewClear(kBgfxBloomBlurVView, BGFX_CLEAR_NONE, 0, 1.0f, 0);

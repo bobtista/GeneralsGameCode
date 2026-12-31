@@ -156,7 +156,9 @@ void main()
 	// light on top of the display-range image.
 	if (u_bloomParams.y > 0.001)
 	{
-		processedOut += texture2D(s_bloom, v_texcoord0).rgb * u_bloomParams.y;
+		// GenOnline @tweak bobtista 30/12/2026 The screen blend brightens without clipping bright ground to white.
+		vec3 glow = clamp(texture2D(s_bloom, v_texcoord0).rgb * u_bloomParams.y, 0.0, 1.0);
+		processedOut = vec3(1.0, 1.0, 1.0) - (vec3(1.0, 1.0, 1.0) - clamp(processedOut, 0.0, 1.0)) * (vec3(1.0, 1.0, 1.0) - glow);
 	}
 	processedOut = clamp(processedOut, 0.0, 1.0);
 
