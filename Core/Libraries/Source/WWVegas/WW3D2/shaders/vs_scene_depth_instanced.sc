@@ -14,5 +14,6 @@ void main()
 	vec4 worldPos = mul(worldMtx, vec4(a_position, 1.0));
 	vec4 clip = mul(u_viewProj, worldPos);
 	gl_Position = clip;
-	v_sceneDepth = vec4(clamp(clip.z / max(clip.w, 1e-6), 0.0, 1.0), 0.0, 0.0, 0.0);
+	// GenOnline @bugfix bobtista 30/12/2026 The divide by w happens per pixel, because z / w does not interpolate linearly over a perspective triangle.
+	v_sceneDepth = vec4(clip.z, clip.w, 0.0, 0.0);
 }

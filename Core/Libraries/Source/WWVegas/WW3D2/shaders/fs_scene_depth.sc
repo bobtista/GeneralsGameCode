@@ -7,5 +7,6 @@ $input v_sceneDepth
 
 void main()
 {
-	gl_FragColor = vec4(v_sceneDepth.x, v_sceneDepth.x, v_sceneDepth.x, 1.0);
+	float depth = clamp(v_sceneDepth.x / max(v_sceneDepth.y, 1e-6), 0.0, 1.0);
+	gl_FragColor = vec4(depth, depth, depth, 1.0);
 }

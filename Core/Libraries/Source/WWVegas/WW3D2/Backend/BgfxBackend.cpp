@@ -130,11 +130,16 @@ extern bool DX8Wrapper_IsWindowed;
 #include "fs_bloom_bright_metal.bin.h"
 #include "fs_bloom_blur_metal.bin.h"
 #include "fs_ssao_metal.bin.h"
+#include "fs_ssao_blur_metal.bin.h"
 #include "fs_copy_metal.bin.h"
 #include "fs_gamma_metal.bin.h"
 #include "vs_scene_depth_metal.bin.h"
 #include "vs_scene_depth_instanced_metal.bin.h"
 #include "fs_scene_depth_metal.bin.h"
+#include "vs_scene_depth_cutout_metal.bin.h"
+#include "vs_scene_depth_cutout_instanced_metal.bin.h"
+#include "vs_scene_depth_tree_metal.bin.h"
+#include "fs_scene_depth_cutout_metal.bin.h"
 #include "vs_shadow_caster_metal.bin.h"
 #include "vs_shadow_caster_instanced_metal.bin.h"
 #include "fs_shadow_caster_metal.bin.h"
@@ -161,11 +166,16 @@ extern bool DX8Wrapper_IsWindowed;
 #include "fs_bloom_bright_essl.bin.h"
 #include "fs_bloom_blur_essl.bin.h"
 #include "fs_ssao_essl.bin.h"
+#include "fs_ssao_blur_essl.bin.h"
 #include "fs_copy_essl.bin.h"
 #include "fs_gamma_essl.bin.h"
 #include "vs_scene_depth_essl.bin.h"
 #include "vs_scene_depth_instanced_essl.bin.h"
 #include "fs_scene_depth_essl.bin.h"
+#include "vs_scene_depth_cutout_essl.bin.h"
+#include "vs_scene_depth_cutout_instanced_essl.bin.h"
+#include "vs_scene_depth_tree_essl.bin.h"
+#include "fs_scene_depth_cutout_essl.bin.h"
 #include "vs_shadow_caster_essl.bin.h"
 #include "vs_shadow_caster_instanced_essl.bin.h"
 #include "fs_shadow_caster_essl.bin.h"
@@ -191,11 +201,16 @@ extern bool DX8Wrapper_IsWindowed;
 #include "fs_bloom_bright_spirv.bin.h"
 #include "fs_bloom_blur_spirv.bin.h"
 #include "fs_ssao_spirv.bin.h"
+#include "fs_ssao_blur_spirv.bin.h"
 #include "fs_copy_spirv.bin.h"
 #include "fs_gamma_spirv.bin.h"
 #include "vs_scene_depth_spirv.bin.h"
 #include "vs_scene_depth_instanced_spirv.bin.h"
 #include "fs_scene_depth_spirv.bin.h"
+#include "vs_scene_depth_cutout_spirv.bin.h"
+#include "vs_scene_depth_cutout_instanced_spirv.bin.h"
+#include "vs_scene_depth_tree_spirv.bin.h"
+#include "fs_scene_depth_cutout_spirv.bin.h"
 #include "vs_shadow_caster_spirv.bin.h"
 #include "vs_shadow_caster_instanced_spirv.bin.h"
 #include "fs_shadow_caster_spirv.bin.h"
@@ -229,11 +244,16 @@ extern bool DX8Wrapper_IsWindowed;
 #include "fs_bloom_bright_dx11.bin.h"
 #include "fs_bloom_blur_dx11.bin.h"
 #include "fs_ssao_dx11.bin.h"
+#include "fs_ssao_blur_dx11.bin.h"
 #include "fs_copy_dx11.bin.h"
 #include "fs_gamma_dx11.bin.h"
 #include "vs_scene_depth_dx11.bin.h"
 #include "vs_scene_depth_instanced_dx11.bin.h"
 #include "fs_scene_depth_dx11.bin.h"
+#include "vs_scene_depth_cutout_dx11.bin.h"
+#include "vs_scene_depth_cutout_instanced_dx11.bin.h"
+#include "vs_scene_depth_tree_dx11.bin.h"
+#include "fs_scene_depth_cutout_dx11.bin.h"
 #include "vs_shadow_caster_dx11.bin.h"
 #include "vs_shadow_caster_instanced_dx11.bin.h"
 #include "fs_shadow_caster_dx11.bin.h"
@@ -2043,6 +2063,7 @@ const bgfx::ViewId kBgfxBloomBlurVView   = 16;
 const bgfx::ViewId kBgfxSsaoView         = 17;
 const bgfx::ViewId kBgfxSsaoBlurHView    = 18;
 const bgfx::ViewId kBgfxSsaoBlurVView    = 19;
+const bgfx::ViewId kBgfxSsaoApplyView    = 27;
 // TheSuperHackers @feature bobtista 15/06/2026 Sun shadow map. Caster geometry is
 // duplicated here from the sun's POV into an R32F depth target (reusing the
 // scene-depth program); the uber shader samples it to shadow the sun's diffuse term.
@@ -2105,9 +2126,9 @@ const float kBloomForcedIntensity        = 0.8f;
 const float kVignetteForcedStrength      = 0.4f;
 const float kChromaForcedAmount          = 0.5f;
 const float kFilmGrainForcedStrength     = 0.08f;
-const float kSsaoDefaultRadius           = 1.0f;
+const float kSsaoDefaultRadius           = 20.0f;
 const float kSsaoDefaultIntensity        = 1.0f;
-const float kSsaoDefaultBias             = 0.025f;
+const float kSsaoBlurDepthTolerance      = 0.02f;
 
 // GenOnline @performance bobtista 21/12/2026 The frame timing CSV of diagnostic builds counts draws per category.
 #if defined(GGC_DIAGNOSTIC_TOOLS)
@@ -2305,6 +2326,7 @@ static BgfxDrawStatsCategory ClassifyDrawStatsSubmit(bgfx::ViewId view, bgfx::Pr
         case kBgfxSsaoView:
         case kBgfxSsaoBlurHView:
         case kBgfxSsaoBlurVView:
+        case kBgfxSsaoApplyView:
         case kBgfxPointShadowVizView:
         case kBgfxGammaView:
             return DRAW_STATS_POST;
@@ -2776,13 +2798,13 @@ static void GetPostFx2Params(float * params)
     }
 }
 
-// TheSuperHackers @feature bobtista 15/06/2026 SSAO params: x = radius, y = intensity,
-// z = bias. Env GGC_BGFX_SSAO forces it on for dev iteration.
+// TheSuperHackers @feature bobtista 15/06/2026 SSAO params: x = radius, y = intensity.
+// Env GGC_BGFX_SSAO forces it on for dev iteration.
 static void GetSSAOParams(float * params)
 {
     params[0] = kSsaoDefaultRadius;
     params[1] = kSsaoDefaultIntensity;
-    params[2] = kSsaoDefaultBias;
+    params[2] = 0.0f;
     params[3] = 0.0f;
 #ifdef RTS_ZEROHOUR
     float bridge[4];
@@ -3871,21 +3893,20 @@ static bool CreateSceneFramebuffer()
         g_device.bloomHeight = bloomH;
     }
 
-    // TheSuperHackers @feature bobtista 15/06/2026 Full-res SSAO targets (raw +
-    // blurred). Only allocated when SSAO is enabled; the AO is multiplied over the
-    // scene in the composite.
+    // TheSuperHackers @feature bobtista 15/06/2026 Half-res SSAO targets (raw +
+    // blurred). Only allocated when SSAO is enabled.
     if (IsBgfxSSAOEnabled())
     {
         const uint64_t aoFlags = BGFX_TEXTURE_RT
             | BGFX_SAMPLER_U_CLAMP
             | BGFX_SAMPLER_V_CLAMP;
-        g_device.ssaoTex = bgfx::createTexture2D(w, h, false, 1, bgfx::TextureFormat::RGBA8, aoFlags);
+        g_device.ssaoTex = bgfx::createTexture2D((w + 1) / 2, (h + 1) / 2, false, 1, bgfx::TextureFormat::RGBA8, aoFlags);
         if (bgfx::isValid(g_device.ssaoTex))
         {
             g_device.ssaoFB = bgfx::createFrameBuffer(1, &g_device.ssaoTex, false);
             bgfx::setName(g_device.ssaoTex, "ssaoRGBA8");
         }
-        g_device.ssaoBlurTex = bgfx::createTexture2D(w, h, false, 1, bgfx::TextureFormat::RGBA8, aoFlags);
+        g_device.ssaoBlurTex = bgfx::createTexture2D((w + 1) / 2, (h + 1) / 2, false, 1, bgfx::TextureFormat::RGBA8, aoFlags);
         if (bgfx::isValid(g_device.ssaoBlurTex))
         {
             g_device.ssaoBlurFB = bgfx::createFrameBuffer(1, &g_device.ssaoBlurTex, false);
@@ -4110,31 +4131,31 @@ static void ApplySceneFramebufferToViews()
     bgfx::setViewFrameBuffer(kBgfxSsaoView, g_device.ssaoFB);
     bgfx::setViewFrameBuffer(kBgfxSsaoBlurHView, g_device.ssaoBlurFB);
     bgfx::setViewFrameBuffer(kBgfxSsaoBlurVView, g_device.ssaoFB);
+    bgfx::setViewFrameBuffer(kBgfxSsaoApplyView, sceneFB);
     bgfx::setViewFrameBuffer(kBgfxSceneCompositeView, BGFX_INVALID_HANDLE);
     bgfx::setViewFrameBuffer(kBgfxSceneDepthView, g_device.sceneReadableDepthFB);
     bgfx::setViewFrameBuffer(kBgfxUIView, BGFX_INVALID_HANDLE);
 }
 
-// TheSuperHackers @feature bobtista 15/06/2026 SSAO: compute an ambient-occlusion
-// factor from the scene depth, then separable-blur it (reusing the bloom blur).
-// The result lands in ssaoTex for the composite to multiply over the scene.
+// GenOnline @feature bobtista 30/12/2026 SSAO: half resolution occlusion from the scene depth, a depth-aware blur across
+// and down, then a multiply over the solid scene, before water, particles and other see-through draws.
 static void SubmitSSAO()
 {
     const bool ready = IsBgfxSSAOEnabled()
+        && bgfx::isValid(g_device.sceneFB)
         && bgfx::isValid(g_device.ssaoFB)
         && bgfx::isValid(g_device.ssaoBlurFB)
         && bgfx::isValid(g_device.ssaoTex)
         && bgfx::isValid(g_device.ssaoBlurTex)
         && bgfx::isValid(g_device.ssaoProgram)
-        && bgfx::isValid(g_device.bloomBlurProgram)
+        && bgfx::isValid(g_device.ssaoBlurProgram)
+        && bgfx::isValid(g_device.copyProgram)
         && bgfx::isValid(g_device.sceneReadableDepth)
         && bgfx::isValid(g_uniforms.sSceneDepth)
         && bgfx::isValid(g_device.fullscreenClearVB);
-    if (!ready)
+    const float * proj = g_frame.cameraProj;
+    if (!ready || proj[0] == 0.0f || proj[5] == 0.0f || proj[11] == 0.0f)
     {
-        bgfx::touch(kBgfxSsaoView);
-        bgfx::touch(kBgfxSsaoBlurHView);
-        bgfx::touch(kBgfxSsaoBlurVView);
         return;
     }
 
@@ -4142,49 +4163,83 @@ static void SubmitSSAO()
     IdentityMatrix(identity);
     const uint16_t w = g_device.sceneRenderWidth > 0 ? g_device.sceneRenderWidth : static_cast<uint16_t>(g_device.width);
     const uint16_t h = g_device.sceneRenderHeight > 0 ? g_device.sceneRenderHeight : static_cast<uint16_t>(g_device.height);
-    const uint64_t sampleFlags = BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP;
+    const uint16_t aoW = static_cast<uint16_t>((w + 1) / 2);
+    const uint16_t aoH = static_cast<uint16_t>((h + 1) / 2);
+    const bool flip = RenderTargetOriginIsBottomLeft();
+    const uint64_t pointFlags = BGFX_SAMPLER_POINT | BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP;
+    const uint64_t linearFlags = BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP;
     const uint64_t fullscreenState = BGFX_STATE_WRITE_RGB
         | BGFX_STATE_WRITE_A
         | BGFX_STATE_DEPTH_TEST_ALWAYS;
 
-    float invProj[16];
-    bx::mtxInverse(invProj, g_frame.cameraProj);
     float ssaoParams[4];
     GetSSAOParams(ssaoParams);
+    const float projScale[4] = { proj[0], proj[5], proj[8], proj[9] };
+    const float projDepth[4] = { proj[10], proj[11], proj[14], 0.0f };
+    const float depthSize[4] = { 1.0f / static_cast<float>(w), 1.0f / static_cast<float>(h), static_cast<float>(w), static_cast<float>(h) };
+    float viewport[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
+    if (g_views.sceneViewportW > 0 && g_views.sceneViewportH > 0)
+    {
+        viewport[0] = static_cast<float>(g_views.sceneViewportX) * depthSize[0];
+        viewport[1] = static_cast<float>(g_views.sceneViewportY) * depthSize[1];
+        viewport[2] = static_cast<float>(g_views.sceneViewportW) * depthSize[0];
+        viewport[3] = static_cast<float>(g_views.sceneViewportH) * depthSize[1];
+        if (flip)
+        {
+            viewport[1] = 1.0f - viewport[1] - viewport[3];
+        }
+    }
 
     bgfx::setViewTransform(kBgfxSsaoView, identity, identity);
-    bgfx::setViewRect(kBgfxSsaoView, 0, 0, w, h);
+    bgfx::setViewRect(kBgfxSsaoView, 0, 0, aoW, aoH);
     bgfx::setViewClear(kBgfxSsaoView, BGFX_CLEAR_NONE, 0, 1.0f, 0);
-    bgfxc::setTexture(1, g_uniforms.sSceneDepth, g_device.sceneReadableDepth, sampleFlags);
-    bgfxc::setUniform(g_uniforms.uSsaoInvProj, invProj);
-    bgfxc::setUniform(g_uniforms.uSsaoProj, g_frame.cameraProj);
+    bgfxc::setTexture(1, g_uniforms.sSceneDepth, g_device.sceneReadableDepth, pointFlags);
     bgfxc::setUniform(g_uniforms.uSsaoParams, ssaoParams);
-    SetFullscreenPassFlip(false, 1.0f / static_cast<float>(w), 1.0f / static_cast<float>(h));
+    bgfxc::setUniform(g_uniforms.uSsaoProjScale, projScale);
+    bgfxc::setUniform(g_uniforms.uSsaoProjDepth, projDepth);
+    bgfxc::setUniform(g_uniforms.uSsaoViewport, viewport);
+    bgfxc::setUniform(g_uniforms.uSsaoDepthSize, depthSize);
+    SetFullscreenPassFlip(flip);
     bgfx::setVertexBuffer(0, g_device.fullscreenClearVB);
     bgfxc::setState(fullscreenState);
     bgfxc::submit(kBgfxSsaoView, g_device.ssaoProgram);
 
-    const float dirH[4] = { 1.0f / static_cast<float>(w), 0.0f, 0.0f, 0.0f };
-    bgfx::setViewTransform(kBgfxSsaoBlurHView, identity, identity);
-    bgfx::setViewRect(kBgfxSsaoBlurHView, 0, 0, w, h);
-    bgfx::setViewClear(kBgfxSsaoBlurHView, BGFX_CLEAR_NONE, 0, 1.0f, 0);
-    bgfxc::setTexture(0, g_uniforms.sTex0, g_device.ssaoTex, sampleFlags);
-    bgfxc::setUniform(g_uniforms.uBloomBlurDir, dirH);
-    SetFullscreenPassFlip(false);
-    bgfx::setVertexBuffer(0, g_device.fullscreenClearVB);
-    bgfxc::setState(fullscreenState);
-    bgfxc::submit(kBgfxSsaoBlurHView, g_device.bloomBlurProgram);
+    const bgfx::ViewId blurViews[2] = { kBgfxSsaoBlurHView, kBgfxSsaoBlurVView };
+    const bgfx::TextureHandle blurSources[2] = { g_device.ssaoTex, g_device.ssaoBlurTex };
+    const float blurParams[2][4] = {
+        { 1.0f / static_cast<float>(aoW), 0.0f, kSsaoBlurDepthTolerance, 0.0f },
+        { 0.0f, 1.0f / static_cast<float>(aoH), kSsaoBlurDepthTolerance, 0.0f }
+    };
+    for (int i = 0; i < 2; ++i)
+    {
+        bgfx::setViewTransform(blurViews[i], identity, identity);
+        bgfx::setViewRect(blurViews[i], 0, 0, aoW, aoH);
+        bgfx::setViewClear(blurViews[i], BGFX_CLEAR_NONE, 0, 1.0f, 0);
+        bgfxc::setTexture(0, g_uniforms.sTex0, blurSources[i], pointFlags);
+        bgfxc::setTexture(1, g_uniforms.sSceneDepth, g_device.sceneReadableDepth, pointFlags);
+        bgfxc::setUniform(g_uniforms.uSsaoBlurParams, blurParams[i]);
+        bgfxc::setUniform(g_uniforms.uSsaoProjDepth, projDepth);
+        bgfxc::setUniform(g_uniforms.uSsaoDepthSize, depthSize);
+        SetFullscreenPassFlip(flip);
+        bgfx::setVertexBuffer(0, g_device.fullscreenClearVB);
+        bgfxc::setState(fullscreenState);
+        bgfxc::submit(blurViews[i], g_device.ssaoBlurProgram);
+    }
 
-    const float dirV[4] = { 0.0f, 1.0f / static_cast<float>(h), 0.0f, 0.0f };
-    bgfx::setViewTransform(kBgfxSsaoBlurVView, identity, identity);
-    bgfx::setViewRect(kBgfxSsaoBlurVView, 0, 0, w, h);
-    bgfx::setViewClear(kBgfxSsaoBlurVView, BGFX_CLEAR_NONE, 0, 1.0f, 0);
-    bgfxc::setTexture(0, g_uniforms.sTex0, g_device.ssaoBlurTex, sampleFlags);
-    bgfxc::setUniform(g_uniforms.uBloomBlurDir, dirV);
-    SetFullscreenPassFlip(false);
+    // GGC_BGFX_SSAO=view shows the occlusion alone.
+    const char * mode = GgcFlags::StringValue(GgcFlag_BgfxSsao);
+    const bool viewOnly = mode != nullptr && std::strcmp(mode, "view") == 0;
+    bgfx::setViewTransform(kBgfxSsaoApplyView, identity, identity);
+    bgfx::setViewRect(kBgfxSsaoApplyView, 0, 0, w, h);
+    bgfx::setViewClear(kBgfxSsaoApplyView, BGFX_CLEAR_NONE, 0, 1.0f, 0);
+    bgfxc::setTexture(0, g_uniforms.sTex0, g_device.ssaoTex, linearFlags);
+    SetFullscreenPassFlip(flip);
     bgfx::setVertexBuffer(0, g_device.fullscreenClearVB);
-    bgfxc::setState(fullscreenState);
-    bgfxc::submit(kBgfxSsaoBlurVView, g_device.bloomBlurProgram);
+    bgfxc::setState(BGFX_STATE_WRITE_RGB
+        | BGFX_STATE_DEPTH_TEST_ALWAYS
+        | BGFX_STATE_MSAA
+        | (viewOnly ? 0 : BGFX_STATE_BLEND_FUNC(BGFX_STATE_BLEND_ZERO, BGFX_STATE_BLEND_SRC_COLOR)));
+    bgfxc::submit(kBgfxSsaoApplyView, g_device.copyProgram);
 }
 
 // TheSuperHackers @feature bobtista 15/06/2026 Bloom passes: extract highlights
@@ -4343,25 +4398,10 @@ static void SubmitSceneComposite()
         g_stats.textureBinds++;
     }
     const float hdrEnabled = IsBgfxHdrEnabled() ? 1.0f : 0.0f;
-    const bool ssaoApply = IsBgfxSSAOEnabled() && bgfx::isValid(g_device.ssaoTex);
-    const float hdrParams[4] = { hdrEnabled, ssaoApply ? 1.0f : 0.0f, 0.0f, 0.0f };
+    const float hdrParams[4] = { hdrEnabled, 0.0f, 0.0f, 0.0f };
     if (bgfx::isValid(g_uniforms.uHdrParams))
     {
         bgfxc::setUniform(g_uniforms.uHdrParams, hdrParams);
-    }
-    if (ssaoApply && bgfx::isValid(g_uniforms.sSsao))
-    {
-        bgfxc::setTexture(3, g_uniforms.sSsao, g_device.ssaoTex,
-                         BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
-        g_stats.textureBinds++;
-    }
-    // GenOnline @fix bobtista 07/12/2026 Vulkan requires every sampler the shader uses to be bound, so SSAO gets the placeholder texture while it is off.
-    else if (bgfx::isValid(g_uniforms.sSsao) && bgfx::isValid(g_device.defaultWhiteTexture)
-             && bgfx::getRendererType() == bgfx::RendererType::Vulkan)
-    {
-        bgfxc::setTexture(3, g_uniforms.sSsao, g_device.defaultWhiteTexture,
-                         BGFX_SAMPLER_U_CLAMP | BGFX_SAMPLER_V_CLAMP);
-        g_stats.textureBinds++;
     }
     float postFx2[4];
     GetPostFx2Params(postFx2);
@@ -4803,6 +4843,9 @@ void BgfxBackend::Initialize(void * hwnd, int /*width*/, int /*height*/)
     g_device.ssaoProgram = CreateShaderProgram(
         GGC_BGFX_SHADER(vs_scene_composite), sizeof(GGC_BGFX_SHADER(vs_scene_composite)), "vs_scene_composite",
         GGC_BGFX_SHADER(fs_ssao), sizeof(GGC_BGFX_SHADER(fs_ssao)), "fs_ssao");
+    g_device.ssaoBlurProgram = CreateShaderProgram(
+        GGC_BGFX_SHADER(vs_scene_composite), sizeof(GGC_BGFX_SHADER(vs_scene_composite)), "vs_scene_composite",
+        GGC_BGFX_SHADER(fs_ssao_blur), sizeof(GGC_BGFX_SHADER(fs_ssao_blur)), "fs_ssao_blur");
     g_device.copyProgram = CreateShaderProgram(
         GGC_BGFX_SHADER(vs_scene_composite), sizeof(GGC_BGFX_SHADER(vs_scene_composite)), "vs_scene_composite",
         GGC_BGFX_SHADER(fs_copy), sizeof(GGC_BGFX_SHADER(fs_copy)), "fs_copy");
@@ -4817,6 +4860,15 @@ void BgfxBackend::Initialize(void * hwnd, int /*width*/, int /*height*/)
     g_device.sceneDepthInstancedProgram = CreateShaderProgram(
         GGC_BGFX_SHADER(vs_scene_depth_instanced), sizeof(GGC_BGFX_SHADER(vs_scene_depth_instanced)), "vs_scene_depth_instanced",
         GGC_BGFX_SHADER(fs_scene_depth), sizeof(GGC_BGFX_SHADER(fs_scene_depth)), "fs_scene_depth");
+    g_device.sceneDepthCutoutProgram = CreateShaderProgram(
+        GGC_BGFX_SHADER(vs_scene_depth_cutout), sizeof(GGC_BGFX_SHADER(vs_scene_depth_cutout)), "vs_scene_depth_cutout",
+        GGC_BGFX_SHADER(fs_scene_depth_cutout), sizeof(GGC_BGFX_SHADER(fs_scene_depth_cutout)), "fs_scene_depth_cutout");
+    g_device.sceneDepthCutoutInstancedProgram = CreateShaderProgram(
+        GGC_BGFX_SHADER(vs_scene_depth_cutout_instanced), sizeof(GGC_BGFX_SHADER(vs_scene_depth_cutout_instanced)), "vs_scene_depth_cutout_instanced",
+        GGC_BGFX_SHADER(fs_scene_depth_cutout), sizeof(GGC_BGFX_SHADER(fs_scene_depth_cutout)), "fs_scene_depth_cutout");
+    g_device.sceneDepthTreeProgram = CreateShaderProgram(
+        GGC_BGFX_SHADER(vs_scene_depth_tree), sizeof(GGC_BGFX_SHADER(vs_scene_depth_tree)), "vs_scene_depth_tree",
+        GGC_BGFX_SHADER(fs_scene_depth_cutout), sizeof(GGC_BGFX_SHADER(fs_scene_depth_cutout)), "fs_scene_depth_cutout");
     g_device.shadowCasterProgram = CreateShaderProgram(
         GGC_BGFX_SHADER(vs_shadow_caster), sizeof(GGC_BGFX_SHADER(vs_shadow_caster)), "vs_shadow_caster",
         GGC_BGFX_SHADER(fs_shadow_caster), sizeof(GGC_BGFX_SHADER(fs_shadow_caster)), "fs_shadow_caster");
@@ -4975,9 +5027,11 @@ void BgfxBackend::Initialize(void * hwnd, int /*width*/, int /*height*/)
     g_uniforms.uHdrParams = bgfx::createUniform("u_hdrParams", bgfx::UniformType::Vec4);
     g_uniforms.uPostFx2Params = bgfx::createUniform("u_postFx2Params", bgfx::UniformType::Vec4);
     g_uniforms.uSsaoParams = bgfx::createUniform("u_ssaoParams", bgfx::UniformType::Vec4);
-    g_uniforms.uSsaoInvProj = bgfx::createUniform("u_ssaoInvProj", bgfx::UniformType::Mat4);
-    g_uniforms.uSsaoProj = bgfx::createUniform("u_ssaoProj", bgfx::UniformType::Mat4);
-    g_uniforms.sSsao = bgfx::createUniform("s_ssao", bgfx::UniformType::Sampler);
+    g_uniforms.uSsaoProjScale = bgfx::createUniform("u_ssaoProjScale", bgfx::UniformType::Vec4);
+    g_uniforms.uSsaoProjDepth = bgfx::createUniform("u_ssaoProjDepth", bgfx::UniformType::Vec4);
+    g_uniforms.uSsaoViewport = bgfx::createUniform("u_ssaoViewport", bgfx::UniformType::Vec4);
+    g_uniforms.uSsaoDepthSize = bgfx::createUniform("u_ssaoDepthSize", bgfx::UniformType::Vec4);
+    g_uniforms.uSsaoBlurParams = bgfx::createUniform("u_ssaoBlurParams", bgfx::UniformType::Vec4);
     g_uniforms.uSoftParticleParams = bgfx::createUniform("u_softParticleParams", bgfx::UniformType::Vec4);
 
     // Keep view order explicit. Stencil shadow volumes, sorted decals/effects,
@@ -4992,6 +5046,10 @@ void BgfxBackend::Initialize(void * hwnd, int /*width*/, int /*height*/)
         kBgfxPointShadow2View,                              // 25 — second point-light shadow slot
         kBgfxEngineView,
         kBgfxSceneDepthView,
+        kBgfxSsaoView,
+        kBgfxSsaoBlurHView,
+        kBgfxSsaoBlurVView,
+        kBgfxSsaoApplyView,
         kBgfxShadowVolumeView,
         kBgfxShadowApplyView,
         kBgfxWaterView,
@@ -5003,9 +5061,6 @@ void BgfxBackend::Initialize(void * hwnd, int /*width*/, int /*height*/)
         kBgfxBloomBrightView,
         kBgfxBloomBlurHView,
         kBgfxBloomBlurVView,
-        kBgfxSsaoView,
-        kBgfxSsaoBlurHView,
-        kBgfxSsaoBlurVView,
         kBgfxSceneCompositeView,
         kBgfxPointShadowVizView,                            // 24 — GGC_POINT_SHADOW_VIZ debug blit
         kBgfxUIView,
@@ -5216,8 +5271,12 @@ void BgfxBackend::Shutdown()
         DestroyBgfxHandle(g_device.bloomBrightProgram);
         DestroyBgfxHandle(g_device.bloomBlurProgram);
         DestroyBgfxHandle(g_device.ssaoProgram);
+        DestroyBgfxHandle(g_device.ssaoBlurProgram);
         DestroyBgfxHandle(g_device.copyProgram);
         DestroyBgfxHandle(g_device.sceneDepthProgram);
+        DestroyBgfxHandle(g_device.sceneDepthCutoutProgram);
+        DestroyBgfxHandle(g_device.sceneDepthCutoutInstancedProgram);
+        DestroyBgfxHandle(g_device.sceneDepthTreeProgram);
         DestroyBgfxHandle(g_device.shadowCasterProgram);
         DestroyBgfxHandle(g_device.smudgeProgram);
         DestroyBgfxHandle(g_device.fullscreenClearVB);
@@ -5286,9 +5345,11 @@ void BgfxBackend::Shutdown()
         DestroyBgfxHandle(g_uniforms.uHdrParams);
         DestroyBgfxHandle(g_uniforms.uPostFx2Params);
         DestroyBgfxHandle(g_uniforms.uSsaoParams);
-        DestroyBgfxHandle(g_uniforms.uSsaoInvProj);
-        DestroyBgfxHandle(g_uniforms.uSsaoProj);
-        DestroyBgfxHandle(g_uniforms.sSsao);
+        DestroyBgfxHandle(g_uniforms.uSsaoProjScale);
+        DestroyBgfxHandle(g_uniforms.uSsaoProjDepth);
+        DestroyBgfxHandle(g_uniforms.uSsaoViewport);
+        DestroyBgfxHandle(g_uniforms.uSsaoDepthSize);
+        DestroyBgfxHandle(g_uniforms.uSsaoBlurParams);
         DestroyBgfxHandle(g_uniforms.uSoftParticleParams);
         DestroyBgfxHandle(g_uniforms.uShadowBias);
         DestroyBgfxHandle(g_uniforms.uMatEmissive);
@@ -6399,6 +6460,14 @@ void BgfxBackend::Begin_Scene()
         }
     }
 
+    // GenOnline @feature bobtista 30/12/2026 The Ambient occlusion option changes in a running game, and its targets live with the scene framebuffer.
+    static bool s_ssaoWasEnabled = IsBgfxSSAOEnabled();
+    if (s_ssaoWasEnabled != IsBgfxSSAOEnabled())
+    {
+        s_ssaoWasEnabled = !s_ssaoWasEnabled;
+        g_requestSceneFramebufferRebuild = true;
+    }
+
     // TheSuperHackers @feature bobtista 15/06/2026 LOCAL DEV AID (uncommitted):
     // honor a hotkey-requested framebuffer rebuild (HDR format toggle) at the same
     // safe point the resize path uses.
@@ -6651,6 +6720,10 @@ void BgfxBackend::End_Scene(bool /*flip_frame*/)
         kBgfxPointShadow2View,     // 25 — second point-light shadow map (two simultaneous casters)
         kBgfxEngineView,           // 1
         kBgfxSceneDepthView,       // 11 — readable opaque scene depth
+        kBgfxSsaoView,             // 17 — SSAO compute
+        kBgfxSsaoBlurHView,        // 18 — SSAO horizontal blur
+        kBgfxSsaoBlurVView,        // 19 — SSAO vertical blur
+        kBgfxSsaoApplyView,        // 27 — SSAO multiply over the solid scene
         kBgfxShadowVolumeView,     // 6 — stencil shadow volume fill
         kBgfxShadowApplyView,      // 7 — stencil shadow darken
         kBgfxWaterView,            // 4
@@ -6662,9 +6735,6 @@ void BgfxBackend::End_Scene(bool /*flip_frame*/)
         kBgfxBloomBrightView,      // 14 — bloom bright-pass (half-res)
         kBgfxBloomBlurHView,       // 15 — bloom horizontal blur
         kBgfxBloomBlurVView,       // 16 — bloom vertical blur
-        kBgfxSsaoView,             // 17 — SSAO compute
-        kBgfxSsaoBlurHView,        // 18 — SSAO horizontal blur
-        kBgfxSsaoBlurVView,        // 19 — SSAO vertical blur
         kBgfxSceneCompositeView,   // 9 — scene color to swapchain
         kBgfxPointShadowVizView,   // 24 — GGC_POINT_SHADOW_VIZ debug blit (no-op when env unset)
         kBgfxUIView,               // 10 — 2D UI overlay
@@ -14656,6 +14726,15 @@ void SubmitEngineDraw(unsigned short start_index,
         && !shadowOnlyDraw
         && bgfx::isValid(g_draw.drawIsInstanced ? g_device.sceneDepthInstancedProgram : g_device.sceneDepthProgram)
         && bgfx::isValid(g_device.sceneReadableDepthFB);
+    // GenOnline @feature bobtista 30/12/2026 SSAO needs the trees and other cutouts in the depth too, or they take the shade
+    // of what stands behind them. Only the two compares that keep the opaque texels match the test in the depth shader.
+    const float cutoutFunc = g_overrides.atestActive ? g_overrides.atestFunc : g_draw.atestFunc;
+    const bool cutoutToDepth = isShadowCaster
+        && isAlphaTested
+        && !shadowOnlyDraw
+        && (cutoutFunc == static_cast<float>(RB_CMP_GREATER) || cutoutFunc == static_cast<float>(RB_CMP_GREATER_EQUAL))
+        && IsBgfxSSAOEnabled()
+        && bgfx::isValid(g_device.sceneReadableDepthFB);
     bool casterToShadow = isShadowCaster
         && g_frame.shadowActive
         && bgfx::isValid(g_device.shadowMapFB)
@@ -14753,7 +14832,7 @@ void SubmitEngineDraw(unsigned short start_index,
                 static_cast<unsigned long long>(state));
         }
     }
-    if ((casterToDepth || casterToShadow || casterToPointShadow || casterToPointShadow2) && hasVB)
+    if ((casterToDepth || cutoutToDepth || casterToShadow || casterToPointShadow || casterToPointShadow2) && hasVB)
     {
         // TheSuperHackers @feature bobtista 27/04/2026 Duplicate opaque
         // non-alpha-tested world geometry into a sampleable R32F scene-depth target.
@@ -14815,7 +14894,7 @@ void SubmitEngineDraw(unsigned short start_index,
         // the draw's alpha test; bind both so cutout geometry casts its real silhouette.
         // Opaque draws pass an inactive test (y = 0) and skip the discard. Preserved
         // across the cascade submits via BGFX_DISCARD_NONE.
-        if (casterToShadow || casterToPointShadow || casterToPointShadow2)
+        if (cutoutToDepth || casterToShadow || casterToPointShadow || casterToPointShadow2)
         {
             bgfx::TextureHandle baseTex = g_draw.tex[0];
             if (!bgfx::isValid(baseTex))
@@ -14845,7 +14924,7 @@ void SubmitEngineDraw(unsigned short start_index,
                 bgfxc::setUniform(g_uniforms.uAtestParams, shadowAtest);
             }
         }
-        if (casterToDepth)
+        if (casterToDepth || cutoutToDepth)
         {
             const uint8_t discard = (casterToShadow || casterToPointShadow || casterToPointShadow2) ? BGFX_DISCARD_NONE : BGFX_DISCARD_ALL;
             // Instanced batches cast every instance in one submit via the instanced caster program;
@@ -14854,8 +14933,18 @@ void SubmitEngineDraw(unsigned short start_index,
             {
                 bgfx::setInstanceDataBuffer(&g_draw.instanceBatch, 0, g_draw.instanceCount);
             }
-            const bgfx::ProgramHandle depthProg = g_draw.drawIsInstanced
+            bgfx::ProgramHandle depthProg = g_draw.drawIsInstanced
                 ? g_device.sceneDepthInstancedProgram : g_device.sceneDepthProgram;
+            if (cutoutToDepth && g_views.treeShaderActive)
+            {
+                depthProg = g_device.sceneDepthTreeProgram;
+                bgfxc::setUniform(g_uniforms.uSwayTable, g_draw.swayTable, kSwayTableEntries);
+            }
+            else if (cutoutToDepth)
+            {
+                depthProg = g_draw.drawIsInstanced
+                    ? g_device.sceneDepthCutoutInstancedProgram : g_device.sceneDepthCutoutProgram;
+            }
             bgfxc::submit(kBgfxSceneDepthView, depthProg, 0, discard);
             g_stats.sceneDepthSubmits++;
         }

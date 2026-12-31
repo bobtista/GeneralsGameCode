@@ -149,8 +149,12 @@ struct BgfxDevice
     bgfx::ProgramHandle bloomBrightProgram = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle bloomBlurProgram = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle ssaoProgram = BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle ssaoBlurProgram = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle copyProgram = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle sceneDepthProgram = BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle sceneDepthCutoutProgram = BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle sceneDepthCutoutInstancedProgram = BGFX_INVALID_HANDLE;
+    bgfx::ProgramHandle sceneDepthTreeProgram = BGFX_INVALID_HANDLE;
     bgfx::ProgramHandle sceneDepthInstancedProgram = BGFX_INVALID_HANDLE; // per-instance world matrix
     bgfx::ProgramHandle shadowCasterProgram = BGFX_INVALID_HANDLE; // alpha-aware shadow caster
     bgfx::ProgramHandle shadowCasterInstancedProgram = BGFX_INVALID_HANDLE; // per-instance world matrix
@@ -320,9 +324,11 @@ struct BgfxUniforms
     bgfx::UniformHandle uHdrParams           = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle uPostFx2Params       = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle uSsaoParams          = BGFX_INVALID_HANDLE;
-    bgfx::UniformHandle uSsaoInvProj         = BGFX_INVALID_HANDLE;
-    bgfx::UniformHandle uSsaoProj            = BGFX_INVALID_HANDLE;
-    bgfx::UniformHandle sSsao                = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle uSsaoProjScale       = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle uSsaoProjDepth       = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle uSsaoViewport        = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle uSsaoDepthSize       = BGFX_INVALID_HANDLE;
+    bgfx::UniformHandle uSsaoBlurParams      = BGFX_INVALID_HANDLE;
     bgfx::UniformHandle uSoftParticleParams  = BGFX_INVALID_HANDLE;
     // Polygon-offset equivalent for stencil-shadow-volume passes. bgfx has no state bit for polygon offset, so the post-projection Z bias is applied in vs_shadow_volume.sc. .x is the offset; negative = toward the camera.
     bgfx::UniformHandle uShadowBias          = BGFX_INVALID_HANDLE;

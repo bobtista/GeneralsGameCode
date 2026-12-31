@@ -44,6 +44,7 @@
 #define SETTINGS_KEY_RENDER_VSYNC "vsync"
 #define SETTINGS_KEY_RENDER_SUPERWEAPON_EFFECTS "superweapon_effects"
 #define SETTINGS_KEY_RENDER_SUN_SHADOWS "sun_shadows"
+#define SETTINGS_KEY_RENDER_AMBIENT_OCCLUSION "ambient_occlusion"
 #define SETTINGS_KEY_RENDER_FXAA "fxaa"
 #define SETTINGS_KEY_RENDER_SHARPEN "sharpen"
 #define SETTINGS_KEY_RENDER_BACKEND "backend"
@@ -184,6 +185,7 @@ static const std::vector<GenOnlineClientFile::KnownKey>& ClientFileKeys()
 		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_VSYNC, ValueType::Boolean },
 		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_SUPERWEAPON_EFFECTS, ValueType::Boolean },
 		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_SUN_SHADOWS, ValueType::Boolean },
+		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_AMBIENT_OCCLUSION, ValueType::Boolean },
 		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_FXAA, ValueType::Boolean },
 		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_SHARPEN, ValueType::Boolean },
 		{ SETTINGS_KEY_RENDER "." SETTINGS_KEY_RENDER_BACKEND, ValueType::String },
@@ -432,6 +434,11 @@ void GenOnlineSettings::Load(void)
 				if (renderSettings.contains(SETTINGS_KEY_RENDER_SUN_SHADOWS) && renderSettings[SETTINGS_KEY_RENDER_SUN_SHADOWS].is_boolean())
 				{
 					m_Render_SunShadows = renderSettings[SETTINGS_KEY_RENDER_SUN_SHADOWS].get<bool>();
+				}
+
+				if (renderSettings.contains(SETTINGS_KEY_RENDER_AMBIENT_OCCLUSION) && renderSettings[SETTINGS_KEY_RENDER_AMBIENT_OCCLUSION].is_boolean())
+				{
+					m_Render_AmbientOcclusion = renderSettings[SETTINGS_KEY_RENDER_AMBIENT_OCCLUSION].get<bool>();
 				}
 
 				if (renderSettings.contains(SETTINGS_KEY_RENDER_FXAA) && renderSettings[SETTINGS_KEY_RENDER_FXAA].is_boolean())
@@ -759,6 +766,7 @@ void GenOnlineSettings::Load(void)
 		m_Render_AdaptiveQuality = true;
 		m_Render_SuperweaponEffects = false;
 		m_Render_SunShadows = false;
+		m_Render_AmbientOcclusion = false;
 		m_Render_Fxaa = false;
 		m_Render_Sharpen = false;
 		m_Render_VSync = GenOnlineClientOptions::VSyncDefault;
@@ -999,6 +1007,7 @@ bool GenOnlineSettings::Save()
 					{SETTINGS_KEY_RENDER_VSYNC, m_Render_VSync},
 					{SETTINGS_KEY_RENDER_SUPERWEAPON_EFFECTS, m_Render_SuperweaponEffects},
 					{SETTINGS_KEY_RENDER_SUN_SHADOWS, m_Render_SunShadows},
+					{SETTINGS_KEY_RENDER_AMBIENT_OCCLUSION, m_Render_AmbientOcclusion},
 					{SETTINGS_KEY_RENDER_FXAA, m_Render_Fxaa},
 					{SETTINGS_KEY_RENDER_SHARPEN, m_Render_Sharpen},
 					{SETTINGS_KEY_RENDER_BACKEND, GenOnlineRenderBackends::Name(m_Render_Backend)},
@@ -1267,6 +1276,24 @@ extern "C" int GGC_GetBgfxShadowMapEnabled()
 extern "C" int GGC_GetBgfxStencilShadowsEnabled()
 {
 	return GGC_GetBgfxShadowMapEnabled() != 0 ? 0 : 1;
+}
+
+// GenOnline @feature bobtista 30/12/2026 The bgfx ambient occlusion follows the Ambient occlusion option.
+extern "C" void GGC_GetBgfxSSAOParams(float * params)
+{
+	if (!params)
+	{
+		return;
+	}
+#if RTS_ZEROHOUR
+	const bool enabled = Renderer::Supports_Scene_Post_Process() && GenOnlineServicesManager::Settings.Graphics_AmbientOcclusion();
+#else
+	const bool enabled = false;
+#endif
+	params[0] = enabled ? 1.0f : 0.0f;
+	params[1] = 20.0f;
+	params[2] = 1.0f;
+	params[3] = 0.0f;
 }
 
 // GenOnline @feature bobtista 15/12/2026 The bgfx scene composite follows the FXAA and Sharpen options. Sharpen also carries the slight saturation and contrast lift of the same pass.

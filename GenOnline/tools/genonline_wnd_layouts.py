@@ -3654,6 +3654,8 @@ GENERALS_OPTIONS_CUTS = (
     (r"\n\s*- \{component: row_check, name: CheckDoubleClickAttackMove,[^}]*\}", ""),
     (r"\n\s*- \{component: row_label, name: CheckHeatEffectsLabel,[^}]*\}", ""),
     (r"\n\s*- \{component: row_check, name: CheckHeatEffects,[^}]*\}", ""),
+    (r"\n\s*- \{component: row_label, name: CheckAmbientOcclusionLabel\}", ""),
+    (r"\n\s*- \{component: row_check, name: CheckAmbientOcclusion\}", ""),
     (r"\n\s*- \{component: row_label, name: RetaliationLabel,[^}]*\}", ""),
     (r"\n\s*- \{component: row_check, name: Retaliation,[^}]*\}", ""),
 )

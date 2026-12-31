@@ -587,6 +587,7 @@ static const OptionText optionTexts[] =
 	{ "CheckAdaptiveQualityLabel", L"Adaptive quality", "CheckAdaptiveQuality", L"Lowers effects for a moment when the frame rate drops." },
 	{ "CheckSuperweaponEffectsLabel", L"Superweapon effects", "CheckSuperweaponEffects", L"Nukes and particle cannons light up nearby units and cast shadows. The particle cannon also adds lightning and camera shake. Not in the original game." },
 	{ "CheckSunShadowsLabel", L"Sun shadows", "CheckSunShadows", L"Units and buildings cast shadows from the sun in place of the 3D and 2D shadows. Not in the original game." },
+	{ "CheckAmbientOcclusionLabel", L"Ambient occlusion", "CheckAmbientOcclusion", L"Adds soft shade where units, buildings and the ground meet. Not in the original game." },
 	{ "CheckFxaaLabel", L"FXAA", "CheckFxaa", L"Smooths jagged edges with a screen filter. It also softens fine texture detail. Not in the original game." },
 	{ "CheckSharpenLabel", L"Sharpen", "CheckSharpen", L"Sharpens the picture and slightly raises color and contrast. Not in the original game." },
 	{ "ComboBoxAntiAliasingLabel", L"Antialiasing", "ComboBoxAntiAliasing", L"Smooths the jagged edges of units, buildings and terrain. Higher levels cost more frame rate." },
@@ -918,7 +919,7 @@ static void optionRowCollapse(const char *row, const char *rowAbove)
 	}
 }
 
-// Only the bgfx renderer of Zero Hour draws the superweapon effects and the sun shadows, so other builds hide their rows.
+// Only the bgfx renderer of Zero Hour draws the superweapon effects, the sun shadows and the ambient occlusion, so other builds hide their rows.
 static void optionLightingShow()
 {
 #if RTS_ZEROHOUR
@@ -932,7 +933,8 @@ static void optionLightingShow()
 	{
 		return;
 	}
-	for (const char *name : { "CheckSuperweaponEffectsLabel", "CheckSuperweaponEffects", "CheckSunShadowsLabel", "CheckSunShadows" })
+	for (const char *name : { "CheckSuperweaponEffectsLabel", "CheckSuperweaponEffects", "CheckSunShadowsLabel", "CheckSunShadows",
+		"CheckAmbientOcclusionLabel", "CheckAmbientOcclusion" })
 	{
 		if (GameWindow *window = optionControl(name))
 		{
@@ -1454,6 +1456,7 @@ static void optionValuesInit(OptionPreferences &pref)
 	optionCheck("CheckAdaptiveQuality", settings.Graphics_AdaptiveQuality());
 	optionCheck("CheckSuperweaponEffects", settings.Graphics_SuperweaponEffects());
 	optionCheck("CheckSunShadows", settings.Graphics_SunShadows());
+	optionCheck("CheckAmbientOcclusion", settings.Graphics_AmbientOcclusion());
 	optionLightingShow();
 	optionShadowChecksEnable();
 	optionCheck("CheckFxaa", settings.Graphics_Fxaa());
@@ -1587,6 +1590,7 @@ static void optionDefaults()
 	optionCheck("CheckAdaptiveQuality", TRUE);
 	optionCheck("CheckSuperweaponEffects", FALSE);
 	optionCheck("CheckSunShadows", FALSE);
+	optionCheck("CheckAmbientOcclusion", FALSE);
 	optionShadowChecksEnable();
 	optionCheck("CheckFxaa", FALSE);
 	optionCheck("CheckSharpen", FALSE);
@@ -1764,6 +1768,7 @@ static void optionSettingsAccept()
 	settings.Graphics_SetAdaptiveQuality(optionChecked("CheckAdaptiveQuality", settings.Graphics_AdaptiveQuality()));
 	settings.Graphics_SetSuperweaponEffects(optionChecked("CheckSuperweaponEffects", settings.Graphics_SuperweaponEffects()));
 	settings.Graphics_SetSunShadows(optionChecked("CheckSunShadows", settings.Graphics_SunShadows()));
+	settings.Graphics_SetAmbientOcclusion(optionChecked("CheckAmbientOcclusion", settings.Graphics_AmbientOcclusion()));
 	settings.Graphics_SetFxaa(optionChecked("CheckFxaa", settings.Graphics_Fxaa()));
 	settings.Graphics_SetSharpen(optionChecked("CheckSharpen", settings.Graphics_Sharpen()));
 	optionVSyncApply(optionChecked("CheckVSync", settings.Graphics_VSync()));

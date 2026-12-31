@@ -43,6 +43,7 @@ public:
 	void Graphics_SetAdaptiveQuality(bool enabled) { m_Render_AdaptiveQuality = enabled; }
 	void Graphics_SetSuperweaponEffects(bool enabled) { m_Render_SuperweaponEffects = enabled; }
 	void Graphics_SetSunShadows(bool enabled) { m_Render_SunShadows = enabled; }
+	void Graphics_SetAmbientOcclusion(bool enabled) { m_Render_AmbientOcclusion = enabled; }
 	void Graphics_SetFxaa(bool enabled) { m_Render_Fxaa = enabled; }
 	void Graphics_SetSharpen(bool enabled) { m_Render_Sharpen = enabled; }
 	void Chat_SetLifeSeconds(int seconds) { m_Chat_LifeSeconds = std::max<int>(seconds, 10); }
@@ -109,6 +110,7 @@ public:
 	// The bgfx superweapon effects change the look of the original game, so they are off unless the player turns them on.
 	bool Graphics_SuperweaponEffects() const { return m_Render_SuperweaponEffects; }
 	bool Graphics_SunShadows() const { return m_Render_SunShadows; }
+	bool Graphics_AmbientOcclusion() const { return m_Render_AmbientOcclusion; }
 	// D3D9Ex draws the scene with no post filter, so the bgfx FXAA and sharpen passes are off unless the player turns them on.
 	bool Graphics_Fxaa() const { return m_Render_Fxaa; }
 	bool Graphics_Sharpen() const { return m_Render_Sharpen; }
@@ -250,6 +252,7 @@ private:
 	bool m_Render_AdaptiveQuality = true;
 	bool m_Render_SuperweaponEffects = false;
 	bool m_Render_SunShadows = false;
+	bool m_Render_AmbientOcclusion = false;
 	bool m_Render_Fxaa = false;
 	bool m_Render_Sharpen = false;
 	bool m_Render_VSync = GenOnlineClientOptions::VSyncDefault;
